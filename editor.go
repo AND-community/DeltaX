@@ -18,7 +18,7 @@ import (
 	"github.com/lucian95511/and/internal/dosya"
 )
 
-const maxDuzenlenebilirBoyut = 2 * 1024 * 1024 // 2 MB — daha büyüğü TUI içi düzenleyiciyle açılmaz
+const maxDuzenlenebilirBoyut = 2 * 1024 * 1024 // 2 MB — daha büyüğü yerleşik düzenleyiciyle (terminal ya da masaüstü) açılmaz
 
 // gecerliGoreliYol, kullanıcının elle yazdığı bir dosya yolunun çalışma
 // klasörünün dışına (ör. "../../etc/passwd" gibi) çıkmadığını doğrular.
@@ -69,7 +69,7 @@ func dosyaIcerigiOku(calismaDir, rel string) (string, error) {
 		return "", err
 	}
 	if info.Size() > maxDuzenlenebilirBoyut {
-		return "", fmt.Errorf(dil.T("dosya çok büyük (%.1f MB) — TUI içi düzenleyiciyle açılamaz, harici bir editör kullan"), float64(info.Size())/(1<<20))
+		return "", fmt.Errorf(dil.T("dosya çok büyük (%.1f MB) — yerleşik düzenleyiciyle açılamaz, harici bir editör kullan"), float64(info.Size())/(1<<20))
 	}
 	data, err := os.ReadFile(full)
 	return string(data), err
