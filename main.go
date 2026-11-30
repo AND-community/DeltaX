@@ -105,7 +105,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	// AND'ın o an aktif olan temasını (ör. Pembiş) çek ve kendi stillerimize
+	// AND'ın o an aktif olan temasını (ör. Klasik) çek ve kendi stillerimize
 	// uygula — böylece eklenti, ana uygulamayla aynı renk şemasında açılır.
 	// Eski bir AND sürümünde bu uç nokta yoksa sessizce varsayılan renklerde
 	// kalınır.

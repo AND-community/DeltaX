@@ -14,7 +14,7 @@
 2. **Projeler** — her grubun içinde, içerik-adresli (blob/ağaç/kayıt tabanlı) bir sürüm kontrol deposu (dal, kayıt/commit, günlük, fark/diff, üç yönlü birleştirme dahil).
 3. **Senkronizasyon** — AND'ın DM (`/and/dm/1.0.0`) ve dosya aktarım (`/and/file/2.0.0`) protokolleri üzerinden, yalnızca nokta-noktaya (peer-to-peer), grup sırrıyla şifrelenmiş paketlerle. Hiçbir veri forum'a, GossipSub sohbet kanallarına ya da başka bir merkezi bileşene değmez.
 
-Eklenti ayrıca açılışta `GET /api/v1/theme` ile AND'ın o an aktif teması (ör. **pembis** eklentisiyle seçilmiş "Pembiş" teması) hangisiyse onu okur ve kendi renklerini buna göre ayarlar — böylece ana uygulama ile aynı renk şemasında açılır.
+Eklenti ayrıca açılışta `GET /api/v1/theme` ile AND'ın o an aktif teması (ör. Ayarlar'dan seçilmiş ya da bir tema eklentisinin uyguladığı tema) hangisiyse onu okur ve kendi renklerini buna göre ayarlar — böylece ana uygulama ile aynı renk şemasında açılır.
 
 ---
 

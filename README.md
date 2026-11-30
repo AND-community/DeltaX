@@ -17,8 +17,8 @@ private network**.
 2. **Projects** — inside every group, a content-addressed (blob/tree/commit based) version control repository (with branches, commits, log, diff and three-way merge).
 3. **Synchronisation** — over AND's DM (`/and/dm/1.0.0`) and file transfer (`/and/file/2.0.0`) protocols, strictly peer-to-peer, with packets encrypted with the group secret. No data ever touches the forum, the GossipSub chat channels or any other central component.
 
-At startup the plugin also reads AND's active theme with `GET /api/v1/theme` (e.g. the "Pembiş"
-theme selected with the **pembis** plugin) and sets its own colours to match — so it opens in the
+At startup the plugin also reads AND's active theme with `GET /api/v1/theme` (e.g. a theme chosen
+in Settings or applied by a theme plugin) and sets its own colours to match — so it opens in the
 same colour scheme as the main application.
 
 ---
