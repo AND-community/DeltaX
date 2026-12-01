@@ -86,6 +86,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.projeOlusturuldu(msg)
 	case klasorDegistirSonucu:
 		return m.klasorDegisti(msg)
+	case birlesmeIslemSonucu:
+		return m.birlesmeIslemiBitti(msg)
 	case durumSonucu:
 		return m.durumGeldi(msg)
 	case commitSonucu:
@@ -330,11 +332,35 @@ func (m model) durumGeldi(msg durumSonucu) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.durum = msg.durum
+	m.birlesme = msg.birlesme
+	if m.birlesme.var_ && strings.TrimSpace(m.commitMsgIn.Value()) == "" {
+		// Birleştirmeyi tamamlayan kaydın mesajı önerilir (masaüstündeki
+		// kayıt kutusu da bu değeri gösterir).
+		m.commitMsgIn.SetValue(m.birlesme.mesaj)
+	}
 	if n := len(degisiklikListesi(m.durum)); m.durumIdx >= n {
 		m.durumIdx = max0(n - 1)
 	}
 	m.ekran = ekDurum
 	return m, nil
+}
+
+func (m model) birlesmeIslemiBitti(msg birlesmeIslemSonucu) (tea.Model, tea.Cmd) {
+	m.pending = false
+	if !m.projeSonucuGuncelMi(msg.projeID) {
+		return m, nil
+	}
+	switch {
+	case msg.err != nil:
+		m.notice, m.isErr = describeErr(msg.err), true
+	case msg.iptal:
+		m.notice, m.isErr = dil.T("Birleştirme iptal edildi; dosyalar son kayıttaki hâline döndü."), false
+		m.commitMsgIn.SetValue("")
+	default:
+		m.notice, m.isErr = dil.F("%s için uzaktaki sürüm alındı.", safe(msg.yol)), false
+	}
+	p := m.aktifProje
+	return m, durumCmd(m.dataDir, p.ID, m.calismaDir(), p.Dallar[p.AktifDal])
 }
 
 // degisiklikListesi, Değişiklikler ekranının satırlarıdır: önce değişen,

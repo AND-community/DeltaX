@@ -167,19 +167,31 @@ Ignored folders are never entered, which keeps status fast in large folders.
 
 ### Merge conflicts
 
-If the same file was changed differently on both sides, it is written to the working folder with these
-markers (`YEREL` means local, `UZAK` means remote):
+Merging works line by line, as in git: if the two sides changed **different parts** of the same file,
+it merges by itself; if both made the same change, it is written once. Only regions where the two sides
+changed the same lines differently are written with these markers (`YEREL` means local, `UZAK` means
+remote; lines both sides share at the start and end stay outside the markers):
 
 ```
-<<<<<<< YEREL
+<<<<<<< YEREL (ana)
 (your version)
 =======
 (the remote version)
->>>>>>> UZAK
+>>>>>>> UZAK (ayşe/ana)
 ```
 
-Edit the file by hand, remove the markers and then complete the merge commit with **Commit**
-(`MERGE_HEAD` is cleared automatically).
+- Edit the file, remove the markers and complete the merge with **Commit**. The commit message is
+  prefilled ("Birleştirme: …"); while any file still has markers the commit is refused and the files
+  are listed.
+- During a merge the Changes screen marks the conflicting files; `u` (**Take remote** on the desktop)
+  takes the remote version of the selected file, and `a` (**Abort merge**) gives up the merge: the files
+  it changed return to the latest commit, untracked files stay.
+- **Binary or very large files** get no markers: the local version stays and the file is listed as
+  conflicting; take the remote one if needed.
+- If one side deleted a file and the other changed it, the changed version stays and the file is listed
+  as conflicting.
+- A merge commit without conflicts records the merged tree: untracked files in the working folder are
+  not included.
 
 ### Command line
 
@@ -206,8 +218,8 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax goster [commit]` | `show` | A commit's details and diff |
 | `deltax dal [name [commit]]`, `deltax dal -d name` | `branch` | List, create, delete branches |
 | `deltax gec [-c] branch` | `switch`, `checkout` | Switch branch (`-c`: create a new branch and switch to it) |
-| `deltax birlestir source` | `merge` | Merge a branch, a tip from a member (`member/branch`) or a commit |
-| `deltax geri-al path…` | `restore` | Restore files to the latest commit |
+| `deltax birlestir source`, `deltax birlestir --iptal` | `merge`, `merge --abort` | Merge a branch, a tip from a member (`member/branch`) or a commit; `--abort` gives up a pending merge |
+| `deltax geri-al [--uzak] path…` | `restore [--theirs]` | Restore files to the latest commit; `--theirs` picks the remote version during a merge |
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
 | `deltax yardim [command]` | `help` | Help |
@@ -271,7 +283,7 @@ DeltaX/
   projeler/<projectID>/meta.json       (branches, active branch, remote branches, path of the linked working folder)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
-  projeler/<projectID>/MERGE_HEAD      (exists only while a conflicting merge is pending)
+  projeler/<projectID>/MERGE_HEAD      (while a conflicting merge is pending: the remote tip; next to MERGE_CATISMALAR and MERGE_MSG)
   bekleyen_davetler.json               (invitations you received and haven't answered yet)
   gonderilen_davetler.json             (invitations you sent that are waiting for an answer)
   dm_imleci.json                       (how far AND's DM history has been processed)
@@ -291,7 +303,7 @@ are received.
 - **File transfer needs both sides to be online.** Group messages (invitation, member list, leaving, closing) are delivered to an offline recipient when they connect, and those that arrive while DeltaX is closed aren't lost; but a push packet and a pull request only work while the other side is connected at that moment.
 - **AND's DM history is limited.** The history keeps at most 300 machine messages (separately from people's messages); if DeltaX stays closed for a very long time, the oldest group messages may drop out. The member list converges again with the next update.
 - **The founder can't be changed or handed over.** Only an "admin" (backup founder) can be appointed — see Usage/"Appoint an admin". The founder can't "leave" a group — they can only close the group entirely.
-- **Simplified merging.** A text-based, line-level three-way merge is performed; for binary files a conflict always marks the whole file.
+- **Renames are not detected.** A moved or renamed file counts as a delete plus an add in a merge; if one side moved a file and the other changed it, the change stays at the old path. In binary files a conflict covers the whole file.
 - **Large files.** There are limits of 200 MB for single files included in a snapshot, 16 MB or 1 million lines for line diffs and 2 MB for files that can be opened in the built-in editor; anything larger is skipped/reported. Binary files get no line diff (an external editor/file manager can be used).
 - **Ignoring makes no distinction between tracked and untracked files.** If a file was committed earlier and later added to the ignore rules, it shows up as "deleted" on the next Changes/Commit screens. Only the rule files in the root are read; `.gitignore` files in subfolders are not.
 - **Symbolic links and file permissions are not stored.** Symbolic links are not tracked; the executable bit (`chmod +x`) is not recorded.
@@ -335,6 +347,7 @@ Source code: [this repository](.)
 | `store.go` | Group/project persistence |
 | `vcs.go` | Content-addressed object store, branch/commit/diff/merge, log search |
 | `fark.go` | Line diff (Myers, linear space), binary file detection |
+| `birlestir.go` | Three-way merge (file and line level, diff3), pending merge, abort, taking the remote version |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
 | `crypto.go` | AES-256-GCM encryption with the group secret |

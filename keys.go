@@ -593,6 +593,10 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 
 func (m model) commitEkraniniAc() (tea.Model, tea.Cmd) {
 	m.commitMsgIn.SetValue("")
+	if _, bekliyor := birlesmeBekleniyorMu(m.dataDir, m.aktifProje.ID); bekliyor {
+		m.commitMsgIn.SetValue(birlesmeMesajiOku(m.dataDir, m.aktifProje.ID))
+		m.commitMsgIn.CursorEnd()
+	}
 	m.commitMsgIn.Focus()
 	m.notice = ""
 	m.ekran = ekCommitMesaj
@@ -623,11 +627,23 @@ func (m model) keyDurum(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, pendingCmd(m, durumCmd(m.dataDir, p.ID, m.calismaDir(), p.Dallar[p.AktifDal]))
 		}
 	case "c":
-		if len(liste) == 0 {
+		if len(liste) == 0 && !m.birlesme.var_ {
 			m.notice, m.isErr = dil.T("Kaydedilecek değişiklik yok."), false
 			return m, nil
 		}
 		return m.commitEkraniniAc()
+	case "u":
+		if !m.birlesme.var_ || len(liste) == 0 || m.pending {
+			return m, nil
+		}
+		m.pending = true
+		return m, pendingCmd(m, uzaktakiniAlCmd(m.dataDir, p.ID, liste[m.durumIdx].Yol))
+	case "a":
+		if !m.birlesme.var_ || m.pending {
+			return m, nil
+		}
+		m.onayTip, m.onayGeriEkran = onayBirlesmeIptal, ekDurum
+		m.ekran = ekOnay
 	case "enter":
 		if len(liste) == 0 || m.pending {
 			return m, nil
@@ -1126,6 +1142,9 @@ func (m model) keyOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.pending = false
 			m.ekran = ekDallar
 			return m.dalSil(m.dallar[m.dalIdx]), nil
+		case onayBirlesmeIptal:
+			m.ekran = ekDurum
+			return m, pendingCmd(m, birlesmeIptalCmd(m.dataDir, m.aktifProje.ID))
 		}
 		m.pending = false
 		return m, nil

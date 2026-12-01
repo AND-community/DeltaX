@@ -141,17 +141,21 @@ Kural dosyalarının kendisi normal şekilde izlenir, böylece kurallar grup üy
 
 ### Birleştirme çakışmaları
 
-Aynı dosya iki tarafta da farklı şekilde değiştirilmişse, dosya çalışma klasöründe şu işaretlerle yazılır:
+Birleştirme git'teki gibi satır düzeyindedir: iki taraf aynı dosyanın **farklı yerlerini** değiştirdiyse dosya kendiliğinden birleşir; iki taraf aynı değişikliği yaptıysa bir kez yazılır. Yalnızca iki tarafın aynı satırları farklı değiştirdiği bölgeler şu işaretlerle yazılır (iki tarafta ortak olan baş ve son satırlar işaretlerin dışında kalır):
 
 ```
-<<<<<<< YEREL
+<<<<<<< YEREL (ana)
 (senin sürümün)
 =======
 (uzak sürüm)
->>>>>>> UZAK
+>>>>>>> UZAK (ayşe/ana)
 ```
 
-Dosyayı elle düzenleyip işaretleri kaldırdıktan sonra **Kaydet (Commit)** ile birleştirme kaydını tamamla (`MERGE_HEAD` otomatik temizlenir).
+- Dosyayı düzenleyip işaretleri kaldırdıktan sonra **Kaydet (Commit)** ile birleştirmeyi tamamla. Kayıt mesajı hazır gelir ("Birleştirme: …"); işaretler hâlâ duran bir dosya varsa kayıt yapılmaz ve hangi dosyalar olduğu yazılır.
+- Değişiklikler ekranında birleştirme sürerken çakışan dosyalar işaretlenir; `u` (masaüstünde **Uzaktakini al**) seçili dosyanın uzaktaki sürümünü alır, `a` (**Birleştirmeyi iptal et**) birleştirmeden vazgeçer: birleştirmenin değiştirdiği dosyalar son kayda döner, izlenmeyen dosyalar kalır.
+- **İkili ya da çok büyük dosyada** işaret yazılmaz: yerel sürüm kalır, dosya çakışan olarak listelenir; gerekirse uzaktakini al.
+- Bir taraf dosyayı silip diğeri değiştirdiyse değiştirilmiş sürüm kalır ve dosya çakışan olarak listelenir.
+- Çakışmasız birleştirmenin kaydı, birleşik ağaçtır: çalışma klasöründeki izlenmeyen dosyalar kayda girmez.
 
 ### Komut satırı
 
@@ -173,8 +177,8 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax goster [kayıt]` | `show` | Bir kaydın ayrıntısı ve farkı |
 | `deltax dal [ad [kayıt]]`, `deltax dal -d ad` | `branch` | Dalları listele, oluştur, sil |
 | `deltax gec [-c] dal` | `switch`, `checkout` | Dala geç (`-c`: yeni dal açıp geç) |
-| `deltax birlestir kaynak` | `merge` | Bir dalı, bir üyeden gelen ucu (`üye/dal`) ya da bir kaydı birleştir |
-| `deltax geri-al yol…` | `restore` | Dosyaları son kayıttaki hâline döndür |
+| `deltax birlestir kaynak`, `deltax birlestir --iptal` | `merge`, `merge --abort` | Bir dalı, bir üyeden gelen ucu (`üye/dal`) ya da bir kaydı birleştir; `--iptal` bekleyen birleştirmeden vazgeçer |
+| `deltax geri-al [--uzak] yol…` | `restore [--theirs]` | Dosyaları son kayıttaki hâline döndür; `--uzak` birleştirmede uzaktaki sürümü seçer |
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
 | `deltax yardim [komut]` | `help` | Yardım |
@@ -224,7 +228,7 @@ DeltaX/
   projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, bağlı çalışma klasörünün yolu)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
-  projeler/<projeID>/MERGE_HEAD      (yalnızca çakışmalı bir birleştirme beklerken var olur)
+  projeler/<projeID>/MERGE_HEAD      (çakışmalı bir birleştirme beklerken: uzak uç; yanında MERGE_CATISMALAR ve MERGE_MSG)
   bekleyen_davetler.json             (sana gelen, henüz yanıtlamadığın davetler)
   gonderilen_davetler.json           (senin gönderdiğin, yanıt bekleyen davetler)
   dm_imleci.json                     (AND'ın DM geçmişinde nereye kadar işlendiği)
@@ -240,7 +244,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 - **Dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir.** Grup mesajları (davet, üye listesi, ayrılma, kapatma) çevrimdışı alıcıya bağlandığında iletilir ve DeltaX kapalıyken gelenler kaybolmaz; ama push paketi ve pull isteği ancak karşı taraf o an bağlıyken çalışır.
 - **AND'ın DM geçmişi sınırlıdır.** Geçmiş en fazla 300 makine mesajı tutar (insanların mesajlarından ayrı); DeltaX çok uzun süre kapalı kalırsa en eski grup mesajları düşebilir. Üye listesi bir sonraki güncellemede yeniden yakınsar.
 - **Kurucu değişmez/devredilemez.** Yalnızca "yönetici" (yedek kurucu) ataması yapılabilir — bkz. Kullanım/"Yönetici ata". Kurucu gruptan "çıkamaz" — yalnızca grubu tamamen kapatabilir.
-- **Basitleştirilmiş birleştirme.** Metin tabanlı, satır düzeyinde bir üç yönlü birleştirme yapılır; ikili (binary) dosyalarda çakışma her zaman tüm dosya olarak işaretlenir.
+- **Yeniden adlandırma algılanmaz.** Taşınan ya da adı değişen bir dosya, birleştirmede bir silme ve bir ekleme sayılır; bir taraf dosyayı taşıyıp öbürü değiştirdiyse değişiklik eski yolda kalır. İkili dosyalarda çakışma bütün dosyadır.
 - **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır farkı için 16 MB ya da 1 milyon satır, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir. İkili (binary) dosyaların satır farkı gösterilmez (harici bir editör/dosya yöneticisi kullanılabilir).
 - **Yok saymada izlenen/izlenmeyen ayrımı yapılmaz.** Bir dosya daha önce kaydedilmiş, sonradan yok sayma kurallarına eklenmişse, sonraki Değişiklikler/Kaydet ekranlarında "silinen" olarak görünür. Yalnızca kökteki kural dosyaları okunur; alt klasörlerdeki `.gitignore` dosyaları okunmaz.
 - **Sembolik bağlantılar ve dosya izinleri saklanmaz.** Sembolik bağlantılar izlenmez; çalıştırılabilirlik izni (`chmod +x`) kayda girmez.
@@ -282,6 +286,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `store.go` | Grup/proje kalıcılığı |
 | `vcs.go` | İçerik-adresli nesne deposu, dal/commit/diff/birleştirme, günlük araması |
 | `fark.go` | Satır farkı (Myers, doğrusal bellek), ikili dosya tespiti |
+| `birlestir.go` | Üç yönlü birleştirme (dosya ve satır düzeyinde, diff3), bekleyen birleştirme, iptal, uzaktakini alma |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |

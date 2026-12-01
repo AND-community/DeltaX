@@ -450,3 +450,62 @@ func TestArayuz_HerDilde(t *testing.T) {
 		}
 	})
 }
+
+// TestArayuz_BirlestirmeCakismasi: çakışmalı birleştirmede Değişiklikler
+// sekmesi uyarı kartını, çakışma rozetini ve önerilen mesajı gösterir;
+// "Uzaktakini al" uzaktaki sürümü yazar; iptal, onaydan sonra son kayda döner.
+func TestArayuz_BirlestirmeCakismasi(t *testing.T) {
+	s := arayuzSurucusu(t)
+	dir := projeKur(t, s)
+	m := modeli(s)
+	dataDir, id := m.dataDir, m.aktifProje.ID
+	adim := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	dosyaYaz(t, dir, "a.txt", "x\n")
+	_, err := kayitOlustur(dataDir, id, "kurucu", "temel")
+	adim(err)
+	adim(dalOlusturIslemi(dataDir, id, "yan", ""))
+	_, err = dalaGecIslemi(dataDir, id, "yan")
+	adim(err)
+	dosyaYaz(t, dir, "a.txt", "yan\n")
+	yan, err := kayitOlustur(dataDir, id, "kurucu", "yan")
+	adim(err)
+	_, err = dalaGecIslemi(dataDir, id, "ana")
+	adim(err)
+	dosyaYaz(t, dir, "a.txt", "ana\n")
+	_, err = kayitOlustur(dataDir, id, "kurucu", "ana")
+	adim(err)
+	if b, err := birlestirIslemi(dataDir, id, yan.hash, "kurucu", "yan"); err != nil || len(b.catismalar) != 1 {
+		t.Fatalf("%+v %v", b, err)
+	}
+
+	s.Yurut(s.SekmeSec("projeSekmeleri", "degisiklikler"), 6)
+	e := s.Ekran()
+	if !ekrandaVar(e, "Birleştirme sürüyor") {
+		t.Fatalf("uyarı yok: %v", arayuztest.Metinler(e))
+	}
+	d := listeOgeleri(t, e, "degisiklikler")
+	if len(d) != 1 || d[0].ID != "a.txt" || len(d[0].Rozetler) != 2 || d[0].Rozetler[1].Metin != "çakışma" {
+		t.Fatalf("değişiklikler = %+v", d)
+	}
+	if g, _ := arayuztest.Bul(e, "mesaj"); g.Deger != "Birleştirme: yan" {
+		t.Errorf("önerilen mesaj %q", g.Deger)
+	}
+	s.Yurut(s.TiklaSatir("uzaktakiniAl", "a.txt"), 6)
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "yan\n" {
+		t.Errorf("uzaktaki sürüm alınmadı: %q", b)
+	}
+	s.Yurut(s.Tikla("birlesmeIptal"), 4)
+	s.Yurut(s.Tikla("onayEvet"), 8)
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "ana\n" {
+		t.Errorf("iptalden sonra a.txt = %q", b)
+	}
+	if _, bekliyor := birlesmeBekleniyorMu(dataDir, id); bekliyor {
+		t.Error("birleştirme durumu temizlenmeli")
+	}
+	arayuztest.Denetle(t, s.Ekran())
+}

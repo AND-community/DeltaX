@@ -158,17 +158,23 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		return m.dalDegistirmeyiSor(o.Deger), nil
 
 	// Değişiklikler
-	case "degisiklikler", "geriAl":
+	case "degisiklikler", "geriAl", "uzaktakiniAl":
 		liste := degisiklikListesi(m.durum)
 		i := slices.IndexFunc(liste, func(d DosyaDegisikligi) bool { return d.Yol == o.Deger })
 		if i < 0 {
 			return m, nil
 		}
 		m.ekran, m.durumIdx = ekDurum, i
-		if o.ID == "geriAl" {
+		switch o.ID {
+		case "geriAl":
 			return m.tus("g")
+		case "uzaktakiniAl":
+			return m.tus("u")
 		}
 		return m.tus("enter")
+	case "birlesmeIptal":
+		m.ekran = ekDurum
+		return m.tus("a")
 	case "commitFormu":
 		m.ekran = ekCommitMesaj
 		m.commitMsgIn.SetValue(o.Degerler["mesaj"])

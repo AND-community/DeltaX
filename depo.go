@@ -85,7 +85,8 @@ type kayitBilgisi struct {
 
 // kayitOlustur, çalışma klasörünün anlık görüntüsünü etkin dala yeni bir
 // kayıt olarak ekler. Bekleyen bir birleştirme varsa (MERGE_HEAD) onun ucu
-// ikinci ebeveyn olur ve birleştirme tamamlanır.
+// ikinci ebeveyn olur ve birleştirme tamamlanır; çakışma işaretleri hâlâ
+// duran dosya varsa kayıt yapılmaz, mesaj boşsa birleştirme mesajı kullanılır.
 func kayitOlustur(dataDir, projeID, yazar, mesaj string) (kayitBilgisi, error) {
 	var b kayitBilgisi
 	birak, err := projeKilitle(dataDir, projeID)
@@ -98,7 +99,20 @@ func kayitOlustur(dataDir, projeID, yazar, mesaj string) (kayitBilgisi, error) {
 		return b, err
 	}
 	head := p.Dallar[p.AktifDal]
-	agac, _, atlanan, err := agacOlustur(dataDir, projeID, p.calismaDizini(dataDir))
+	calisma := p.calismaDizini(dataDir)
+	ikinci, birlesmeVar := birlesmeBekleniyorMu(dataDir, projeID)
+	if birlesmeVar {
+		if kalan := isaretliDosyalar(calisma, catismalariOku(dataDir, projeID)); len(kalan) > 0 {
+			return b, errors.New(dil.F("çakışma işaretleri hâlâ duruyor: %s — dosyaları düzenleyip yeniden kaydet", yolListesi(kalan)))
+		}
+		if strings.TrimSpace(mesaj) == "" {
+			mesaj = birlesmeMesajiOku(dataDir, projeID)
+		}
+	}
+	if strings.TrimSpace(mesaj) == "" {
+		return b, errors.New(dil.T("Kayıt mesajı boş olamaz."))
+	}
+	agac, _, atlanan, err := agacOlustur(dataDir, projeID, calisma)
 	if err != nil {
 		return b, err
 	}
@@ -106,7 +120,7 @@ func kayitOlustur(dataDir, projeID, yazar, mesaj string) (kayitBilgisi, error) {
 	if head != "" {
 		ebeveynler = []string{head}
 	}
-	if ikinci, birlesmeVar := birlesmeBekleniyorMu(dataDir, projeID); birlesmeVar {
+	if birlesmeVar {
 		ebeveynler = append(ebeveynler, ikinci)
 	} else {
 		headAgac, err := headTreeOf(dataDir, projeID, head)
@@ -288,19 +302,22 @@ func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birle
 	if err != nil {
 		return b, err
 	}
-	catismalar, err := birlestirmeUygula(dataDir, projeID, calisma, temelAgac, yerelAgac, uzakCommit.Agac)
+	mesaj := dil.T("Birleştirme: ") + kaynakAdi
+	sonuc, catismalar, err := birlestirmeUygula(dataDir, projeID, calisma, temelAgac, yerelAgac, uzakCommit.Agac, p.AktifDal, kaynakAdi)
 	if err != nil {
 		return b, err
 	}
 	if len(catismalar) > 0 {
 		b.catismalar = catismalar
-		return b, birlesmeIsaretle(dataDir, projeID, uzakHead)
+		return b, birlesmeDurumuYaz(dataDir, projeID, uzakHead, catismalar, mesaj)
 	}
-	yeniAgac, _, _, err := agacOlustur(dataDir, projeID, calisma)
+	// Birleştirme kaydı birleşik ağaçtır, çalışma klasörünün anlık görüntüsü
+	// değil: klasördeki izlenmeyen dosyalar kayda girmez.
+	yeniAgac, err := agacYaz(dataDir, projeID, sonuc)
 	if err != nil {
 		return b, err
 	}
-	hash, err := commitOlustur(dataDir, projeID, yeniAgac, []string{yerelHead, uzakHead}, yazar, dil.T("Birleştirme: ")+kaynakAdi)
+	hash, err := commitOlustur(dataDir, projeID, yeniAgac, []string{yerelHead, uzakHead}, yazar, mesaj)
 	if err != nil {
 		return b, err
 	}

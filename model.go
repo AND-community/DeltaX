@@ -66,8 +66,9 @@ const (
 	onayGrupCikKapat onayTipi = iota
 	onayDalDegistir
 	onayBirlestir
-	onayGeriAl // çalışma klasöründeki bir değişikliği geri al (m.geriAlYol)
-	onayDalSil // bir dalı sil (m.dallar[m.dalIdx])
+	onayGeriAl        // çalışma klasöründeki bir değişikliği geri al (m.geriAlYol)
+	onayDalSil        // bir dalı sil (m.dallar[m.dalIdx])
+	onayBirlesmeIptal // bekleyen birleştirmeyi iptal et
 )
 
 // bekleyenDavet, kabul edilmemiş bir grup davetidir. store.go'daki
@@ -120,8 +121,26 @@ type klasorDegistirSonucu struct {
 	err     error
 }
 type durumSonucu struct {
-	projeID string // bkz. commitSonucu'nun doc yorumu
-	durum   DurumSonucu
+	projeID  string // bkz. commitSonucu'nun doc yorumu
+	durum    DurumSonucu
+	birlesme birlesmeDurumu
+	err      error
+}
+
+// birlesmeDurumu, bekleyen (çakışmalı) bir birleştirmenin arayüzdeki hâlidir.
+type birlesmeDurumu struct {
+	var_       bool
+	catismalar []string // çakışan yollar
+	isaretli   []string // hâlâ çakışma işareti taşıyanlar
+	mesaj      string   // önerilen kayıt mesajı
+}
+
+// birlesmeIslemSonucu, Değişiklikler ekranındaki birleştirme işlemlerinin
+// (iptal, uzaktaki sürümü alma) sonucudur.
+type birlesmeIslemSonucu struct {
+	projeID string
+	iptal   bool // true: birleştirme iptal edildi; false: yol için uzaktaki sürüm alındı
+	yol     string
 	err     error
 }
 type commitSonucu struct {
@@ -278,6 +297,8 @@ type model struct {
 	durum     DurumSonucu
 	durumIdx  int
 	geriAlYol string
+	// birlesme: Değişiklikler ekranı açıldığında okunan bekleyen birleştirme.
+	birlesme birlesmeDurumu
 
 	// ozet: proje panelinin üst kartı (bkz. projeOzetiCmd); nil iken hesaplanıyor.
 	ozet *projeOzeti
@@ -521,7 +542,11 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		}
 		return append(ks, kisayol{"esc", dil.T("geri")})
 	case ekDurum:
-		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("farkı göster")}, {"g", dil.T("değişikliği geri al")}, {"c", dil.T("kaydet (commit)")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+		ks := []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("farkı göster")}, {"g", dil.T("değişikliği geri al")}, {"c", dil.T("kaydet (commit)")}}
+		if m.birlesme.var_ {
+			ks = append(ks, kisayol{"u", dil.T("uzaktaki sürümü al")}, kisayol{"a", dil.T("birleştirmeyi iptal et")})
+		}
+		return append(ks, kisayol{"r", dil.T("yenile")}, kisayol{"esc", dil.T("geri")})
 	case ekGunluk:
 		if m.gunlukAramaAktif {
 			return nil
@@ -809,6 +834,18 @@ func projeOlusturCmd(dataDir, grupID, ad, klasor string) tea.Cmd {
 	}
 }
 
+func birlesmeIptalCmd(dataDir, projeID string) tea.Cmd {
+	return func() tea.Msg {
+		return birlesmeIslemSonucu{projeID: projeID, iptal: true, err: birlesmeyiIptalEt(dataDir, projeID)}
+	}
+}
+
+func uzaktakiniAlCmd(dataDir, projeID, yol string) tea.Cmd {
+	return func() tea.Msg {
+		return birlesmeIslemSonucu{projeID: projeID, yol: yol, err: uzaktakiniAl(dataDir, projeID, yol)}
+	}
+}
+
 func klasorDegistirCmd(dataDir string, p Proje, yol string) tea.Cmd {
 	return func() tea.Msg {
 		yeni, degisim, err := calismaKlasorunuDegistir(dataDir, p, yol)
@@ -823,7 +860,13 @@ func durumCmd(dataDir, projeID, calismaDir, head string) tea.Cmd {
 			return durumSonucu{projeID: projeID, err: err}
 		}
 		d, err := durumHesapla(dataDir, projeID, calismaDir, headTree)
-		return durumSonucu{projeID: projeID, durum: d, err: err}
+		s := durumSonucu{projeID: projeID, durum: d, err: err}
+		if _, s.birlesme.var_ = birlesmeBekleniyorMu(dataDir, projeID); s.birlesme.var_ {
+			s.birlesme.catismalar = catismalariOku(dataDir, projeID)
+			s.birlesme.isaretli = isaretliDosyalar(calismaDir, s.birlesme.catismalar)
+			s.birlesme.mesaj = birlesmeMesajiOku(dataDir, projeID)
+		}
+		return s
 	}
 }
 

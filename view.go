@@ -8,6 +8,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -694,18 +695,42 @@ func toplamYeni(uzakYeni map[string]int) int {
 
 func (m model) viewDurum(w int) (string, []ui.Hint) {
 	liste := degisiklikListesi(m.durum)
-	if len(liste) == 0 {
-		return ui.Notice(ui.KindSuccess, dil.T("Çalışma klasörü temiz: kaydedilmemiş değişiklik yok.")) + "\n",
-			[]ui.Hint{ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
-	}
 	var b strings.Builder
+	ust := 2
+	if m.birlesme.var_ {
+		b.WriteString(ui.Notice(ui.KindWarning, m.birlesmeUyarisi()) + "\n")
+		ust += 2
+	}
+	if len(liste) == 0 {
+		if !m.birlesme.var_ {
+			return ui.Notice(ui.KindSuccess, dil.T("Çalışma klasörü temiz: kaydedilmemiş değişiklik yok.")) + "\n",
+				[]ui.Hint{ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
+		}
+		return b.String(), []ui.Hint{ui.H("c", dil.T("kaydet")), ui.H("a", dil.T("iptal")), ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
+	}
 	b.WriteString(ui.S.Muted.Render(degisiklikSayilari(m.durum)+dil.T(" — son kayda göre")) + "\n\n")
 	satirlar := make([]string, len(liste))
 	for i, d := range liste {
-		satirlar[i] = ui.Row(w, i == m.durumIdx, degisiklikSeg(d.Tip), ui.T("  "+safe(d.Yol)))
+		segs := []ui.Seg{degisiklikSeg(d.Tip), ui.T("  " + safe(d.Yol))}
+		if slices.Contains(m.birlesme.isaretli, d.Yol) {
+			segs = append(segs, ui.C("  "+dil.T("çakışma"), ui.P.Error))
+		}
+		satirlar[i] = ui.Row(w, i == m.durumIdx, segs...)
 	}
-	b.WriteString(pencereli(satirlar, m.durumIdx, m.govdeYuksekligi()-2) + "\n")
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("g", dil.T("geri al")), ui.H("c", dil.T("kaydet")), ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
+	b.WriteString(pencereli(satirlar, m.durumIdx, m.govdeYuksekligi()-ust) + "\n")
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("g", dil.T("geri al")), ui.H("c", dil.T("kaydet"))}
+	if m.birlesme.var_ {
+		ipuclari = append(ipuclari, ui.H("u", dil.T("uzaktakini al")), ui.H("a", dil.T("iptal")))
+	}
+	return b.String(), append(ipuclari, ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri")))
+}
+
+// birlesmeUyarisi, bekleyen birleştirmenin bir satırlık özetidir.
+func (m model) birlesmeUyarisi() string {
+	if n := len(m.birlesme.isaretli); n > 0 {
+		return dil.F("Birleştirme sürüyor: %d dosyada çakışma işaretleri duruyor. Düzenleyip kaydet.", n)
+	}
+	return dil.T("Birleştirme sürüyor: çakışmalar çözüldü, kaydedince birleştirme tamamlanır.")
 }
 
 func (m model) viewCommitMesaj() (string, []ui.Hint) {
@@ -984,6 +1009,10 @@ func (m model) onayMetni() (baslik string, satirlar []string) {
 		satirlar = []string{dil.F("%s kişisinin ⎇ %s ucunu etkin dalınla birleştirmek üzeresin.", m.uyeAdi(peer), safe(dal)),
 			dil.T("İzlenen dosyalar birleştirme sonucuyla değiştirilir."),
 			dil.T("İzlenmeyen ve yok sayılan dosyalara dokunulmaz.")}
+	case onayBirlesmeIptal:
+		baslik = dil.T("Birleştirmeyi iptal et")
+		satirlar = []string{dil.T("Bekleyen birleştirme bırakılır; birleştirmenin değiştirdiği dosyalar son kayıttaki hâline döner."),
+			dil.T("Çakışmaları çözmek için yaptığın düzenlemeler kaybolur.")}
 	case onayGeriAl:
 		baslik = dil.T("Değişikliği geri al")
 		satirlar = []string{safe(m.geriAlYol),

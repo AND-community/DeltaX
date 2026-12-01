@@ -204,7 +204,7 @@ func TestUcluBirlestirmeCakismasiz(t *testing.T) {
 		t.Fatal(err)
 	}
 	uc, _ := commitOku(dataDir, projeID, uzakHash)
-	catismalar, err := birlestirmeUygula(dataDir, projeID, calismaDir, temelTree, yc.Agac, uc.Agac)
+	_, catismalar, err := birlestirmeUygula(dataDir, projeID, calismaDir, temelTree, yc.Agac, uc.Agac, "ana", "uzak")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestUcluBirlestirmeCakismali(t *testing.T) {
 	yazDosya(t, calismaDir, "a.txt", "uzak-surum")
 	uzakTree, _, _, _ := agacOlustur(dataDir, projeID, calismaDir)
 
-	catismalar, err := birlestirmeUygula(dataDir, projeID, calismaDir, temelTree, yerelTree, uzakTree)
+	_, catismalar, err := birlestirmeUygula(dataDir, projeID, calismaDir, temelTree, yerelTree, uzakTree, "ana", "uzak")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ package main
 // karşılığıdır; hangisinin açık olduğu m.ekran'dan çıkar.
 
 import (
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -209,22 +210,38 @@ func (m model) degisikliklerSekmesi(arka ekran) arayuz.Oge {
 	var ogeler []arayuz.ListeOgesi
 	for _, d := range liste {
 		harf, renk := degisiklikHarfi(d.Tip)
-		ogeler = append(ogeler, arayuz.ListeOgesi{ID: d.Yol, Baslik: safe(d.Yol), Ikon: "belge",
+		oge := arayuz.ListeOgesi{ID: d.Yol, Baslik: safe(d.Yol), Ikon: "belge",
 			Rozetler: []arayuz.Rozet{{Metin: harf, Renk: renk}},
-			Dugmeler: []arayuz.Oge{arayuz.Dugme("geriAl", dil.T("Geri al"), arayuz.Hayalet)}})
+			Dugmeler: []arayuz.Oge{arayuz.Dugme("geriAl", dil.T("Geri al"), arayuz.Hayalet)}}
+		if m.birlesme.var_ && slices.Contains(m.birlesme.catismalar, d.Yol) {
+			if slices.Contains(m.birlesme.isaretli, d.Yol) {
+				oge.Rozetler = append(oge.Rozetler, arayuz.Rozet{Metin: dil.T("çakışma"), Renk: "hata"})
+			}
+			oge.Dugmeler = append(oge.Dugmeler, arayuz.Dugme("uzaktakiniAl", dil.T("Uzaktakini al"), arayuz.Hayalet))
+		}
+		ogeler = append(ogeler, oge)
 	}
 	form := arayuz.Form("commitFormu",
 		arayuz.Girdi("mesaj", dil.T("Kayıt mesajı"), m.commitMsgIn.Value(), arayuz.IleEnUzun(200),
 			arayuz.IleYerTutucu(dil.T("Bu kayıtta ne değişti?"))),
 		arayuz.SatirOge(
 			arayuz.Dugme("kaydet", dil.T("Kaydet"), arayuz.Birincil, arayuz.Gonderir, arayuz.IleIkon("tamam"),
-				arayuz.IleKisayol("ctrl+enter"), arayuz.DevreDisiIse(len(liste) == 0 || m.pending)),
+				arayuz.IleKisayol("ctrl+enter"), arayuz.DevreDisiIse((len(liste) == 0 && !m.birlesme.var_) || m.pending)),
 			arayuz.Dugme("yenile", dil.T("Yenile"), arayuz.Hayalet, arayuz.IleIkon("yenile"), arayuz.DevreDisiIse(m.pending)),
 		))
 	sol := arayuz.Yigin(
 		arayuz.Liste("degisiklikler", ogeler, arayuz.IleSecili(secili), arayuz.IleBos(dil.T("Kaydedilecek değişiklik yok."))),
 		form,
 	)
+	if m.birlesme.var_ {
+		stil := "iyi"
+		if len(m.birlesme.isaretli) > 0 {
+			stil = "uyari"
+		}
+		kart := arayuz.Kart(arayuz.Metin(m.birlesmeUyarisi(), arayuz.IleStil(stil)),
+			arayuz.SatirOge(arayuz.Dugme("birlesmeIptal", dil.T("Birleştirmeyi iptal et"), arayuz.Tehlikeli, arayuz.DevreDisiIse(m.pending))))
+		sol.Cocuklar = append([]arayuz.Oge{kart}, sol.Cocuklar...)
+	}
 	var sag arayuz.Oge
 	if secili != "" {
 		durum := "M"

@@ -375,6 +375,9 @@ func birlesmeIsaretle(dataDir, projeID, ebeveynHash string) error {
 	return dosya.AtomikYaz(projeBirlesmeYolu(dataDir, projeID), []byte(ebeveynHash), 0o600)
 }
 
+// birlesmeTemizle, bekleyen birleştirmenin durumunu (bkz. birlestir.go) siler.
 func birlesmeTemizle(dataDir, projeID string) {
 	_ = os.Remove(projeBirlesmeYolu(dataDir, projeID))
+	_ = os.Remove(catismaListesiYolu(dataDir, projeID))
+	_ = os.Remove(birlesmeMesajiYolu(dataDir, projeID))
 }
