@@ -105,7 +105,7 @@ in the list.
 
 | Key | Action | Description |
 |-----|-------|----------|
-| `d` | Changes | Uncommitted files; `enter` shows the diff, `g` reverts the change (the file goes back to its state in the last commit, a new file is deleted; asks for confirmation), `c` commits |
+| `d` | Changes | Uncommitted files; `enter` shows the diff, `g` reverts the change (the file goes back to its state in the last commit, a new file is deleted; asks for confirmation), `space` stages or unstages the file, `c` commits |
 | `c` | Commit | Take a snapshot, write a message and create a new commit; the screen shows what will be committed |
 | `l` | Log | Commits on the active branch; `/` searches by message/author/hash, `enter` shows the **commit details** |
 | `b` | Branches | Lists the branches with their last commits; `enter` switches to a branch, `n` creates a branch, `d` deletes a branch (the active branch can't be deleted; its commits stay in the history) |
@@ -126,6 +126,15 @@ change (git revert — the history is not rewritten; asks for confirmation); `t`
 **Diffs** of long files show only the changed places and three lines around them; the unchanged parts
 in between are folded as "⋯ 42 lines unchanged". The numbers of added and deleted lines are shown at
 the top.
+
+### Committing only some files
+
+If nothing is staged, **Commit** records all changes. To commit only some files, **stage** them under
+Changes with `space` (**Stage** on the desktop) or with `deltax ekle <path…>` (git's `add`): the commit
+then adds only the staged files, with their content at the time they were staged, to the latest commit;
+the other changes stay in the folder. Unstage with `space` / **Unstage** or `deltax cikar <path…>`.
+`deltax kaydet -a` ignores the staging and commits everything. Staging works per file (not per line);
+while anything is staged, branches can't be switched and merges and cherry-picks don't start.
 
 ### Working folder
 
@@ -216,8 +225,9 @@ folder. Every command has a Turkish name and its git counterpart:
 | Command | git name | What it does |
 |---------|----------|--------------|
 | `deltax durum` | `status` | Uncommitted changes (`~` modified, `+` new, `-` deleted) |
-| `deltax fark [path…]` | `diff` | Diff of the uncommitted changes, in git's unified format |
-| `deltax kaydet -m "message"` | `commit` | Commit the working folder to the active branch |
+| `deltax fark [--hazir] [path…]` | `diff [--staged]` | Diff of the uncommitted (or with `--hazir` the staged) changes, in git's unified format |
+| `deltax ekle path…`, `deltax cikar path…` | `add`, `restore --staged` | Stage changes, unstage them (see Committing only some files) |
+| `deltax kaydet -m "message" [-a]` | `commit [-a]` | Commit the changes to the active branch (only the staged ones if anything is staged; `-a` for all) |
 | `deltax kaydet --duzelt [-m "message"]` | `commit --amend` | Redo the latest commit with the working folder as it is now and a new message; needs `--force` if the commit was shared with members |
 | `deltax etiket [name [commit] [-m message]]`, `deltax etiket -d name` | `tag` | List tags, tag a commit, delete a tag |
 | `deltax gunluk [-n N] [--tek-satir] [commit]` | `log` (`--oneline`) | Commit history |
@@ -291,6 +301,7 @@ DeltaX/
   projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips pushed to members, path of the linked working folder)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
+  projeler/<projectID>/HAZIRLIK.json   (staged files, only while something is staged)
   projeler/<projectID>/ISLEM.json      (while a conflicting merge, cherry-pick or revert is pending: its type, the other side, the conflicting files, the suggested message; MERGE_HEAD next to it for a merge)
   bekleyen_davetler.json               (invitations you received and haven't answered yet)
   gonderilen_davetler.json             (invitations you sent that are waiting for an answer)
@@ -357,6 +368,7 @@ Source code: [this repository](.)
 | `fark.go` | Line diff (Myers, linear space), binary file detection |
 | `birlestir.go` | Three-way merge (file and line level, diff3), pending merge, abort, taking the remote version |
 | `etiket.go` | Tags, sending and receiving them, amending the latest commit, log decorations |
+| `hazirlik.go` | Staging: stage, unstage, build the tree from staged files |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
 | `crypto.go` | AES-256-GCM encryption with the group secret |

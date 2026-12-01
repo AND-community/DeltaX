@@ -719,17 +719,25 @@ func (m model) viewDurum(w int) (string, []ui.Hint) {
 		}
 		return b.String(), []ui.Hint{ui.H("c", dil.T("kaydet")), ui.H("a", dil.T("iptal")), ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
 	}
-	b.WriteString(ui.S.Muted.Render(degisiklikSayilari(m.durum)+dil.T(" — son kayda göre")) + "\n\n")
+	b.WriteString(ui.S.Muted.Render(degisiklikSayilari(m.durum)+dil.T(" — son kayda göre")) + "\n")
+	if n := len(m.hazir); n > 0 {
+		b.WriteString(ui.S.Success.Render(dil.F("%d dosya kayda hazır: kaydet yalnız bunları kaydeder.", n)) + "\n")
+		ust++
+	}
+	b.WriteString("\n")
 	satirlar := make([]string, len(liste))
 	for i, d := range liste {
 		segs := []ui.Seg{degisiklikSeg(d.Tip), ui.T("  " + safe(d.Yol))}
+		if _, hazir := m.hazir[d.Yol]; hazir {
+			segs = append(segs, ui.C("  ● "+dil.T("hazır"), ui.P.Success))
+		}
 		if slices.Contains(m.birlesme.isaretli, d.Yol) {
 			segs = append(segs, ui.C("  "+dil.T("çakışma"), ui.P.Error))
 		}
 		satirlar[i] = ui.Row(w, i == m.durumIdx, segs...)
 	}
 	b.WriteString(pencereli(satirlar, m.durumIdx, m.govdeYuksekligi()-ust) + "\n")
-	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("g", dil.T("geri al")), ui.H("c", dil.T("kaydet"))}
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H(dil.T("boşluk"), dil.T("hazırla")), ui.H("g", dil.T("geri al")), ui.H("c", dil.T("kaydet"))}
 	if m.birlesme.var_ {
 		ipuclari = append(ipuclari, ui.H("u", dil.T("uzaktakini al")), ui.H("a", dil.T("iptal")))
 	}

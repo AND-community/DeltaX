@@ -158,7 +158,7 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		return m.dalDegistirmeyiSor(o.Deger), nil
 
 	// Değişiklikler
-	case "degisiklikler", "geriAl", "uzaktakiniAl":
+	case "degisiklikler", "geriAl", "uzaktakiniAl", "hazirla", "hazirliktanCikar":
 		liste := degisiklikListesi(m.durum)
 		i := slices.IndexFunc(liste, func(d DosyaDegisikligi) bool { return d.Yol == o.Deger })
 		if i < 0 {
@@ -170,6 +170,8 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 			return m.tus("g")
 		case "uzaktakiniAl":
 			return m.tus("u")
+		case "hazirla", "hazirliktanCikar":
+			return m.tus(" ")
 		}
 		return m.tus("enter")
 	case "birlesmeIptal":

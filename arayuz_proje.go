@@ -213,6 +213,12 @@ func (m model) degisikliklerSekmesi(arka ekran) arayuz.Oge {
 		oge := arayuz.ListeOgesi{ID: d.Yol, Baslik: safe(d.Yol), Ikon: "belge",
 			Rozetler: []arayuz.Rozet{{Metin: harf, Renk: renk}},
 			Dugmeler: []arayuz.Oge{arayuz.Dugme("geriAl", dil.T("Geri al"), arayuz.Hayalet)}}
+		if _, hazir := m.hazir[d.Yol]; hazir {
+			oge.Rozetler = append(oge.Rozetler, arayuz.Rozet{Metin: dil.T("hazır"), Renk: "iyi"})
+			oge.Dugmeler = append(oge.Dugmeler, arayuz.Dugme("hazirliktanCikar", dil.T("Çıkar"), arayuz.Hayalet))
+		} else {
+			oge.Dugmeler = append(oge.Dugmeler, arayuz.Dugme("hazirla", dil.T("Hazırla"), arayuz.Hayalet))
+		}
 		if m.birlesme.var_ && slices.Contains(m.birlesme.catismalar, d.Yol) {
 			if slices.Contains(m.birlesme.isaretli, d.Yol) {
 				oge.Rozetler = append(oge.Rozetler, arayuz.Rozet{Metin: dil.T("çakışma"), Renk: "hata"})
@@ -233,6 +239,10 @@ func (m model) degisikliklerSekmesi(arka ekran) arayuz.Oge {
 		arayuz.Liste("degisiklikler", ogeler, arayuz.IleSecili(secili), arayuz.IleBos(dil.T("Kaydedilecek değişiklik yok."))),
 		form,
 	)
+	if n := len(m.hazir); n > 0 {
+		sol.Cocuklar = append(sol.Cocuklar[:1], append([]arayuz.Oge{
+			arayuz.Metin(dil.F("%d dosya kayda hazır: kaydet yalnız bunları kaydeder.", n), arayuz.IleStil("iyi"))}, sol.Cocuklar[1:]...)...)
+	}
 	if m.birlesme.var_ {
 		stil := "iyi"
 		if len(m.birlesme.isaretli) > 0 {

@@ -634,6 +634,14 @@ func (m model) keyDurum(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m.commitEkraniniAc()
+	case " ":
+		if len(liste) == 0 || m.pending {
+			return m, nil
+		}
+		yol := liste[m.durumIdx].Yol
+		_, hazir := m.hazir[yol]
+		m.pending = true
+		return m, pendingCmd(m, hazirlikCmd(m.dataDir, p.ID, yol, hazir))
 	case "u":
 		if !m.birlesme.var_ || len(liste) == 0 || m.pending {
 			return m, nil

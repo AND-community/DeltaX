@@ -560,3 +560,30 @@ func TestArayuz_Etiketle(t *testing.T) {
 	}
 	arayuztest.Denetle(t, s.Ekran())
 }
+
+// TestArayuz_SecerekKaydet: Değişiklikler'de "Hazırla" ile seçilen dosya
+// kaydedilir, diğeri değişmiş olarak kalır.
+func TestArayuz_SecerekKaydet(t *testing.T) {
+	s := arayuzSurucusu(t)
+	dir := projeKur(t, s)
+	dosyaYaz(t, dir, "a.txt", "a1\n")
+	dosyaYaz(t, dir, "b.txt", "b1\n")
+	arayuzdenKaydet(t, s, "ilk")
+	dosyaYaz(t, dir, "a.txt", "a2\n")
+	dosyaYaz(t, dir, "b.txt", "b2\n")
+	s.Yurut(s.SekmeSec("projeSekmeleri", "degisiklikler"), 6)
+	s.Yurut(s.TiklaSatir("hazirla", "a.txt"), 6)
+	d := listeOgeleri(t, s.Ekran(), "degisiklikler")
+	if len(d) != 2 || len(d[0].Rozetler) != 2 || d[0].Rozetler[1].Metin != "hazır" {
+		t.Fatalf("değişiklikler = %+v", d)
+	}
+	if !ekrandaVar(s.Ekran(), "1 dosya kayda hazır") {
+		t.Errorf("hazırlık bilgisi yok: %v", arayuztest.Metinler(s.Ekran()))
+	}
+	s.Yurut(s.FormGonder("commitFormu", map[string]string{"mesaj": "yalnız a"}), 8)
+	s.Yurut(s.SekmeSec("projeSekmeleri", "degisiklikler"), 6)
+	if d := listeOgeleri(t, s.Ekran(), "degisiklikler"); len(d) != 1 || d[0].ID != "b.txt" {
+		t.Errorf("kalan değişiklikler = %+v", d)
+	}
+	arayuztest.Denetle(t, s.Ekran())
+}

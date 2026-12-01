@@ -88,70 +88,7 @@ type kayitBilgisi struct {
 // ikinci ebeveyn olur ve birleştirme tamamlanır; çakışma işaretleri hâlâ
 // duran dosya varsa kayıt yapılmaz, mesaj boşsa birleştirme mesajı kullanılır.
 func kayitOlustur(dataDir, projeID, yazar, mesaj string) (kayitBilgisi, error) {
-	var b kayitBilgisi
-	birak, err := projeKilitle(dataDir, projeID)
-	if err != nil {
-		return b, err
-	}
-	defer birak()
-	p, err := projeOku(dataDir, projeID)
-	if err != nil {
-		return b, err
-	}
-	head := p.Dallar[p.AktifDal]
-	calisma := p.calismaDizini(dataDir)
-	is, islemVar := bekleyenIslemOku(dataDir, projeID)
-	if islemVar {
-		if kalan := isaretliDosyalar(calisma, is.Catismalar); len(kalan) > 0 {
-			return b, errors.New(dil.F("çakışma işaretleri hâlâ duruyor: %s — dosyaları düzenleyip yeniden kaydet", yolListesi(kalan)))
-		}
-		if strings.TrimSpace(mesaj) == "" {
-			mesaj = is.Mesaj
-		}
-	}
-	if strings.TrimSpace(mesaj) == "" {
-		return b, errors.New(dil.T("Kayıt mesajı boş olamaz."))
-	}
-	agac, _, atlanan, err := agacOlustur(dataDir, projeID, calisma)
-	if err != nil {
-		return b, err
-	}
-	var ebeveynler []string
-	if head != "" {
-		ebeveynler = []string{head}
-	}
-	switch {
-	case islemVar && is.Tur == islemBirlestirme:
-		ebeveynler = append(ebeveynler, is.Kayit)
-	case islemVar:
-		// Kayıt uygulama ya da tersine çevirme: tek ebeveyn; değişiklik
-		// denetimi aşağıdaki gibi.
-		headAgac, err := headTreeOf(dataDir, projeID, head)
-		if err != nil {
-			return b, err
-		}
-		if agac == headAgac {
-			return b, hataCevir(errDegisiklikYok)
-		}
-	default:
-		headAgac, err := headTreeOf(dataDir, projeID, head)
-		if err != nil {
-			return b, err
-		}
-		if agac == headAgac || (head == "" && bosAgacMi(dataDir, projeID, agac)) {
-			return b, hataCevir(errDegisiklikYok)
-		}
-	}
-	hash, err := commitOlustur(dataDir, projeID, agac, ebeveynler, yazar, mesaj)
-	if err != nil {
-		return b, err
-	}
-	p.Dallar[p.AktifDal] = hash
-	if err := projeKaydet(dataDir, p); err != nil {
-		return b, err
-	}
-	birlesmeTemizle(dataDir, projeID)
-	return kayitBilgisi{hash: hash, atlanan: len(atlanan)}, nil
+	return kayitOlusturSec(dataDir, projeID, yazar, mesaj, false)
 }
 
 // bosAgacMi, ağacın hiç dosya içermediğini söyler.
@@ -234,6 +171,9 @@ func dalaGecIslemi(dataDir, projeID, hedefDal string) (engeller []string, err er
 	if is, bekliyor := bekleyenIslemOku(dataDir, projeID); bekliyor {
 		return nil, errIslemVar(is)
 	}
+	if err := hazirlikEngeli(dataDir, projeID); err != nil {
+		return nil, err
+	}
 	calisma := p.calismaDizini(dataDir)
 	mevcutAgac, err := headTreeOf(dataDir, projeID, p.Dallar[p.AktifDal])
 	if err != nil {
@@ -277,6 +217,9 @@ func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birle
 	}
 	if is, bekliyor := bekleyenIslemOku(dataDir, projeID); bekliyor {
 		return b, errIslemVar(is)
+	}
+	if err := hazirlikEngeli(dataDir, projeID); err != nil {
+		return b, err
 	}
 	calisma := p.calismaDizini(dataDir)
 	yerelHead := p.Dallar[p.AktifDal]
@@ -335,4 +278,64 @@ func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birle
 	p.Dallar[p.AktifDal] = hash
 	b.yeniKayit = hash
 	return b, projeKaydet(dataDir, p)
+}
+
+// kayitOlusturSec, kayitOlustur'dur; hepsi, hazırlığı yok sayıp bütün
+// çalışma klasörünü kaydeder (git commit -a gibi).
+func kayitOlusturSec(dataDir, projeID, yazar, mesaj string, hepsi bool) (kayitBilgisi, error) {
+	var b kayitBilgisi
+	birak, err := projeKilitle(dataDir, projeID)
+	if err != nil {
+		return b, err
+	}
+	defer birak()
+	p, err := projeOku(dataDir, projeID)
+	if err != nil {
+		return b, err
+	}
+	head := p.Dallar[p.AktifDal]
+	calisma := p.calismaDizini(dataDir)
+	is, islemVar := bekleyenIslemOku(dataDir, projeID)
+	if islemVar {
+		if kalan := isaretliDosyalar(calisma, is.Catismalar); len(kalan) > 0 {
+			return b, errors.New(dil.F("çakışma işaretleri hâlâ duruyor: %s — dosyaları düzenleyip yeniden kaydet", yolListesi(kalan)))
+		}
+		if strings.TrimSpace(mesaj) == "" {
+			mesaj = is.Mesaj
+		}
+	}
+	if strings.TrimSpace(mesaj) == "" {
+		return b, errors.New(dil.T("Kayıt mesajı boş olamaz."))
+	}
+	headAgac, err := headTreeOf(dataDir, projeID, head)
+	if err != nil {
+		return b, err
+	}
+	agac, atlanan, err := kaydedilecekAgac(dataDir, projeID, calisma, headAgac, hepsi)
+	if err != nil {
+		return b, err
+	}
+	var ebeveynler []string
+	if head != "" {
+		ebeveynler = []string{head}
+	}
+	switch {
+	case islemVar && is.Tur == islemBirlestirme:
+		ebeveynler = append(ebeveynler, is.Kayit)
+	case agac == headAgac || (head == "" && bosAgacMi(dataDir, projeID, agac)):
+		// Kayıt uygulama ya da tersine çevirmenin tamamlanması da dahil:
+		// değişiklik yoksa kayıt olmaz.
+		return b, hataCevir(errDegisiklikYok)
+	}
+	hash, err := commitOlustur(dataDir, projeID, agac, ebeveynler, yazar, mesaj)
+	if err != nil {
+		return b, err
+	}
+	p.Dallar[p.AktifDal] = hash
+	if err := projeKaydet(dataDir, p); err != nil {
+		return b, err
+	}
+	birlesmeTemizle(dataDir, projeID)
+	hazirlikBosalt(dataDir, projeID)
+	return kayitBilgisi{hash: hash, atlanan: atlanan}, nil
 }

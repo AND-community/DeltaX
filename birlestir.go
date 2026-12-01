@@ -546,6 +546,9 @@ func kayitUygulaIslemi(dataDir, projeID, hash, yazar string, tersine bool) (birl
 	if is, bekliyor := bekleyenIslemOku(dataDir, projeID); bekliyor {
 		return b, errIslemVar(is)
 	}
+	if err := hazirlikEngeli(dataDir, projeID); err != nil {
+		return b, err
+	}
 	c, err := commitOku(dataDir, projeID, hash)
 	if err != nil {
 		return b, err

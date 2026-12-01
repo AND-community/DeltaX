@@ -126,6 +126,7 @@ type durumSonucu struct {
 	projeID  string // bkz. commitSonucu'nun doc yorumu
 	durum    DurumSonucu
 	birlesme birlesmeDurumu
+	hazir    map[string]hazirGirdi
 	err      error
 }
 
@@ -302,6 +303,8 @@ type model struct {
 	geriAlYol string
 	// birlesme: Değişiklikler ekranı açıldığında okunan bekleyen birleştirme.
 	birlesme birlesmeDurumu
+	// hazir: kayda hazırlanmış yollar (bkz. hazirlik.go).
+	hazir map[string]hazirGirdi
 
 	// ozet: proje panelinin üst kartı (bkz. projeOzetiCmd); nil iken hesaplanıyor.
 	ozet *projeOzeti
@@ -557,7 +560,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		}
 		return append(ks, kisayol{"esc", dil.T("geri")})
 	case ekDurum:
-		ks := []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("farkı göster")}, {"g", dil.T("değişikliği geri al")}, {"c", dil.T("kaydet (commit)")}}
+		ks := []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("farkı göster")}, {dil.T("boşluk"), dil.T("kayda hazırla ya da hazırlıktan çıkar")}, {"g", dil.T("değişikliği geri al")}, {"c", dil.T("kaydet (commit)")}}
 		if m.birlesme.var_ {
 			ks = append(ks, kisayol{"u", dil.T("uzaktaki sürümü al")}, kisayol{"a", dil.T("bekleyen işlemi iptal et")})
 		}
@@ -863,6 +866,27 @@ func tersineCevirCmd(dataDir, projeID, hash, yazar string) tea.Cmd {
 	}
 }
 
+// hazirlikSonucu, Değişiklikler'de bir dosyayı hazırlamanın ya da
+// hazırlıktan çıkarmanın sonucudur.
+type hazirlikSonucu struct {
+	projeID string
+	yol     string
+	cikar   bool
+	err     error
+}
+
+func hazirlikCmd(dataDir, projeID, yol string, cikar bool) tea.Cmd {
+	return func() tea.Msg {
+		var err error
+		if cikar {
+			_, err = hazirliktanCikar(dataDir, projeID, []string{yol})
+		} else {
+			_, err = hazirla(dataDir, projeID, []string{yol})
+		}
+		return hazirlikSonucu{projeID: projeID, yol: yol, cikar: cikar, err: err}
+	}
+}
+
 func birlesmeIptalCmd(dataDir, projeID string) tea.Cmd {
 	return func() tea.Msg {
 		return birlesmeIslemSonucu{projeID: projeID, iptal: true, err: islemiIptalEt(dataDir, projeID)}
@@ -889,7 +913,7 @@ func durumCmd(dataDir, projeID, calismaDir, head string) tea.Cmd {
 			return durumSonucu{projeID: projeID, err: err}
 		}
 		d, err := durumHesapla(dataDir, projeID, calismaDir, headTree)
-		s := durumSonucu{projeID: projeID, durum: d, err: err}
+		s := durumSonucu{projeID: projeID, durum: d, err: err, hazir: hazirlikOku(dataDir, projeID)}
 		if is, var_ := bekleyenIslemOku(dataDir, projeID); var_ {
 			s.birlesme = birlesmeDurumu{var_: true, tur: is.Tur, catismalar: is.Catismalar,
 				isaretli: isaretliDosyalar(calismaDir, is.Catismalar), mesaj: is.Mesaj}

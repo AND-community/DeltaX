@@ -169,7 +169,7 @@ func kayitDuzelt(dataDir, projeID, yazar, mesaj string, zorla bool) (kayitBilgis
 	if strings.TrimSpace(mesaj) == "" {
 		mesaj = eski.Mesaj
 	}
-	agac, _, atlanan, err := agacOlustur(dataDir, projeID, p.calismaDizini(dataDir))
+	agac, atlanan, err := kaydedilecekAgac(dataDir, projeID, p.calismaDizini(dataDir), eski.Agac, false)
 	if err != nil {
 		return b, err
 	}
@@ -181,7 +181,11 @@ func kayitDuzelt(dataDir, projeID, yazar, mesaj string, zorla bool) (kayitBilgis
 		return b, err
 	}
 	p.Dallar[p.AktifDal] = hash
-	return kayitBilgisi{hash: hash, atlanan: len(atlanan)}, projeKaydet(dataDir, p)
+	if err := projeKaydet(dataDir, p); err != nil {
+		return b, err
+	}
+	hazirlikBosalt(dataDir, projeID)
+	return kayitBilgisi{hash: hash, atlanan: atlanan}, nil
 }
 
 // ─── Süslemeler ─────────────────────────────────────────────────────────────

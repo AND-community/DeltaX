@@ -93,7 +93,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 
 | Tuş | İşlem | Açıklama |
 |-----|-------|----------|
-| `d` | Değişiklikler | Kaydedilmemiş dosyalar; `enter` farkı gösterir, `g` değişikliği geri alır (dosya son kayıttaki hâline döner, yeni dosya silinir; onay ister), `c` kaydeder |
+| `d` | Değişiklikler | Kaydedilmemiş dosyalar; `enter` farkı gösterir, `g` değişikliği geri alır (dosya son kayıttaki hâline döner, yeni dosya silinir; onay ister), `boşluk` dosyayı kayda hazırlar ya da hazırlıktan çıkarır, `c` kaydeder |
 | `c` | Kaydet (Commit) | Anlık görüntüyü al, mesaj yazıp yeni bir kayıt oluştur; ekranda neyin kaydedileceği görünür |
 | `l` | Günlük | Etkin daldaki kayıtlar; `/` ile mesaj/yazar/hash'e göre ara, `enter` ile **kaydın ayrıntısı** |
 | `b` | Dallar | Dalları son kayıtlarıyla listeler; `enter` dala geç, `n` yeni dal, `d` dalı sil (etkin dal silinemez; kayıtlar geçmişte kalır) |
@@ -113,6 +113,10 @@ geçmiş değişmez, onay ister); `t` (**Etiketle**) kayda bir etiket (ör. `v1.
 
 **Farklar** uzun dosyalarda yalnızca değişen yerleri ve çevresindeki üç satırı gösterir; aradaki
 değişmeyen bölümler "⋯ 42 satır aynı" olarak katlanır. Üstte eklenen ve silinen satır sayısı yazar.
+
+### Seçerek kaydetme
+
+Hiçbir dosya hazırlanmamışsa **Kaydet** bütün değişiklikleri kaydeder. Yalnızca bazı dosyaları kaydetmek için onları Değişiklikler'de `boşluk` (masaüstünde **Hazırla**) ya da `deltax ekle <yol…>` ile **kayda hazırla** (git'in `add`'i): kayıt artık son kayda yalnızca hazırlananları, hazırlandıkları andaki içerikleriyle ekler; diğer değişiklikler klasörde bekler. Hazırlıktan çıkarmak için yine `boşluk` / **Çıkar** ya da `deltax cikar <yol…>`. `deltax kaydet -a` hazırlığı yok sayıp hepsini kaydeder. Hazırlık dosya düzeyindedir (bir dosyanın yalnız bazı satırları hazırlanamaz); hazırlık varken dal değiştirme, birleştirme ve kayıt uygulama yapılmaz.
 
 ### Çalışma klasörü
 
@@ -174,8 +178,9 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | Komut | git karşılığı | İşlev |
 |-------|---------------|-------|
 | `deltax durum` | `status` | Kaydedilmemiş değişiklikler (`~` değişti, `+` yeni, `-` silindi) |
-| `deltax fark [yol…]` | `diff` | Kaydedilmemiş değişikliklerin farkı, git'in birleşik fark biçiminde |
-| `deltax kaydet -m "mesaj"` | `commit` | Çalışma klasörünü etkin dala kaydet |
+| `deltax fark [--hazir] [yol…]` | `diff [--staged]` | Kaydedilmemiş (ya da `--hazir` ile kayda hazırlanmış) değişikliklerin farkı, git'in birleşik fark biçiminde |
+| `deltax ekle yol…`, `deltax cikar yol…` | `add`, `restore --staged` | Değişiklikleri kayda hazırla, hazırlıktan çıkar (bkz. Seçerek kaydetme) |
+| `deltax kaydet -m "mesaj" [-a]` | `commit [-a]` | Değişiklikleri etkin dala kaydet (hazırlık varsa yalnız hazırlananları; `-a` hepsini) |
 | `deltax kaydet --duzelt [-m "mesaj"]` | `commit --amend` | Son kaydı çalışma klasörünün şimdiki hâli ve yeni mesajla yeniden yap; son kayıt üyelerle paylaşıldıysa `--zorla` ister |
 | `deltax etiket [ad [kayıt] [-m mesaj]]`, `deltax etiket -d ad` | `tag` | Etiketleri listele, bir kayda etiket koy, sil |
 | `deltax gunluk [-n N] [--tek-satir] [kayıt]` | `log` (`--oneline`) | Kayıt geçmişi |
@@ -235,6 +240,7 @@ DeltaX/
   projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, bağlı çalışma klasörünün yolu)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
+  projeler/<projeID>/HAZIRLIK.json   (kayda hazırlanmış dosyalar, yalnızca bir şey hazırlanmışsa)
   projeler/<projeID>/ISLEM.json      (çakışmalı bir birleştirme, uygulama ya da tersine çevirme beklerken: türü, karşı taraf, çakışan dosyalar, önerilen mesaj; birleştirmede yanında MERGE_HEAD)
   bekleyen_davetler.json             (sana gelen, henüz yanıtlamadığın davetler)
   gonderilen_davetler.json           (senin gönderdiğin, yanıt bekleyen davetler)
@@ -295,6 +301,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `fark.go` | Satır farkı (Myers, doğrusal bellek), ikili dosya tespiti |
 | `birlestir.go` | Üç yönlü birleştirme (dosya ve satır düzeyinde, diff3), bekleyen birleştirme, iptal, uzaktakini alma |
 | `etiket.go` | Etiketler, etiketlerin gönderilmesi ve alınması, son kaydı düzeltme, günlük süslemeleri |
+| `hazirlik.go` | Seçerek kaydetme: kayda hazırlama, hazırlıktan çıkarma, hazırlanandan ağaç |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |

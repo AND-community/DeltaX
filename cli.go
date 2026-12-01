@@ -111,8 +111,10 @@ var cliKomutlari []cliKomutu
 func init() {
 	cliKomutlari = []cliKomutu{
 		{adlar: []string{"durum", "status"}, aciklama: dil.K("çalışma klasöründeki kaydedilmemiş değişiklikleri gösterir"), calistir: cliDurum},
-		{adlar: []string{"fark", "diff"}, kullanim: dil.K("[yol…]"), aciklama: dil.K("kaydedilmemiş değişikliklerin farkını gösterir"), calistir: cliFark},
-		{adlar: []string{"kaydet", "commit"}, kullanim: dil.K("-m <mesaj> [--duzelt [--zorla]]"), aciklama: dil.K("çalışma klasörünü etkin dala yeni bir kayıt olarak ekler; --duzelt (--amend) son kaydı yeniden yapar"), calistir: cliKaydet},
+		{adlar: []string{"fark", "diff"}, kullanim: dil.K("[--hazir] [yol…]"), aciklama: dil.K("kaydedilmemiş değişikliklerin farkını gösterir; --hazir (--staged) kayda hazırlananlarınkini"), calistir: cliFark},
+		{adlar: []string{"ekle", "add"}, kullanim: dil.K("<yol…>"), aciklama: dil.K("değişiklikleri kayda hazırlar: kaydet artık yalnız hazırlananları kaydeder"), calistir: cliEkle},
+		{adlar: []string{"cikar", "unstage"}, kullanim: dil.K("<yol…>"), aciklama: dil.K("yolları hazırlıktan çıkarır (dosyalara dokunmaz)"), calistir: cliCikar},
+		{adlar: []string{"kaydet", "commit"}, kullanim: dil.K("-m <mesaj> [-a] [--duzelt [--zorla]]"), aciklama: dil.K("değişiklikleri (hazırlık varsa yalnız hazırlananları; -a hepsini) etkin dala yeni bir kayıt olarak ekler; --duzelt (--amend) son kaydı yeniden yapar"), calistir: cliKaydet},
 		{adlar: []string{"gunluk", "log"}, kullanim: dil.K("[-n <sayı>] [--tek-satir] [kayıt]"), aciklama: dil.K("kayıt geçmişini gösterir"), calistir: cliGunluk},
 		{adlar: []string{"goster", "show"}, kullanim: dil.K("[kayıt]"), aciklama: dil.K("bir kaydın ayrıntısını ve farkını gösterir"), calistir: cliGoster},
 		{adlar: []string{"dal", "branch"}, kullanim: dil.K("[<ad> [kayıt]] [-d <ad>]"), aciklama: dil.K("dalları listeler, oluşturur ya da siler"), calistir: cliDal},
@@ -121,7 +123,7 @@ func init() {
 		{adlar: []string{"birlestir", "merge"}, kullanim: dil.K("<kaynak> ya da --iptal"), aciklama: dil.K("bir dalı, bir üyeden gelen ucu (üye/dal) ya da bir kaydı etkin dala birleştirir; --iptal (--abort) bekleyen birleştirmeden vazgeçer"), calistir: cliBirlestir},
 		{adlar: []string{"uygula", "cherry-pick"}, kullanim: dil.K("<kayıt> ya da --iptal"), aciklama: dil.K("başka bir daldaki bir kaydın değişikliğini etkin dala yeni bir kayıt olarak uygular"), calistir: cliUygula},
 		{adlar: []string{"tersine-cevir", "revert"}, kullanim: dil.K("<kayıt> ya da --iptal"), aciklama: dil.K("bir kaydın değişikliğini geri alan yeni bir kayıt oluşturur"), calistir: cliTersineCevir},
-		{adlar: []string{"geri-al", "restore"}, kullanim: dil.K("[--uzak] <yol…>"), aciklama: dil.K("dosyaları son kayıttaki hâline döndürür; --uzak (--theirs) birleştirmede uzaktaki sürümü seçer"), calistir: cliGeriAl},
+		{adlar: []string{"geri-al", "restore"}, kullanim: dil.K("[--uzak] [--hazirliktan] <yol…>"), aciklama: dil.K("dosyaları son kayıttaki hâline döndürür; --uzak (--theirs) birleştirmede uzaktaki sürümü seçer; --hazirliktan (--staged) yalnızca hazırlıktan çıkarır"), calistir: cliGeriAl},
 		{adlar: []string{"uzaklar", "remotes"}, aciklama: dil.K("üyelerden gelen uçları ve yeni kayıt sayılarını gösterir"), calistir: cliUzaklar},
 		{adlar: []string{"projeler", "projects"}, aciklama: dil.K("bu bilgisayardaki DeltaX projelerini ve klasörlerini listeler"), projesiz: true, calistir: cliProjeler},
 		{adlar: []string{"yardim", "help"}, kullanim: dil.K("[komut]"), aciklama: dil.K("bu yardımı gösterir"), projesiz: true, calistir: cliYardim},
@@ -553,9 +555,10 @@ func cliDurum(o *cliOturum, args []string) error {
 		baslik += " — " + o.boya(renkSari, kisaHash(head)) + " " + safe(ilkSatir(c.Mesaj))
 	}
 	o.yaz(baslik)
+	calisma := p.calismaDizini(o.dataDir)
 	if is, bekliyor := bekleyenIslemOku(o.dataDir, p.ID); bekliyor {
 		o.yaz(o.boya(renkKirmizi, dil.F("Bekleyen %s: çakışmaları çözüp 'deltax kaydet' ile tamamla ya da --iptal ile vazgeç.", islemAdi(is.Tur))))
-		kalan := isaretliDosyalar(p.calismaDizini(o.dataDir), is.Catismalar)
+		kalan := isaretliDosyalar(calisma, is.Catismalar)
 		for _, c := range is.Catismalar {
 			durum := dil.T("çözüldü")
 			if icinde_(kalan, c) {
@@ -568,30 +571,44 @@ func cliDurum(o *cliOturum, args []string) error {
 	if err != nil {
 		return err
 	}
-	d, err := durumHesapla(o.dataDir, p.ID, p.calismaDizini(o.dataDir), headAgac)
+	d, err := durumHesapla(o.dataDir, p.ID, calisma, headAgac)
 	if err != nil {
 		return err
 	}
-	if d.temizMi() {
+	hazir := hazirlikOku(o.dataDir, p.ID)
+	if d.temizMi() && len(hazir) == 0 {
 		o.yaz(dil.T("Çalışma klasörü temiz."))
 		return nil
 	}
-	o.yaz(dil.T("Kaydedilmemiş değişiklikler:"))
-	for _, dd := range degisiklikListesi(d) {
-		renk := map[byte]string{'~': renkSari, '+': renkYesil, '-': renkKirmizi}[dd.Tip]
-		o.yaz("  " + o.boya(renk, string(dd.Tip)+" "+safe(dd.Yol)))
+	liste := func(dd []DosyaDegisikligi) {
+		for _, x := range dd {
+			renk := map[byte]string{'~': renkSari, '+': renkYesil, '-': renkKirmizi}[x.Tip]
+			o.yaz("  " + o.boya(renk, string(x.Tip)+" "+safe(x.Yol)))
+		}
+	}
+	if len(hazir) == 0 {
+		o.yaz(dil.T("Kaydedilmemiş değişiklikler:"))
+		liste(degisiklikListesi(d))
+		return nil
+	}
+	hz, hzDegil := hazirlikDurumu(d, hazir, calisma)
+	o.yaz(o.boya(renkYesil, dil.T("Kayda hazır (deltax kaydet yalnız bunları kaydeder):")))
+	liste(hz)
+	if len(hzDegil) > 0 {
+		o.yaz(dil.T("Kayda hazır değil:"))
+		liste(hzDegil)
 	}
 	return nil
 }
 
 func cliFark(o *cliOturum, args []string) error {
-	p := o.p
-	calisma := p.calismaDizini(o.dataDir)
-	headAgac, err := headTreeOf(o.dataDir, p.ID, p.Dallar[p.AktifDal])
+	s, args, err := secenekleriAyir(args, nil, []string{"--hazir", "--staged", "--cached"})
 	if err != nil {
 		return err
 	}
-	d, err := durumHesapla(o.dataDir, p.ID, calisma, headAgac)
+	p := o.p
+	calisma := p.calismaDizini(o.dataDir)
+	headAgac, err := headTreeOf(o.dataDir, p.ID, p.Dallar[p.AktifDal])
 	if err != nil {
 		return err
 	}
@@ -603,22 +620,63 @@ func cliFark(o *cliOturum, args []string) error {
 		}
 		secili[yol] = true
 	}
-	for _, dd := range degisiklikListesi(d) {
-		if len(secili) > 0 && !secili[dd.Yol] && !secilenAltinda(secili, dd.Yol) {
-			continue
-		}
-		satirlar, err := dosyaFarkiHesapla(o.dataDir, p.ID, calisma, headAgac, dd.Yol)
+	secilir := func(yol string) bool { return len(secili) == 0 || secili[yol] || secilenAltinda(secili, yol) }
+	yazFark := func(yol string, tip byte, satirlar []DiffSatiri, err error) {
 		if err != nil {
-			o.yaz(o.boya(renkSoluk, dil.F("%s: fark gösterilmiyor (%s)", safe(dd.Yol), safe(describeErr(err)))))
-			continue
+			o.yaz(o.boya(renkSoluk, dil.F("%s: fark gösterilmiyor (%s)", safe(yol), safe(describeErr(err)))))
+			return
 		}
-		eski, yeni := "a/"+dd.Yol, "b/"+dd.Yol
-		if dd.Tip == '+' {
+		eski, yeni := "a/"+yol, "b/"+yol
+		if tip == '+' {
 			eski = "/dev/null"
-		} else if dd.Tip == '-' {
+		} else if tip == '-' {
 			yeni = "/dev/null"
 		}
 		birlesikFarkYaz(o.cikti, eski, yeni, satirlar, o.renk)
+	}
+	if _, hazirlik := ilkVar(s, "--hazir", "--staged", "--cached"); hazirlik {
+		// Hazırlanan içerik ile son kayıt arasındaki fark.
+		head, err := agacHaritala(o.dataDir, p.ID, headAgac)
+		if err != nil {
+			return err
+		}
+		hazir := hazirlikOku(o.dataDir, p.ID)
+		yollar := make([]string, 0, len(hazir))
+		for yol := range hazir {
+			yollar = append(yollar, yol)
+		}
+		sort.Strings(yollar)
+		for _, yol := range yollar {
+			if !secilir(yol) {
+				continue
+			}
+			var eskiVeri, yeniVeri []byte
+			tip := byte('~')
+			if g, ok := head[yol]; ok {
+				_, eskiVeri, _ = nesneOku(o.dataDir, p.ID, g.Hash)
+			} else {
+				tip = '+'
+			}
+			if h := hazir[yol]; h.Silindi {
+				tip = '-'
+			} else {
+				_, yeniVeri, _ = nesneOku(o.dataDir, p.ID, h.Hash)
+			}
+			satirlar, err := iceriklerinFarki(eskiVeri, yeniVeri, yol)
+			yazFark(yol, tip, satirlar, err)
+		}
+		return nil
+	}
+	d, err := durumHesapla(o.dataDir, p.ID, calisma, headAgac)
+	if err != nil {
+		return err
+	}
+	for _, dd := range degisiklikListesi(d) {
+		if !secilir(dd.Yol) {
+			continue
+		}
+		satirlar, err := dosyaFarkiHesapla(o.dataDir, p.ID, calisma, headAgac, dd.Yol)
+		yazFark(dd.Yol, dd.Tip, satirlar, err)
 	}
 	return nil
 }
@@ -634,7 +692,7 @@ func secilenAltinda(secili map[string]bool, yol string) bool {
 }
 
 func cliKaydet(o *cliOturum, args []string) error {
-	s, kalan, err := secenekleriAyir(args, []string{"-m", "--mesaj", "--message"}, []string{"--duzelt", "--amend", "--zorla", "--force"})
+	s, kalan, err := secenekleriAyir(args, []string{"-m", "--mesaj", "--message"}, []string{"--duzelt", "--amend", "--zorla", "--force", "-a", "--hepsi", "--all"})
 	if err != nil {
 		return err
 	}
@@ -653,7 +711,8 @@ func cliKaydet(o *cliOturum, args []string) error {
 	if duzelt {
 		k, err = kayitDuzelt(o.dataDir, o.p.ID, yazar.Ad, strings.TrimSpace(mesaj), zorla)
 	} else {
-		k, err = kayitOlustur(o.dataDir, o.p.ID, yazar.Ad, strings.TrimSpace(mesaj))
+		_, hepsi := ilkVar(s, "-a", "--hepsi", "--all")
+		k, err = kayitOlusturSec(o.dataDir, o.p.ID, yazar.Ad, strings.TrimSpace(mesaj), hepsi)
 	}
 	if err != nil {
 		return err
@@ -887,12 +946,15 @@ func cliBirlestir(o *cliOturum, args []string) error {
 }
 
 func cliGeriAl(o *cliOturum, args []string) error {
-	s, kalan, err := secenekleriAyir(args, nil, []string{"--uzak", "--theirs", "--yerel", "--ours"})
+	s, kalan, err := secenekleriAyir(args, nil, []string{"--uzak", "--theirs", "--yerel", "--ours", "--hazirliktan", "--staged"})
 	if err != nil {
 		return err
 	}
 	if len(kalan) == 0 {
 		return kullanimHatasi{}
+	}
+	if _, hazirliktan := ilkVar(s, "--hazirliktan", "--staged"); hazirliktan {
+		return cliCikar(o, kalan)
 	}
 	_, uzaktan := ilkVar(s, "--uzak", "--theirs")
 	p := o.p
@@ -1130,4 +1192,55 @@ func cliEtiket(o *cliOturum, args []string) error {
 		return nil
 	}
 	return kullanimHatasi{}
+}
+
+func cliEkle(o *cliOturum, args []string) error {
+	if len(args) == 0 {
+		return kullanimHatasi{}
+	}
+	yollar, err := o.projeYollari(args)
+	if err != nil {
+		return err
+	}
+	hazirlanan, err := hazirla(o.dataDir, o.p.ID, yollar)
+	if err != nil {
+		return err
+	}
+	for _, y := range hazirlanan {
+		o.yaz(dil.F("kayda hazır: %s", safe(y)))
+	}
+	return nil
+}
+
+func cliCikar(o *cliOturum, args []string) error {
+	if len(args) == 0 {
+		return kullanimHatasi{}
+	}
+	yollar, err := o.projeYollari(args)
+	if err != nil {
+		return err
+	}
+	cikan, err := hazirliktanCikar(o.dataDir, o.p.ID, yollar)
+	if err != nil {
+		return err
+	}
+	if len(cikan) == 0 {
+		o.yaz(dil.T("Bu yollarda kayda hazırlanmış bir şey yok."))
+	}
+	for _, y := range cikan {
+		o.yaz(dil.F("hazırlıktan çıkarıldı: %s", safe(y)))
+	}
+	return nil
+}
+
+func (o *cliOturum) projeYollari(args []string) ([]string, error) {
+	out := make([]string, 0, len(args))
+	for _, a := range args {
+		y, err := o.projeYolu(a)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, y)
+	}
+	return out, nil
 }
