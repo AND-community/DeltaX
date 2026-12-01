@@ -35,7 +35,7 @@ func (m model) tus(k string) (tea.Model, tea.Cmd) { return m.handleKey(tusMsg(k)
 // diyalogEkranlari, arayüzde diyalog olarak açılan ekranlardır; Esc (ya da
 // diyaloğun kapatılması) terminaldeki esc'nin yaptığını yapar.
 var diyalogEkranlari = []ekran{ekGrupOlustur, ekProjeOlustur, ekUyeDavet, ekYoneticiSecim, ekOnay, ekYeniDal,
-	ekGonderSecim, ekPullIste, ekDisaAktar, ekYeniDosya, ekDosyaOnay, ekKlasorDegistir}
+	ekGonderSecim, ekPullIste, ekDisaAktar, ekYeniDosya, ekDosyaOnay, ekKlasorDegistir, ekEtiketOlustur}
 
 func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	switch o.Olay {
@@ -178,6 +178,14 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	case "tersineCevir":
 		m.ekran = ekKayit
 		return m.tus("r")
+	case "etiketle":
+		m.ekran = ekKayit
+		return m.tus("t")
+	case "etiketFormu":
+		m.ekran = ekEtiketOlustur
+		m.etiketIn.SetValue(strings.TrimSpace(o.Degerler["ad"]))
+		m.etiketMesajIn.SetValue(strings.TrimSpace(o.Degerler["mesaj"]))
+		return m.tus("enter")
 	case "commitFormu":
 		m.ekran = ekCommitMesaj
 		m.commitMsgIn.SetValue(o.Degerler["mesaj"])

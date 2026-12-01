@@ -266,7 +266,7 @@ func TestPaketSifrelemeVeUygulama(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	paket, sayi, err := paketOlustur(dataDir, projeID, "ana", commitHash, map[string]bool{})
+	paket, sayi, err := paketOlustur(dataDir, projeID, paketManifest{Dal: "ana", HeadHash: commitHash}, map[string]bool{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +396,7 @@ func TestPaketOlusturOkunamayanNesnedeHataDoner(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := paketOlustur(dataDir, projeID, "ana", commitHash, map[string]bool{}); err == nil {
+	if _, _, err := paketOlustur(dataDir, projeID, paketManifest{Dal: "ana", HeadHash: commitHash}, map[string]bool{}); err == nil {
 		t.Fatal("eksik bir nesne varken paketOlustur hata döndürmeliydi, sessizce eksik paket üretmemeliydi")
 	}
 }

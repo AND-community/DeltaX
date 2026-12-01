@@ -51,6 +51,7 @@ const (
 	ekDisaAktar
 	ekYardim
 	ekKlasorDegistir
+	ekEtiketOlustur
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -321,8 +322,12 @@ type model struct {
 	kayit            kayitDetayi
 
 	yeniDalIn textinput.Model
-	dalIdx    int
-	dallar    []string
+	// etiketIn, etiketMesajIn: açık kayda (m.kayit) konacak etiketin adı ve
+	// (masaüstünde) isteğe bağlı mesajı.
+	etiketIn      textinput.Model
+	etiketMesajIn textinput.Model
+	dalIdx        int
+	dallar        []string
 	// dalSon: Dallar ekranında her dalın son kaydı.
 	dalSon map[string]LogGirdisi
 	// dalKaynak: yeni dalın başlayacağı kayıt; boşsa aktif dalın son kaydı.
@@ -410,6 +415,12 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 	yeniDalIn.Placeholder = dil.T("Yeni dal adı…")
 	yeniDalIn.CharLimit = 60
 
+	etiketIn := textinput.New()
+	etiketIn.Placeholder = dil.T("Etiket adı (ör. v1.0)…")
+	etiketIn.CharLimit = 60
+	etiketMesajIn := textinput.New()
+	etiketMesajIn.CharLimit = 200
+
 	yeniDosyaIn := textinput.New()
 	yeniDosyaIn.Placeholder = dil.T("Göreli dosya yolu (ör. src/ana.go)…")
 	yeniDosyaIn.CharLimit = 240
@@ -429,7 +440,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 	sp := spinner.New(spinner.WithSpinner(spinner.Dot))
 
 	// Giriş kutuları ve düzenleyici AND'ın etkin temasıyla çizilir.
-	for _, in := range []*textinput.Model{&grupAdIn, &grupAramaIn, &uyeDavetIn, &projeAdIn, &klasorIn, &commitMsgIn,
+	for _, in := range []*textinput.Model{&grupAdIn, &grupAramaIn, &uyeDavetIn, &projeAdIn, &klasorIn, &commitMsgIn, &etiketIn, &etiketMesajIn,
 		&yeniDalIn, &yeniDosyaIn, &gunlukAramaIn, &disaAktarIn} {
 		ui.StyleInput(in)
 	}
@@ -447,6 +458,8 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		klasorIn:           klasorIn,
 		commitMsgIn:        commitMsgIn,
 		yeniDalIn:          yeniDalIn,
+		etiketIn:           etiketIn,
+		etiketMesajIn:      etiketMesajIn,
 		yeniDosyaIn:        yeniDosyaIn,
 		dosyaDuzenleTA:     dosyaDuzenleTA,
 		gunlukAramaIn:      gunlukAramaIn,
@@ -555,7 +568,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		}
 		return []kisayol{{"↑/↓", dil.T("kayıt seç")}, {"enter", dil.T("kaydın ayrıntısı")}, {"/", dil.T("ara")}, {"esc", dil.T("geri")}}
 	case ekKayit:
-		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"r", dil.T("bu kaydı tersine çevir (revert)")}, {"esc", dil.T("günlüğe dön")}}
+		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"r", dil.T("bu kaydı tersine çevir (revert)")}, {"t", dil.T("bu kayda etiket koy")}, {"esc", dil.T("günlüğe dön")}}
 	case ekDallar:
 		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"esc", dil.T("geri")}}
 	case ekDiff:

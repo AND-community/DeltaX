@@ -261,14 +261,17 @@ func herkeseGonder(c istemci, hedefler []Uye, kendiPeer, metin string) []error {
 type paketManifest struct {
 	Dal      string `json:"dal"`
 	HeadHash string `json:"head"`
+	// Etiketler, gönderilen geçmişteki etiketlerdir (eski sürümler yok sayar).
+	Etiketler map[string]Etiket `json:"etiketler,omitempty"`
 }
 
 const manifestGirdiAdi = "MANIFEST"
 
-// paketOlustur, kokCommit'ten ulaşılabilen ve bilinenNesneler kümesinde
-// olmayan tüm commit/ağaç/blob nesnelerini toplar ve gzip'li bir tar
-// arşivi olarak döndürür.
-func paketOlustur(dataDir, projeID, dal, kokCommit string, bilinenNesneler map[string]bool) ([]byte, int, error) {
+// paketOlustur, manifest.HeadHash'ten ulaşılabilen ve bilinenNesneler
+// kümesinde olmayan tüm commit/ağaç/blob nesnelerini toplar ve manifest'le
+// birlikte gzip'li bir tar arşivi olarak döndürür.
+func paketOlustur(dataDir, projeID string, manifest paketManifest, bilinenNesneler map[string]bool) ([]byte, int, error) {
+	kokCommit := manifest.HeadHash
 	toplanan := map[string]bool{}
 	var sirali []string
 	kuyruk := []string{kokCommit}
@@ -315,14 +318,14 @@ func paketOlustur(dataDir, projeID, dal, kokCommit string, bilinenNesneler map[s
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 
-	manifest, err := json.Marshal(paketManifest{Dal: dal, HeadHash: kokCommit})
+	manifestVeri, err := json.Marshal(manifest)
 	if err != nil {
 		return nil, 0, err
 	}
-	if err := tw.WriteHeader(&tar.Header{Name: manifestGirdiAdi, Size: int64(len(manifest)), Mode: 0o600, ModTime: time.Now()}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Name: manifestGirdiAdi, Size: int64(len(manifestVeri)), Mode: 0o600, ModTime: time.Now()}); err != nil {
 		return nil, 0, err
 	}
-	if _, err := tw.Write(manifest); err != nil {
+	if _, err := tw.Write(manifestVeri); err != nil {
 		return nil, 0, err
 	}
 
@@ -452,7 +455,8 @@ func pushYap(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilinenBa
 		bilinen = atalariTopla(dataDir, p.ID, bilinenBaslangic)
 		bilinen[bilinenBaslangic] = true
 	}
-	paket, nesneSayisi, err := paketOlustur(dataDir, p.ID, p.AktifDal, head, bilinen)
+	manifest := paketManifest{Dal: p.AktifDal, HeadHash: head, Etiketler: gonderilecekEtiketler(dataDir, p, head)}
+	paket, nesneSayisi, err := paketOlustur(dataDir, p.ID, manifest, bilinen)
 	if err != nil {
 		return 0, err
 	}
@@ -488,7 +492,19 @@ func pushYap(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilinenBa
 	if err != nil {
 		return nesneSayisi, err
 	}
-	return nesneSayisi, c.SendDM(hedefUye.PeerID, metin)
+	if err := c.SendDM(hedefUye.PeerID, metin); err != nil {
+		return nesneSayisi, err
+	}
+	// Üyeye ulaşan uç kaydedilir: son kaydı düzeltme, paylaşılmış bir kaydı
+	// sessizce yeniden yazmasın (bkz. paylasildiMi).
+	_, _ = projeyiDegistir(dataDir, p.ID, func(q *Proje) error {
+		if q.Gonderilen == nil {
+			q.Gonderilen = map[string]string{}
+		}
+		q.Gonderilen[hedefUye.PeerID+"/"+p.AktifDal] = head
+		return nil
+	})
+	return nesneSayisi, nil
 }
 
 // ─── Çek (pull) isteği ──────────────────────────────────────────────────────
@@ -566,4 +582,17 @@ func pushPaketiIsle(dataDir, dosyaYolu, gonderenPeerID string) (grupID, projeID 
 	}
 	manifest, nesneSayisi, err = paketUygula(dataDir, projeID, acik)
 	return grupID, projeID, manifest, nesneSayisi, err
+}
+
+// uzakUcuKaydet, bir üyeden gelen paketin ucunu ve etiketlerini projeye
+// yazar. Dal adı ve uç gönderenin beyanıdır: geçersiz bir dal adı (ör. "/"
+// içeren, "peerID/dal" anahtarını bozacak) ya da hash olmayan bir uç alınmaz.
+func uzakUcuKaydet(dataDir string, p *Proje, gonderen string, manifest paketManifest) {
+	if dalAdiDenetle(manifest.Dal) == nil && reHex64.MatchString(manifest.HeadHash) {
+		if p.Uzaklar == nil {
+			p.Uzaklar = map[string]string{}
+		}
+		p.Uzaklar[gonderen+"/"+manifest.Dal] = manifest.HeadHash
+	}
+	gelenEtiketleriAl(dataDir, p, manifest.Etiketler)
 }

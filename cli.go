@@ -85,6 +85,8 @@ type cliOturum struct {
 	cliOrtam
 	p Proje // cwd'nin bulunduğu proje (projesiz komutlarda boş)
 	g Grup  // projenin grubu (bulunamazsa boş)
+
+	suslemeler map[string][]string // kayıt → dal ve etiket adları (bkz. susleme)
 }
 
 type cliKomutu struct {
@@ -110,10 +112,11 @@ func init() {
 	cliKomutlari = []cliKomutu{
 		{adlar: []string{"durum", "status"}, aciklama: dil.K("çalışma klasöründeki kaydedilmemiş değişiklikleri gösterir"), calistir: cliDurum},
 		{adlar: []string{"fark", "diff"}, kullanim: dil.K("[yol…]"), aciklama: dil.K("kaydedilmemiş değişikliklerin farkını gösterir"), calistir: cliFark},
-		{adlar: []string{"kaydet", "commit"}, kullanim: dil.K("-m <mesaj>"), aciklama: dil.K("çalışma klasörünü etkin dala yeni bir kayıt olarak ekler (birleştirme sürerken mesaj gerekmez)"), calistir: cliKaydet},
+		{adlar: []string{"kaydet", "commit"}, kullanim: dil.K("-m <mesaj> [--duzelt [--zorla]]"), aciklama: dil.K("çalışma klasörünü etkin dala yeni bir kayıt olarak ekler; --duzelt (--amend) son kaydı yeniden yapar"), calistir: cliKaydet},
 		{adlar: []string{"gunluk", "log"}, kullanim: dil.K("[-n <sayı>] [--tek-satir] [kayıt]"), aciklama: dil.K("kayıt geçmişini gösterir"), calistir: cliGunluk},
 		{adlar: []string{"goster", "show"}, kullanim: dil.K("[kayıt]"), aciklama: dil.K("bir kaydın ayrıntısını ve farkını gösterir"), calistir: cliGoster},
 		{adlar: []string{"dal", "branch"}, kullanim: dil.K("[<ad> [kayıt]] [-d <ad>]"), aciklama: dil.K("dalları listeler, oluşturur ya da siler"), calistir: cliDal},
+		{adlar: []string{"etiket", "tag"}, kullanim: dil.K("[<ad> [kayıt] [-m <mesaj>]] [-d <ad>]"), aciklama: dil.K("etiketleri listeler, bir kayda etiket koyar ya da siler"), calistir: cliEtiket},
 		{adlar: []string{"gec", "switch", "checkout"}, kullanim: dil.K("[-c] <dal>"), aciklama: dil.K("başka bir dala geçer (-c: yeni dal açıp geçer)"), calistir: cliGec},
 		{adlar: []string{"birlestir", "merge"}, kullanim: dil.K("<kaynak> ya da --iptal"), aciklama: dil.K("bir dalı, bir üyeden gelen ucu (üye/dal) ya da bir kaydı etkin dala birleştirir; --iptal (--abort) bekleyen birleştirmeden vazgeçer"), calistir: cliBirlestir},
 		{adlar: []string{"uygula", "cherry-pick"}, kullanim: dil.K("<kayıt> ya da --iptal"), aciklama: dil.K("başka bir daldaki bir kaydın değişikliğini etkin dala yeni bir kayıt olarak uygular"), calistir: cliUygula},
@@ -312,6 +315,10 @@ func kayitCoz(dataDir string, p Proje, ref string) (string, error) {
 				return "", fmt.Errorf(dil.T("%s dalında henüz kayıt yok"), taban)
 			}
 			hash = h
+			break
+		}
+		if e, ok := p.Etiketler[taban]; ok {
+			hash = e.Kayit
 			break
 		}
 		if strings.Contains(taban, "/") {
@@ -627,20 +634,27 @@ func secilenAltinda(secili map[string]bool, yol string) bool {
 }
 
 func cliKaydet(o *cliOturum, args []string) error {
-	s, kalan, err := secenekleriAyir(args, []string{"-m", "--mesaj", "--message"}, nil)
+	s, kalan, err := secenekleriAyir(args, []string{"-m", "--mesaj", "--message"}, []string{"--duzelt", "--amend", "--zorla", "--force"})
 	if err != nil {
 		return err
 	}
 	mesaj, _ := ilkVar(s, "-m", "--mesaj", "--message")
+	_, duzelt := ilkVar(s, "--duzelt", "--amend")
+	_, zorla := ilkVar(s, "--zorla", "--force")
 	_, birlesmeVar := bekleyenIslemOku(o.dataDir, o.p.ID)
-	if len(kalan) > 0 || (strings.TrimSpace(mesaj) == "" && !birlesmeVar) {
+	if len(kalan) > 0 || (strings.TrimSpace(mesaj) == "" && !birlesmeVar && !duzelt) {
 		return kullanimHatasi{dil.T("kayıt mesajı gerekli (-m \"…\")")}
 	}
 	yazar, err := kimligiOku(o.dataDir)
 	if err != nil {
 		return err
 	}
-	k, err := kayitOlustur(o.dataDir, o.p.ID, yazar.Ad, strings.TrimSpace(mesaj))
+	var k kayitBilgisi
+	if duzelt {
+		k, err = kayitDuzelt(o.dataDir, o.p.ID, yazar.Ad, strings.TrimSpace(mesaj), zorla)
+	} else {
+		k, err = kayitOlustur(o.dataDir, o.p.ID, yazar.Ad, strings.TrimSpace(mesaj))
+	}
 	if err != nil {
 		return err
 	}
@@ -682,7 +696,7 @@ func cliGunluk(o *cliOturum, args []string) error {
 	_, tekSatir := ilkVar(s, "--tek-satir", "--oneline")
 	for i, g := range gunlukAl(o.dataDir, o.p.ID, bas, sinir) {
 		if tekSatir {
-			o.yaz(o.boya(renkSari, kisaHash(g.Hash)) + " " + safe(ilkSatir(g.Commit.Mesaj)))
+			o.yaz(o.boya(renkSari, kisaHash(g.Hash)) + o.susleme(g.Hash) + " " + safe(ilkSatir(g.Commit.Mesaj)))
 			continue
 		}
 		if i > 0 {
@@ -695,7 +709,7 @@ func cliGunluk(o *cliOturum, args []string) error {
 
 // kayitBasligiYaz, bir kaydın git log'daki gibi uzun başlığını yazar.
 func (o *cliOturum) kayitBasligiYaz(hash string, c Commit) {
-	o.yaz(o.boya(renkSari, dil.T("kayıt")+" "+hash))
+	o.yaz(o.boya(renkSari, dil.T("kayıt")+" "+hash) + o.susleme(hash))
 	if len(c.Ebeveynler) > 1 {
 		var kisalar []string
 		for _, e := range c.Ebeveynler {
@@ -1049,4 +1063,71 @@ func cliKayitUygula(o *cliOturum, args []string, tersine bool, komut string) err
 	}
 	o.kayitSatiriYaz(b.yeniKayit)
 	return nil
+}
+
+// susleme, kaydın yanında gösterilecek dal ve etiket adlarıdır: " (⎇ ana, etiket: v1)".
+func (o *cliOturum) susleme(hash string) string {
+	if o.suslemeler == nil {
+		o.suslemeler = kayitSuslemeleri(o.p)
+	}
+	adlar := o.suslemeler[hash]
+	if len(adlar) == 0 {
+		return ""
+	}
+	return " " + o.boya(renkMavi, "("+safe(strings.Join(adlar, ", "))+")")
+}
+
+func cliEtiket(o *cliOturum, args []string) error {
+	s, kalan, err := secenekleriAyir(args, []string{"-d", "--sil", "--delete", "-m", "--mesaj", "--message"}, nil)
+	if err != nil {
+		return err
+	}
+	if ad, ok := ilkVar(s, "-d", "--sil", "--delete"); ok {
+		if len(kalan) > 0 {
+			return kullanimHatasi{}
+		}
+		if err := etiketSilIslemi(o.dataDir, o.p.ID, ad); err != nil {
+			return err
+		}
+		o.yaz(dil.F("%s etiketi silindi.", safe(ad)))
+		return nil
+	}
+	switch len(kalan) {
+	case 0:
+		if len(o.p.Etiketler) == 0 {
+			o.yaz(dil.T("Henüz etiket yok."))
+			return nil
+		}
+		for _, ad := range etiketAdlari(o.p.Etiketler) {
+			e := o.p.Etiketler[ad]
+			aciklama := e.Mesaj
+			if aciklama == "" {
+				if c, err := commitOku(o.dataDir, o.p.ID, e.Kayit); err == nil {
+					aciklama = c.Mesaj
+				}
+			}
+			o.yaz(fmt.Sprintf("%s  %s  %s", o.boya(renkKalin, safe(ad)), o.boya(renkSari, kisaHash(e.Kayit)), safe(ilkSatir(aciklama))))
+		}
+		return nil
+	case 1, 2:
+		ref := ""
+		if len(kalan) == 2 {
+			ref = kalan[1]
+		}
+		hash, err := kayitCoz(o.dataDir, o.p, ref)
+		if err != nil {
+			return err
+		}
+		yazar := ""
+		if u, err := kimligiOku(o.dataDir); err == nil {
+			yazar = u.Ad
+		}
+		mesaj, _ := ilkVar(s, "-m", "--mesaj", "--message")
+		if err := etiketOlusturIslemi(o.dataDir, o.p.ID, kalan[0], hash, yazar, mesaj); err != nil {
+			return err
+		}
+		o.yaz(dil.F("%s etiketi %s kaydına kondu.", safe(kalan[0]), kisaHash(hash)))
+		return nil
+	}
+	return kullanimHatasi{}
 }

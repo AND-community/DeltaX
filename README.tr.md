@@ -109,7 +109,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 (birleştirme kaydıysa ikisi), mesajı ve değiştirdiği dosyalar. Bir dosyada `enter` o kayıtta neyin
 değiştiğini gösterir; `b` bu kayıttan yeni bir dal açar (eski bir sürüme dönüp oradan ilerlemek için);
 `r` (masaüstünde **Tersine çevir**) kaydın değişikliğini geri alan yeni bir kayıt oluşturur (git revert —
-geçmiş değişmez, onay ister).
+geçmiş değişmez, onay ister); `t` (**Etiketle**) kayda bir etiket (ör. `v1.0`) koyar. Etiketler Günlük'te kaydın yanında görünür ve gönderimle grup üyelerine de gider; alan taraf, aynı adı yerelde taşımıyorsa etiketi alır.
 
 **Farklar** uzun dosyalarda yalnızca değişen yerleri ve çevresindeki üç satırı gösterir; aradaki
 değişmeyen bölümler "⋯ 42 satır aynı" olarak katlanır. Üstte eklenen ve silinen satır sayısı yazar.
@@ -176,6 +176,8 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax durum` | `status` | Kaydedilmemiş değişiklikler (`~` değişti, `+` yeni, `-` silindi) |
 | `deltax fark [yol…]` | `diff` | Kaydedilmemiş değişikliklerin farkı, git'in birleşik fark biçiminde |
 | `deltax kaydet -m "mesaj"` | `commit` | Çalışma klasörünü etkin dala kaydet |
+| `deltax kaydet --duzelt [-m "mesaj"]` | `commit --amend` | Son kaydı çalışma klasörünün şimdiki hâli ve yeni mesajla yeniden yap; son kayıt üyelerle paylaşıldıysa `--zorla` ister |
+| `deltax etiket [ad [kayıt] [-m mesaj]]`, `deltax etiket -d ad` | `tag` | Etiketleri listele, bir kayda etiket koy, sil |
 | `deltax gunluk [-n N] [--tek-satir] [kayıt]` | `log` (`--oneline`) | Kayıt geçmişi |
 | `deltax goster [kayıt]` | `show` | Bir kaydın ayrıntısı ve farkı |
 | `deltax dal [ad [kayıt]]`, `deltax dal -d ad` | `branch` | Dalları listele, oluştur, sil |
@@ -188,7 +190,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
 | `deltax yardim [komut]` | `help` | Yardım |
 
-**Kayıt gösterimleri:** `HEAD` (ya da `@`), dal adı, `üye/dal` (üye adı ya da Peer ID'nin başı), en az 4 karakterlik hash başı; sonuna `~N` (N kayıt önce), `^` (ilk ebeveyn) ya da `^2` (ikinci ebeveyn) eklenebilir — ör. `deltax goster ana~2`.
+**Kayıt gösterimleri:** `HEAD` (ya da `@`), dal adı, etiket adı, `üye/dal` (üye adı ya da Peer ID'nin başı), en az 4 karakterlik hash başı; sonuna `~N` (N kayıt önce), `^` (ilk ebeveyn) ya da `^2` (ikinci ebeveyn) eklenebilir — ör. `deltax goster ana~2`.
 
 - Komut satırı AND'a bağlanmaz: yerel işlemler doğrudan AND'ın veri klasöründeki depoda yapılır (`AND_DATA_DIR` verilmemişse AND'ın kendi veri klasörü). Gönderme ve çekme ağ gerektirdiği için AND'ın içinden yapılır.
 - Kayıtların yazar adı, eklentinin AND'da son açılışında kaydettiği kimlikten (`kimlik.json`) gelir; DeltaX'i AND'da bir kez açman gerekir.
@@ -230,7 +232,7 @@ Tüm veriler `AND_DATA_DIR/DeltaX/` altında yerel olarak saklanır — hiçbir 
 ```
 DeltaX/
   gruplar/<grupID>.json
-  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, bağlı çalışma klasörünün yolu)
+  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, bağlı çalışma klasörünün yolu)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
   projeler/<projeID>/ISLEM.json      (çakışmalı bir birleştirme, uygulama ya da tersine çevirme beklerken: türü, karşı taraf, çakışan dosyalar, önerilen mesaj; birleştirmede yanında MERGE_HEAD)
@@ -292,6 +294,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `vcs.go` | İçerik-adresli nesne deposu, dal/commit/diff/birleştirme, günlük araması |
 | `fark.go` | Satır farkı (Myers, doğrusal bellek), ikili dosya tespiti |
 | `birlestir.go` | Üç yönlü birleştirme (dosya ve satır düzeyinde, diff3), bekleyen birleştirme, iptal, uzaktakini alma |
+| `etiket.go` | Etiketler, etiketlerin gönderilmesi ve alınması, son kaydı düzeltme, günlük süslemeleri |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |

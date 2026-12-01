@@ -76,6 +76,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyDisaAktar(msg)
 	case ekKlasorDegistir:
 		return m.keyKlasorDegistir(msg)
+	case ekEtiketOlustur:
+		return m.keyEtiketOlustur(msg)
 	}
 	return m, nil
 }
@@ -840,8 +842,39 @@ func (m model) keyKayit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.onayTip, m.onayGeriEkran = onayTersineCevir, ekKayit
 		m.ekran = ekOnay
+	case "t":
+		m.etiketIn.SetValue("")
+		m.etiketMesajIn.SetValue("")
+		m.etiketIn.Focus()
+		m.notice = ""
+		m.ekran = ekEtiketOlustur
 	}
 	return m, nil
+}
+
+// keyEtiketOlustur, açık kayda etiket koyma ekranıdır.
+func (m model) keyEtiketOlustur(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.ekran = ekKayit
+		return m, nil
+	case "enter", "ctrl+s":
+		ad := strings.TrimSpace(m.etiketIn.Value())
+		err := etiketOlusturIslemi(m.dataDir, m.aktifProje.ID, ad, m.kayit.hash, m.identity.Name, m.etiketMesajIn.Value())
+		m = m.projeyiTazele()
+		if err != nil {
+			m.notice, m.isErr = describeErr(err), true
+			return m, nil
+		}
+		m.notice, m.isErr = dil.F("%s etiketi %s kaydına kondu.", safe(ad), kisaHash(m.kayit.hash)), false
+		m.ekran = ekKayit
+		return m, nil
+	}
+	var cmd tea.Cmd
+	m.etiketIn, cmd = m.etiketIn.Update(msg)
+	return m, cmd
 }
 
 // ─── Dallar ─────────────────────────────────────────────────────────────────

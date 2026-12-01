@@ -81,6 +81,9 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewDavetler(w)
 	case ekProjeOlustur:
 		return m.viewProjeOlustur()
+	case ekEtiketOlustur:
+		return m.viewGirdi(dil.F("%s kaydına etiket koy (ör. v1.0). Etiketler gönderimle grup üyelerine de gider.", kisa7(m.kayit.hash)),
+			m.etiketIn.View(), ui.H("enter", dil.T("etiketle")), ui.H("esc", dil.T("vazgeç")))
 	case ekKlasorDegistir:
 		return m.viewGirdi(dil.T("Projenin dosyalarının duracağı klasörün tam yolunu yaz; boş bırakırsan DeltaX'in kendi klasörü kullanılır. Klasör boşsa son kayıt oraya çıkarılır; doluysa dosyalarına dokunulmaz, farklar Değişiklikler'de görünür."),
 			m.klasorIn.View(), ui.H("enter", dil.T("bağla")), ui.H("esc", dil.T("vazgeç")))
@@ -146,13 +149,14 @@ var ekranAdlari = map[ekran][]string{
 	ekYeniDosya:      {dil.K("Dosyalar"), dil.K("Yeni dosya")},
 	ekDisaAktar:      {dil.K("Dışa aktar")},
 	ekKlasorDegistir: {dil.K("Çalışma klasörü")},
+	ekEtiketOlustur:  {dil.K("Günlük"), dil.K("Etiket")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
 func projeEkraniMi(e ekran) bool {
 	switch e {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
-		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir:
+		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur:
 		return true
 	}
 	return false
@@ -319,6 +323,13 @@ func (m model) kayitOzeti(k LogGirdisi) []ui.Seg {
 	segs := []ui.Seg{ui.C(kisa7(k.Hash), ui.P.Accent), ui.T("  " + safe(ilkSatir(k.Commit.Mesaj)))}
 	if len(k.Commit.Ebeveynler) > 1 {
 		segs = append(segs, ui.C(dil.T("  birleştirme"), ui.P.Badge))
+	}
+	if m.aktifProje != nil {
+		for _, ad := range etiketAdlari(m.aktifProje.Etiketler) {
+			if m.aktifProje.Etiketler[ad].Kayit == k.Hash {
+				segs = append(segs, ui.C("  ◆ "+safe(ad), ui.P.Badge))
+			}
+		}
 	}
 	return append(segs, ui.M("  "+safe(k.Commit.Yazar)+" · "+goreliZaman(k.Commit.TS, simdi())))
 }
@@ -806,7 +817,7 @@ func (m model) viewKayit(w int) (string, []ui.Hint) {
 	}
 	kullanilan := 7 + strings.Count(mesaj, "\n") + 3
 	b.WriteString(pencereli(satirlar, k.idx, m.govdeYuksekligi()-kullanilan) + "\n")
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("b", dil.T("bu kayıttan dal")), ui.H("r", dil.T("tersine çevir")), ui.H("esc", dil.T("günlük"))}
+	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("b", dil.T("bu kayıttan dal")), ui.H("r", dil.T("tersine çevir")), ui.H("t", dil.T("etiketle")), ui.H("esc", dil.T("günlük"))}
 }
 
 func (m model) viewDiff() (string, []ui.Hint) {

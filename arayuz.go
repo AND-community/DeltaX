@@ -293,6 +293,13 @@ func (m model) diyalogu() *arayuz.Diyalog {
 		)
 		return &arayuz.Diyalog{ID: "yoneticilerD", Baslik: dil.T("Yöneticiler"), Govde: &govde,
 			Dugmeler: []arayuz.Oge{arayuz.Dugme("vazgec", dil.T("Kapat"))}}
+	case ekEtiketOlustur:
+		return formDiyalogu("etiketD", dil.T("Etiket koy"),
+			dil.F("%s kaydına bir ad ver (ör. v1.0). Etiketler gönderimle grup üyelerine de gider.", kisaHash(m.kayit.hash)),
+			arayuz.Form("etiketFormu",
+				arayuz.Girdi("ad", dil.T("Ad"), m.etiketIn.Value(), arayuz.Odakli, arayuz.Zorunlu, arayuz.IleEnUzun(60), arayuz.IleYerTutucu("v1.0")),
+				arayuz.Girdi("mesaj", dil.T("Mesaj (isteğe bağlı)"), m.etiketMesajIn.Value(), arayuz.IleEnUzun(200))),
+			dil.T("Etiketle"))
 	case ekYeniDal:
 		aciklama := ""
 		if m.dalKaynak != "" {

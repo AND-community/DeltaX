@@ -259,6 +259,11 @@ type Proje struct {
 	// klasöründeki calisma/ kullanılır (bkz. calismaDizini). Bu makineye
 	// özgüdür; ağ üzerinden gönderilmez.
 	CalismaYolu string `json:"calisma_yolu,omitempty"`
+	// Etiketler, kayıtlara verilmiş adlardır (bkz. etiket.go).
+	Etiketler map[string]Etiket `json:"etiketler,omitempty"`
+	// Gonderilen, "peerID/dal" başına o üyeye en son gönderilen uçtur: son
+	// kaydı düzeltmeden önce paylaşılıp paylaşılmadığı buradan anlaşılır.
+	Gonderilen map[string]string `json:"gonderilen,omitempty"`
 }
 
 // calismaDizini, projenin çalışma klasörüdür.

@@ -121,7 +121,7 @@ in the list.
 for a merge commit), the message and the files it changed. `enter` on a file shows what changed in it
 in that commit; `b` creates a new branch from this commit (to go back to an older version and
 continue from there); `r` (**Revert** on the desktop) creates a new commit that undoes the commit's
-change (git revert — the history is not rewritten; asks for confirmation).
+change (git revert — the history is not rewritten; asks for confirmation); `t` (**Tag**) puts a tag (e.g. `v1.0`) on the commit. Tags show next to the commit in the Log and travel to group members with pushes; the receiver takes a tag unless it already has one with the same name.
 
 **Diffs** of long files show only the changed places and three lines around them; the unchanged parts
 in between are folded as "⋯ 42 lines unchanged". The numbers of added and deleted lines are shown at
@@ -218,6 +218,8 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax durum` | `status` | Uncommitted changes (`~` modified, `+` new, `-` deleted) |
 | `deltax fark [path…]` | `diff` | Diff of the uncommitted changes, in git's unified format |
 | `deltax kaydet -m "message"` | `commit` | Commit the working folder to the active branch |
+| `deltax kaydet --duzelt [-m "message"]` | `commit --amend` | Redo the latest commit with the working folder as it is now and a new message; needs `--force` if the commit was shared with members |
+| `deltax etiket [name [commit] [-m message]]`, `deltax etiket -d name` | `tag` | List tags, tag a commit, delete a tag |
 | `deltax gunluk [-n N] [--tek-satir] [commit]` | `log` (`--oneline`) | Commit history |
 | `deltax goster [commit]` | `show` | A commit's details and diff |
 | `deltax dal [name [commit]]`, `deltax dal -d name` | `branch` | List, create, delete branches |
@@ -230,7 +232,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
 | `deltax yardim [command]` | `help` | Help |
 
-**Commit references:** `HEAD` (or `@`), a branch name, `member/branch` (member name or the start of
+**Commit references:** `HEAD` (or `@`), a branch name, a tag name, `member/branch` (member name or the start of
 the Peer ID), the start of a hash (at least 4 characters); append `~N` (N commits back), `^` (first
 parent) or `^2` (second parent) — e.g. `deltax show ana~2`.
 
@@ -286,7 +288,7 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 ```
 DeltaX/
   gruplar/<groupID>.json
-  projeler/<projectID>/meta.json       (branches, active branch, remote branches, path of the linked working folder)
+  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips pushed to members, path of the linked working folder)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
   projeler/<projectID>/ISLEM.json      (while a conflicting merge, cherry-pick or revert is pending: its type, the other side, the conflicting files, the suggested message; MERGE_HEAD next to it for a merge)
@@ -354,6 +356,7 @@ Source code: [this repository](.)
 | `vcs.go` | Content-addressed object store, branch/commit/diff/merge, log search |
 | `fark.go` | Line diff (Myers, linear space), binary file detection |
 | `birlestir.go` | Three-way merge (file and line level, diff3), pending merge, abort, taking the remote version |
+| `etiket.go` | Tags, sending and receiving them, amending the latest commit, log decorations |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
 | `crypto.go` | AES-256-GCM encryption with the group secret |

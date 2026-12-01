@@ -185,15 +185,10 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			m = m.bildirGuncelle(dil.T("Paket işlenemedi: ")+describeErr(err), true)
 			continue
 		}
-		if manifest.HeadHash != "" {
-			_, _ = projeyiDegistir(m.dataDir, projeID, func(p *Proje) error {
-				if p.Uzaklar == nil {
-					p.Uzaklar = map[string]string{}
-				}
-				p.Uzaklar[fm.From+"/"+manifest.Dal] = manifest.HeadHash
-				return nil
-			})
-		}
+		_, _ = projeyiDegistir(m.dataDir, projeID, func(p *Proje) error {
+			uzakUcuKaydet(m.dataDir, p, fm.From, manifest)
+			return nil
+		})
 		if m.aktifProje != nil && m.aktifProje.ID == projeID {
 			m = m.projeyiTazele()
 		}
@@ -674,6 +669,8 @@ func (m model) girdiyeIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case ekKlasorDegistir:
 		m.klasorIn, cmd = m.klasorIn.Update(msg)
+	case ekEtiketOlustur:
+		m.etiketIn, cmd = m.etiketIn.Update(msg)
 	case ekCommitMesaj:
 		m.commitMsgIn, cmd = m.commitMsgIn.Update(msg)
 	case ekYeniDal:

@@ -538,3 +538,25 @@ func TestArayuz_TersineCevir(t *testing.T) {
 		t.Errorf("geçmiş = %+v", k)
 	}
 }
+
+// TestArayuz_Etiketle: kayıt ayrıntısındaki "Etiketle" diyaloğu kayda etiket
+// koyar; etiket geçmiş listesinde rozet olarak görünür.
+func TestArayuz_Etiketle(t *testing.T) {
+	s := arayuzSurucusu(t)
+	dir := projeKur(t, s)
+	dosyaYaz(t, dir, "a.txt", "bir\n")
+	arayuzdenKaydet(t, s, "ilk")
+	s.Yurut(s.SekmeSec("projeSekmeleri", "gecmis"), 6)
+	k := listeOgeleri(t, s.Ekran(), "kayitlar")
+	s.Yurut(s.Sec("kayitlar", k[0].ID), 6)
+	s.Yurut(s.Tikla("etiketle"), 4)
+	s.Yurut(s.FormGonder("etiketFormu", map[string]string{"ad": "v1.0", "mesaj": "ilk sürüm"}), 4)
+	k = listeOgeleri(t, s.Ekran(), "kayitlar")
+	if len(k) != 1 || len(k[0].Rozetler) != 1 || k[0].Rozetler[0].Metin != "v1.0" {
+		t.Fatalf("geçmiş = %+v (%v)", k, arayuztest.Metinler(s.Ekran()))
+	}
+	if e := modeli(s).aktifProje.Etiketler["v1.0"]; e.Mesaj != "ilk sürüm" {
+		t.Errorf("etiket %+v", e)
+	}
+	arayuztest.Denetle(t, s.Ekran())
+}

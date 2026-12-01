@@ -38,7 +38,7 @@ func (m model) sekmesi(e ekran) string {
 	switch e {
 	case ekDurum, ekCommitMesaj:
 		return "degisiklikler"
-	case ekGunluk, ekKayit:
+	case ekGunluk, ekKayit, ekEtiketOlustur:
 		return "gecmis"
 	case ekDiff:
 		if m.diffGeri == ekKayit {
@@ -258,15 +258,21 @@ func (m model) degisikliklerSekmesi(arka ekran) arayuz.Oge {
 }
 
 func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
-	kayitAcik := arka == ekKayit || (arka == ekDiff && m.diffGeri == ekKayit) || (arka == ekYeniDal && m.dalKaynak != "")
+	kayitAcik := arka == ekKayit || arka == ekEtiketOlustur || (arka == ekDiff && m.diffGeri == ekKayit) || (arka == ekYeniDal && m.dalKaynak != "")
 	secili := ""
 	if kayitAcik {
 		secili = m.kayit.hash
 	}
 	var ogeler []arayuz.ListeOgesi
 	for _, k := range m.gunlukGorunur() {
-		ogeler = append(ogeler, arayuz.ListeOgesi{ID: k.Hash, Baslik: ilkSatirSafe(k.Commit.Mesaj), Ikon: "kod",
-			Alt: safe(k.Commit.Yazar) + " · " + kisa7(k.Hash), Sag: k.Commit.TS.Format(zamanBicimi)})
+		oge := arayuz.ListeOgesi{ID: k.Hash, Baslik: ilkSatirSafe(k.Commit.Mesaj), Ikon: "kod",
+			Alt: safe(k.Commit.Yazar) + " · " + kisa7(k.Hash), Sag: k.Commit.TS.Format(zamanBicimi)}
+		for _, ad := range etiketAdlari(m.aktifProje.Etiketler) {
+			if m.aktifProje.Etiketler[ad].Kayit == k.Hash {
+				oge.Rozetler = append(oge.Rozetler, arayuz.Rozet{Metin: safe(ad), Renk: "vurgu"})
+			}
+		}
+		ogeler = append(ogeler, oge)
 	}
 	sol := arayuz.Liste("kayitlar", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir, arayuz.IleBos(dil.T("Henüz kayıt yok.")))
 	if !kayitAcik {
@@ -300,7 +306,8 @@ func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
 	sag := arayuz.Yigin(kart, bolum(dil.T("Değişen dosyalar"),
 		[]arayuz.Oge{arayuz.Dugme("buradanDal", dil.T("Buradan dal oluştur"), arayuz.Hayalet, arayuz.IleIkon("arti")),
 			arayuz.Dugme("tersineCevir", dil.T("Tersine çevir"), arayuz.Hayalet, arayuz.IleIkon("geri"),
-				arayuz.DevreDisiIse(m.pending || len(k.commit.Ebeveynler) > 1))},
+				arayuz.DevreDisiIse(m.pending || len(k.commit.Ebeveynler) > 1)),
+			arayuz.Dugme("etiketle", dil.T("Etiketle"), arayuz.Hayalet, arayuz.IleIkon("yildiz"))},
 		arayuz.Liste("kayitDosyalari", dosyalar, arayuz.IleSecili(dosyaSecili))))
 	if dosyaSecili != "" {
 		sag.Cocuklar = append(sag.Cocuklar, farkOgesi(m.diffSatirlar, dosyaSecili, durum))
