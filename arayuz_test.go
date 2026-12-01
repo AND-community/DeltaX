@@ -610,3 +610,22 @@ func TestArayuz_SaklaVeGeriGetir(t *testing.T) {
 	}
 	arayuztest.Denetle(t, s.Ekran())
 }
+
+// TestArayuz_ImzaGosterilir: imzalı kayıt geçmişte ✓ rozetiyle, ayrıntıda
+// imzalayanla görünür.
+func TestArayuz_ImzaGosterilir(t *testing.T) {
+	testImzalayicisi(t)
+	s := arayuzSurucusu(t)
+	dir := projeKur(t, s)
+	dosyaYaz(t, dir, "a.txt", "bir\n")
+	arayuzdenKaydet(t, s, "imzalı")
+	s.Yurut(s.SekmeSec("projeSekmeleri", "gecmis"), 6)
+	k := listeOgeleri(t, s.Ekran(), "kayitlar")
+	if len(k) != 1 || len(k[0].Rozetler) != 1 || k[0].Rozetler[0].Metin != "✓" {
+		t.Fatalf("geçmiş = %+v", k)
+	}
+	s.Yurut(s.Sec("kayitlar", k[0].ID), 6)
+	if !ekrandaVar(s.Ekran(), "imzaladı") {
+		t.Errorf("ayrıntıda imza yok: %v", arayuztest.Metinler(s.Ekran()))
+	}
+}

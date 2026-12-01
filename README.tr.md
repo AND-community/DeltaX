@@ -114,6 +114,16 @@ geçmiş değişmez, onay ister); `t` (**Etiketle**) kayda bir etiket (ör. `v1.
 **Farklar** uzun dosyalarda yalnızca değişen yerleri ve çevresindeki üç satırı gösterir; aradaki
 değişmeyen bölümler "⋯ 42 satır aynı" olarak katlanır. Üstte eklenen ve silinen satır sayısı yazar.
 
+### İmzalı kayıtlar
+
+Her kayıt, yazarının AND kimliğiyle imzalanır: kayıt, yazarın Peer ID'sini ve kaydın içeriğinin imzasını taşır. İmzayı AND atar (`sign` izni); AND veriyi bir alan ayırıcıyla sardığı için bu imza AND'ın kendi mesajlarının (forum, sohbet, moderasyon) yerine geçemez. Doğrulamak için anahtar dağıtmak gerekmez: Peer ID, yazarın açık anahtarını içerir. Günlük'te ve kaydın ayrıntısında imza durumu görünür:
+
+- **✓ ayşe imzaladı** — kayıt o eşten çıktı ve değiştirilmedi; ad grubun üye listesinden gelir (üye değilse "grup üyesi değil" yazar).
+- **imzasız** — eski bir kayıt ya da imzalanamamış bir kayıt (eski AND, izin verilmemiş, komut satırında AND kapalı).
+- **✗ geçersiz imza** — kayıt değiştirilmiş ya da sahte; masaüstünde geçmişte ✗ rozetiyle işaretlenir.
+
+İmzasız kayıtlar reddedilmez (eski DeltaX'ler imzalamaz); yalnızca öyle gösterilir.
+
 ### Saklama
 
 Yarım kalmış değişiklikleri kaydetmeden kenara koymak için Değişiklikler'de `s` (masaüstünde **Sakla**) ya da `deltax sakla`: değişiklikler (izlenmeyen yeni dosyalar dahil, yok sayılanlar hariç) saklanır ve klasör son kayda döner — git'in `stash`'i. `p` (**Saklananı geri getir**) ya da `deltax sakla geri` en son saklananı şimdiki son kayda üç yönlü birleştirmeyle uygular ve listeden siler; çakışma olursa işaretler yazılır, saklanan silinmez. Saklananlar dala bağlı değildir ve gönderilmez.
@@ -203,6 +213,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 
 **Kayıt gösterimleri:** `HEAD` (ya da `@`), dal adı, etiket adı, `üye/dal` (üye adı ya da Peer ID'nin başı), en az 4 karakterlik hash başı; sonuna `~N` (N kayıt önce), `^` (ilk ebeveyn) ya da `^2` (ikinci ebeveyn) eklenebilir — ör. `deltax goster ana~2`.
 
+- Kayıtlar, AND açıksa ve Ayarlar'da harici bağlantı açıksa AND kimliğiyle imzalanır; değilse imzasız kaydedilir ve bunu söyler (bkz. İmzalı kayıtlar).
 - Komut satırı AND'a bağlanmaz: yerel işlemler doğrudan AND'ın veri klasöründeki depoda yapılır (`AND_DATA_DIR` verilmemişse AND'ın kendi veri klasörü). Gönderme ve çekme ağ gerektirdiği için AND'ın içinden yapılır.
 - Kayıtların yazar adı, eklentinin AND'da son açılışında kaydettiği kimlikten (`kimlik.json`) gelir; DeltaX'i AND'da bir kez açman gerekir.
 - Arayüzle aynı anda kullanılabilir: değiştiren her işlem projenin kilidini alır ve proje bilgisini diskten taze okur; arayüz de her işlemde ve proje paneline dönüşte diskten tazelenir.
@@ -230,6 +241,7 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 
 - **Grup sırrı:** Her grubun 32 baytlık rastgele bir AES anahtarı vardır; yalnızca davet edilen üyelere DM ile iletilir. Paketler bu anahtarla şifrelenir — grubun dışındaki hiç kimse (aynı AND ağına bağlı olsa bile) içeriği çözemez.
 - **Bütünlük:** Paket içindeki her nesnenin adı kendi sha256 hash'idir; açılırken hash yeniden hesaplanıp doğrulanır, uyuşmayan girdiler sessizce atlanır.
+- **İmzalı kayıtlar:** Her kayıt, yazarın AND kimliğiyle imzalanır (bkz. İmzalı kayıtlar); kaydın gerçekten o eşten çıktığı ve sonradan değiştirilmediği, yalnızca kayıttaki "Yazar" adına güvenmeden görülür.
 - **Otomatik dosya onayı yalnızca grup üyelerinden:** AND'ın dosya aktarım onay akışı korunur. `projeag-` önekli bir dosya yalnızca gönderenin libp2p tarafından doğrulanmış Peer ID'si (`FileConsentReq.SenderID` — sahtecilik yapılamaz) yerel olarak bilinen bir grubun üyesiyse otomatik kabul edilir; aksi halde her zamanki gibi elle onay istenir.
 - **Pull isteklerinde hedef doğrulama:** Bir üyenin pull isteğine otomatik yanıt verilirken istekte belirtilen Peer ID, o an yerelde bilinen grup üye listesiyle karşılaştırılır — böylece biri sahte bir hedef Peer ID vererek veriyi grup dışına yönlendiremez.
 - **Kurucu ve yönetici doğrulaması.** Davet/roster/kapatma mesajları yalnızca gönderenin peer ID'si zaten bilinen `KurucuPeer` ya da `Yoneticiler` listesiyle eşleşiyorsa kabul edilir — gruba hiç üye olmayan biri sahte bir mesajla rostere el koyamaz.
@@ -280,12 +292,12 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
   "version":     "1.7.1",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
-  "permissions": ["dm", "file"],
+  "permissions": ["dm", "file", "sign"],
   "requires":    []
 }
 ```
 
-İlk açılışta `dm` (grup mesajları) ve `file` (proje paketleri) izinlerini ister.
+İlk açılışta `dm` (grup mesajları), `file` (proje paketleri) ve `sign` (kayıtları kimliğinle imzalama) izinlerini ister.
 
 ---
 
@@ -310,6 +322,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `etiket.go` | Etiketler, etiketlerin gönderilmesi ve alınması, son kaydı düzeltme, günlük süslemeleri |
 | `hazirlik.go` | Seçerek kaydetme: kayda hazırlama, hazırlıktan çıkarma, hazırlanandan ağaç |
 | `sakla.go` | Saklama (stash), satır geçmişi (blame), günlük grafiği |
+| `imza.go` | Kayıtların AND kimliğiyle imzalanması ve doğrulanması (Peer ID'den açık anahtar) |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |

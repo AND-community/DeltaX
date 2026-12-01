@@ -108,6 +108,10 @@ type Commit struct {
 	Yazar      string    `json:"yazar"`
 	Mesaj      string    `json:"mesaj"`
 	TS         time.Time `json:"ts"`
+	// YazarPeer ve Imza, kaydın yazarın AND kimliğiyle imzasıdır (bkz.
+	// imza.go); imzasız kayıtlarda boştur ve serileşmez.
+	YazarPeer string `json:"yazar_peer,omitempty"`
+	Imza      string `json:"imza,omitempty"`
 }
 
 func agacOku(dataDir, projeID, hash string) (Agac, error) {
@@ -153,6 +157,7 @@ func commitOku(dataDir, projeID, hash string) (Commit, error) {
 
 func commitOlustur(dataDir, projeID, agacHash string, ebeveynler []string, yazar, mesaj string) (string, error) {
 	c := Commit{Agac: agacHash, Ebeveynler: ebeveynler, Yazar: yazar, Mesaj: mesaj, TS: time.Now().UTC()}
+	commitImzala(&c)
 	payload, err := json.Marshal(c)
 	if err != nil {
 		return "", err

@@ -163,6 +163,15 @@ func cliMain(args []string) int {
 		defer geriAl()
 		renk = renkVar && os.Getenv("NO_COLOR") == ""
 	}
+	// Kayıtlar, AND açıksa ve Ayarlar'da harici bağlantı açıksa AND kimliğiyle
+	// imzalanır; değilse imzasız kalır (bkz. imza.go, cliKaydet).
+	if k, err := kimligiOku(dataDir); err == nil && k.PeerID != "" {
+		hc := pluginapi.NewHariciClient(dataDir)
+		kayitImzalayicisi = tekDenemeli(k.PeerID, func(veri []byte) ([]byte, string, error) {
+			y, err := hc.SignFor(eklentiAdi, veri)
+			return y.Imza, y.PeerID, err
+		})
+	}
 	return cliCalistir(args, cliOrtam{dataDir: dataDir, cwd: cwd, cikti: os.Stdout, hata: os.Stderr, renk: renk})
 }
 
@@ -726,6 +735,9 @@ func cliKaydet(o *cliOturum, args []string) error {
 	if k.atlanan > 0 {
 		o.yaz(o.boya(renkSari, dil.F("uyarı: %d çok büyük dosya kayda alınmadı", k.atlanan)))
 	}
+	if sonImzaHatasi != nil {
+		o.yaz(o.boya(renkSoluk, dil.T("not: kayıt imzasız — imza için AND açık ve Ayarlar'da harici bağlantı açık olmalı")))
+	}
 	return nil
 }
 
@@ -783,6 +795,9 @@ func (o *cliOturum) kayitBasligiYaz(hash string, c Commit) {
 		o.yaz(dil.T("Birleştirme:") + " " + strings.Join(kisalar, " "))
 	}
 	o.yaz(dil.T("Yazar:") + " " + safe(c.Yazar))
+	aciklama, d := imzaAciklamasi(o.g, c)
+	renk := map[imzaDurumu]string{imzaGecerli: renkYesil, imzaGecersiz: renkKirmizi, imzaYok: renkSoluk}[d]
+	o.yaz(dil.T("İmza:") + " " + o.boya(renk, safe(aciklama)))
 	o.yaz(dil.T("Tarih:") + " " + c.TS.Local().Format("2006-01-02 15:04:05 -0700"))
 	o.yaz("")
 	for _, satir := range strings.Split(strings.TrimRight(c.Mesaj, "\n"), "\n") {

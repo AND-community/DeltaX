@@ -284,6 +284,12 @@ func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
 				oge.Rozetler = append(oge.Rozetler, arayuz.Rozet{Metin: safe(ad), Renk: "vurgu"})
 			}
 		}
+		switch kayitImzaDurumu(k.Commit) {
+		case imzaGecerli:
+			oge.Rozetler = append(oge.Rozetler, arayuz.Rozet{Metin: "✓", Renk: "iyi"})
+		case imzaGecersiz:
+			oge.Rozetler = append(oge.Rozetler, arayuz.Rozet{Metin: "✗", Renk: "hata"})
+		}
 		ogeler = append(ogeler, oge)
 	}
 	sol := arayuz.Liste("kayitlar", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir, arayuz.IleBos(dil.T("Henüz kayıt yok.")))
@@ -300,6 +306,7 @@ func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
 	kart.Cocuklar = append(kart.Cocuklar, arayuz.AnahtarDeger(
 		arayuz.Cift{Anahtar: dil.T("Kayıt"), Deger: k.hash, Kod: true, Kopyala: true},
 		arayuz.Cift{Anahtar: dil.T("Yazar"), Deger: safe(k.commit.Yazar)},
+		arayuz.Cift{Anahtar: dil.T("İmza"), Deger: safe(m.imzaMetni(k.commit))},
 		arayuz.Cift{Anahtar: dil.T("Tarih"), Deger: k.commit.TS.Format(zamanBicimi)},
 	))
 	dosyaSecili := ""
@@ -343,4 +350,14 @@ func (m model) dallarSekmesi() arayuz.Oge {
 	}
 	return bolum(dil.T("Dallar"), []arayuz.Oge{arayuz.Dugme("yeniDal", dil.T("Yeni dal"), arayuz.Hayalet, arayuz.IleIkon("arti"))},
 		arayuz.Liste("dallarListesi", ogeler, arayuz.IleBos(dil.T("Henüz kayıt yok."))))
+}
+
+// imzaMetni, kaydın imza açıklamasıdır (etkin grubun üye listesiyle).
+func (m model) imzaMetni(c Commit) string {
+	var g Grup
+	if m.aktifGrup != nil {
+		g = *m.aktifGrup
+	}
+	aciklama, _ := imzaAciklamasi(g, c)
+	return aciklama
 }

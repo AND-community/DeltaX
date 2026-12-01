@@ -127,6 +127,23 @@ change (git revert — the history is not rewritten; asks for confirmation); `t`
 in between are folded as "⋯ 42 lines unchanged". The numbers of added and deleted lines are shown at
 the top.
 
+### Signed commits
+
+Every commit is signed with its author's AND identity: it carries the author's Peer ID and a signature
+over its content. AND makes the signature (`sign` permission); since AND wraps the data with a domain
+separator, this signature can never stand in for AND's own messages (forum, chat, moderation). No keys
+need to be exchanged to verify it: the Peer ID contains the author's public key. The Log and the commit
+details show the signature status:
+
+- **✓ signed by ayşe** — the commit came from that peer and was not changed; the name comes from the
+  group's member list ("not a group member" otherwise).
+- **unsigned** — an older commit or one that could not be signed (old AND, permission not granted, AND
+  not running for the command line).
+- **✗ invalid signature** — the commit was altered or forged; marked with a ✗ badge in the history on
+  the desktop.
+
+Unsigned commits are not rejected (older DeltaX versions don't sign); they are only shown as such.
+
 ### Stashing
 
 To put unfinished changes aside without committing them, press `s` under Changes (**Stash** on the
@@ -256,6 +273,8 @@ folder. Every command has a Turkish name and its git counterpart:
 the Peer ID), the start of a hash (at least 4 characters); append `~N` (N commits back), `^` (first
 parent) or `^2` (second parent) — e.g. `deltax show ana~2`.
 
+- Commits are signed with your AND identity if AND is running with the external connection on in
+  Settings; otherwise they are committed unsigned and the command says so (see Signed commits).
 - The command line does not connect to AND: local operations work directly on the store in AND's data
   folder (AND's own data folder unless `AND_DATA_DIR` is set). Pushing and pulling need the network,
   so they are done inside AND.
@@ -295,6 +314,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 
 - **Group secret:** every group has a random 32-byte AES key that is sent by DM only to invited members. Packets are encrypted with this key — nobody outside the group (even if connected to the same AND network) can decrypt the content.
 - **Integrity:** the name of every object in a packet is its own sha256 hash; when unpacking, the hash is recomputed and checked, and entries that don't match are silently skipped.
+- **Signed commits:** every commit is signed with its author's AND identity (see Signed commits); you can see that a commit really came from that peer and was not changed afterwards, without trusting the "Author" name in it.
 - **Automatic file consent only from group members:** AND's file-transfer consent flow is preserved. A file with the `projeag-` prefix is accepted automatically only if the sender's Peer ID as verified by libp2p (`FileConsentReq.SenderID` — it can't be spoofed) belongs to a member of a group known locally; otherwise manual consent is requested as usual.
 - **Target check on pull requests:** when a member's pull request is answered automatically, the Peer ID given in the request is compared with the group member list known locally at that moment — so nobody can redirect data outside the group by giving a fake target Peer ID.
 - **Founder and admin verification.** Invitation/roster/close messages are accepted only if the sender's peer ID matches the already known `KurucuPeer` (founder) or `Yoneticiler` (admins) list — someone who has never been a member of the group can't take over the roster with a fake message.
@@ -349,12 +369,12 @@ are received.
   "version":     "1.7.1",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
-  "permissions": ["dm", "file"],
+  "permissions": ["dm", "file", "sign"],
   "requires":    []
 }
 ```
 
-It asks for the `dm` (group messages) and `file` (project packets) permissions the first time it is
+It asks for the `dm` (group messages), `file` (project packets) and `sign` (signing commits with your identity) permissions the first time it is
 opened. (The description in the manifest is in Turkish; AND shows it translated in the other
 interface languages.)
 
@@ -381,6 +401,7 @@ Source code: [this repository](.)
 | `etiket.go` | Tags, sending and receiving them, amending the latest commit, log decorations |
 | `hazirlik.go` | Staging: stage, unstage, build the tree from staged files |
 | `sakla.go` | Stashing, line history (blame), log graph |
+| `imza.go` | Signing commits with the AND identity and verifying them (public key from the Peer ID) |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
 | `crypto.go` | AES-256-GCM encryption with the group secret |

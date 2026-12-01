@@ -4,7 +4,7 @@
   "version":     "1.8.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
-  "permissions": ["dm", "file"],
+  "permissions": ["dm", "file", "sign"],
   "category":    "development",
   "ui":          1,
   "requires":    []

@@ -803,10 +803,15 @@ func (m model) viewGunluk(w int) (string, []ui.Hint) {
 func (m model) viewKayit(w int) (string, []ui.Hint) {
 	k := m.kayit
 	c := k.commit
-	etW := etiketW(10, "Kayıt", "Yazar", "Tarih", "Önceki")
+	etW := etiketW(10, "Kayıt", "Yazar", "İmza", "Tarih", "Önceki")
 	var b strings.Builder
 	b.WriteString(ui.KV(etW, dil.T("Kayıt"), ui.S.Accent.Render(ui.Truncate(k.hash, w-etW))) + "\n")
 	b.WriteString(ui.KV(etW, dil.T("Yazar"), ui.S.Name.Render(safe(c.Yazar))) + "\n")
+	if m.aktifGrup != nil {
+		aciklama, d := imzaAciklamasi(*m.aktifGrup, c)
+		stil := map[imzaDurumu]lipgloss.Style{imzaGecerli: ui.S.Success, imzaGecersiz: ui.S.Error, imzaYok: ui.S.Muted}[d]
+		b.WriteString(ui.KV(etW, dil.T("İmza"), stil.Render(safe(aciklama))) + "\n")
+	}
 	b.WriteString(ui.KV(etW, dil.T("Tarih"), c.TS.Local().Format("02.01.2006 15:04")+ui.S.Muted.Render("  ("+goreliZaman(c.TS, simdi())+")")) + "\n")
 	switch len(c.Ebeveynler) {
 	case 0:

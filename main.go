@@ -72,7 +72,7 @@ var manifest = pluginapi.Manifest{
 	Version:     "1.8.0",
 	Description: "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
 	Author:      "AND",
-	Permissions: []string{pluginapi.IzinDM, pluginapi.IzinDosya},
+	Permissions: []string{pluginapi.IzinDM, pluginapi.IzinDosya, pluginapi.IzinImza},
 	// UI: AND masaüstünde terminal yerine AND'ın bileşenleriyle açılır (bkz.
 	// arayuz.go).
 	UI: arayuz.Surum,
@@ -112,6 +112,12 @@ func main() {
 	}
 	// Komut satırı AND'a bağlanmaz; kayıtların yazar adını buradan alır.
 	_ = kimligiKaydet(dataDir, Uye{Ad: identity.Name, PeerID: identity.PeerID})
+	// Kayıtlar AND kimliğiyle imzalanır (sign izni; yoksa ya da AND eskiyse
+	// kayıtlar imzasız kalır, bkz. imza.go).
+	kayitImzalayicisi = tekDenemeli(identity.PeerID, func(veri []byte) ([]byte, string, error) {
+		y, err := client.Sign(veri)
+		return y.Imza, y.PeerID, err
+	})
 
 	// AND'ın o an aktif olan temasını (ör. Klasik) çek ve kendi stillerimize
 	// uygula — böylece eklenti, ana uygulamayla aynı renk şemasında açılır.
