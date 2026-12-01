@@ -195,6 +195,8 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 
 İçerik-adresli bir sürüm kontrol modeli: `Blob` (ham içerik), `Agac` (yol → blob hash eşlemi), `Commit` (ağaç + ebeveyn(ler) + yazar/mesaj/zaman). Nesneler `sha256(tip + içerik)` ile adreslenir ve `nesneler/<hash[:2]>/<hash[2:]>` altında tekilleştirilerek saklanır. Dal geçişi yalnızca iki kayıt arasında değişen izlenen dosyaları yazar ya da siler; kaydedilmemiş bir değişikliği kaybettirecekse yapılmaz. Birleştirmeler ortak atayı bularak (fast-forward veya üç yönlü) uygulanır.
 
+Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (git'in varsayılanı da Myers'tır); toplam iş bir bütçeyle sınırlıdır, bütçe aşılırsa kalan bölge bütünüyle değişmiş sayılır — fark yine doğrudur, yalnızca en kısa olmayabilir. İçeriğinin ilk 8000 baytında NUL bulunan dosya git'teki gibi ikili sayılır.
+
 ### Ağ protokolü
 
 | Kanal | Kullanım |
@@ -239,7 +241,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 - **AND'ın DM geçmişi sınırlıdır.** Geçmiş en fazla 300 makine mesajı tutar (insanların mesajlarından ayrı); DeltaX çok uzun süre kapalı kalırsa en eski grup mesajları düşebilir. Üye listesi bir sonraki güncellemede yeniden yakınsar.
 - **Kurucu değişmez/devredilemez.** Yalnızca "yönetici" (yedek kurucu) ataması yapılabilir — bkz. Kullanım/"Yönetici ata". Kurucu gruptan "çıkamaz" — yalnızca grubu tamamen kapatabilir.
 - **Basitleştirilmiş birleştirme.** Metin tabanlı, satır düzeyinde bir üç yönlü birleştirme yapılır; ikili (binary) dosyalarda çakışma her zaman tüm dosya olarak işaretlenir.
-- **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır bazlı fark (diff) için 512 KB, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir (harici bir editör/dosya yöneticisi kullanılabilir).
+- **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır farkı için 16 MB ya da 1 milyon satır, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir. İkili (binary) dosyaların satır farkı gösterilmez (harici bir editör/dosya yöneticisi kullanılabilir).
 - **Yok saymada izlenen/izlenmeyen ayrımı yapılmaz.** Bir dosya daha önce kaydedilmiş, sonradan yok sayma kurallarına eklenmişse, sonraki Değişiklikler/Kaydet ekranlarında "silinen" olarak görünür. Yalnızca kökteki kural dosyaları okunur; alt klasörlerdeki `.gitignore` dosyaları okunmaz.
 - **Sembolik bağlantılar ve dosya izinleri saklanmaz.** Sembolik bağlantılar izlenmez; çalıştırılabilirlik izni (`chmod +x`) kayda girmez.
 
@@ -279,6 +281,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `inceleme.go` | Kaydın değiştirdiği dosyalar ve farkları, değişikliği geri alma, uzak uçtaki yeni kayıt sayısı, fark katlama, göreli zaman |
 | `store.go` | Grup/proje kalıcılığı |
 | `vcs.go` | İçerik-adresli nesne deposu, dal/commit/diff/birleştirme, günlük araması |
+| `fark.go` | Satır farkı (Myers, doğrusal bellek), ikili dosya tespiti |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |

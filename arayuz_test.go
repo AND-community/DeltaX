@@ -255,10 +255,8 @@ func TestArayuz_CiftKaydet(t *testing.T) {
 	}
 }
 
-// Review Focus 3: büyük fark protokol sınırını aşmaz. DeltaX taraf başına
-// maxDiffSatir (2000) satırdan büyük dosyanın farkını hiç hesaplamaz; iki
-// tarafı da sınırın altında olup toplamı aşan fark (1500 satırın hepsi
-// değişti) farkSiniri satırda kesilir.
+// Review Focus 3: büyük fark protokol sınırını aşmaz: arayüze gönderilen fark
+// (1500 satırın hepsi değişti, toplam 3000 satır) farkSiniri satırda kesilir.
 func TestArayuz_BuyukFark(t *testing.T) {
 	s := arayuzSurucusu(t)
 	dir := projeKur(t, s)

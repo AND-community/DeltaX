@@ -100,10 +100,7 @@ func kayitDosyaFarki(dataDir, projeID, hash, yol string) ([]DiffSatiri, error) {
 	if err != nil {
 		return nil, err
 	}
-	if satirSayisi(eski) > maxDiffSatir || satirSayisi(yeni) > maxDiffSatir {
-		return nil, fmt.Errorf(dil.T("dosya çok fazla satır içeriyor — satır bazlı fark atlandı: %s"), yol)
-	}
-	return satirDiff(eski, yeni), nil
+	return iceriklerinFarki(eski, yeni, yol)
 }
 
 // degisikligiGeriAl, çalışma klasöründeki bir dosyayı son kayıttaki hâline

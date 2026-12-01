@@ -30,12 +30,11 @@ import (
 )
 
 const maxDosyaBoyutu = 200 * 1024 * 1024 // 200 MB — daha büyük dosyalar anlık görüntüye dahil edilmez
-const maxDiffBoyutu = 512 * 1024         // 512 KB — daha büyük dosyalarda satır bazlı fark hesaplanmaz
+const maxDiffBoyutu = 16 * 1024 * 1024   // 16 MB — daha büyük dosyalarda satır bazlı fark hesaplanmaz
 
-// maxDiffSatir, satirDiff'in O(satır²) bellek kullanan LCS tablosunu sınırlar.
-// Bayt sınırı tek başına yetmez: çok sayıda kısa satır içeren bir dosya
-// maxDiffBoyutu altında kalırken yine de milyonlarca satıra sahip olabilir.
-const maxDiffSatir = 2000
+// maxDiffSatir, satır farkının bir tarafındaki en çok satırdır. Fark doğrusal
+// bellekle hesaplanır (bkz. fark.go); sınır yalnızca aşırı uçlara karşıdır.
+const maxDiffSatir = 1_000_000
 
 var reHex64 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -485,49 +484,9 @@ func satirlar(data []byte) []string {
 }
 
 func satirDiff(eski, yeni []byte) []DiffSatiri {
-	a := satirlar(eski)
-	b := satirlar(yeni)
-	n, m := len(a), len(b)
-
-	dp := make([][]int, n+1)
-	for i := range dp {
-		dp[i] = make([]int, m+1)
-	}
-	for i := n - 1; i >= 0; i-- {
-		for j := m - 1; j >= 0; j-- {
-			if a[i] == b[j] {
-				dp[i][j] = dp[i+1][j+1] + 1
-			} else if dp[i+1][j] >= dp[i][j+1] {
-				dp[i][j] = dp[i+1][j]
-			} else {
-				dp[i][j] = dp[i][j+1]
-			}
-		}
-	}
-
-	var out []DiffSatiri
-	i, j := 0, 0
-	for i < n && j < m {
-		switch {
-		case a[i] == b[j]:
-			out = append(out, DiffSatiri{' ', a[i]})
-			i++
-			j++
-		case dp[i+1][j] >= dp[i][j+1]:
-			out = append(out, DiffSatiri{'-', a[i]})
-			i++
-		default:
-			out = append(out, DiffSatiri{'+', b[j]})
-			j++
-		}
-	}
-	for ; i < n; i++ {
-		out = append(out, DiffSatiri{'-', a[i]})
-	}
-	for ; j < m; j++ {
-		out = append(out, DiffSatiri{'+', b[j]})
-	}
-	return out
+	a, b := satirlar(eski), satirlar(yeni)
+	silinen, eklenen := farkIsaretle(a, b)
+	return farkSatirlari(a, b, silinen, eklenen)
 }
 
 // ─── Üçlü birleştirme (three-way merge) ─────────────────────────────────────
@@ -673,10 +632,7 @@ func dosyaFarkiHesapla(dataDir, projeID, calismaDir, headTree, yol string) ([]Di
 			return nil, err
 		}
 	}
-	if satirSayisi(eski) > maxDiffSatir || satirSayisi(yeni) > maxDiffSatir {
-		return nil, fmt.Errorf(dil.T("dosya çok fazla satır içeriyor — satır bazlı fark atlandı: %s"), yol)
-	}
-	return satirDiff(eski, yeni), nil
+	return iceriklerinFarki(eski, yeni, yol)
 }
 
 func satirSayisi(data []byte) int {

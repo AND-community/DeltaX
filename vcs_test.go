@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -324,11 +325,8 @@ func TestSatirDiffCokUzunDosyaAtlanir(t *testing.T) {
 	c, _ := commitOku(dataDir, projeID, commitHash)
 
 	// maxDiffSatir sınırının üstünde, çok sayıda kısa satır içeren bir dosya —
-	// bayt boyutu küçük olsa da LCS tablosunun patlamaması için reddedilmeli.
-	var coksatir string
-	for i := 0; i <= maxDiffSatir+10; i++ {
-		coksatir += "x\n"
-	}
+	// bayt boyutu küçük olsa da reddedilmeli.
+	coksatir := strings.Repeat("x\n", maxDiffSatir+10)
 	yazDosya(t, calismaDir, "a.txt", coksatir)
 
 	if _, err := dosyaFarkiHesapla(dataDir, projeID, calismaDir, c.Agac, "a.txt"); err == nil {
