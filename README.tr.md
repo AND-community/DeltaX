@@ -62,7 +62,7 @@ davetler ve bütün projelerden **son kayıtlar**.
 
 - **`?` — kısayollar**: liste/menü ekranlarının çoğunda (metin girişi olan ekranlar hariç) `?`'ye basınca o ekranın tüm kısayolları büyük, okunaklı bir kutuda açılır; herhangi bir tuşla kapanır.
 - **Gerçek ilerleme göstergesi**: Kaydet/Gönder/Çek/Birleştir/Dışa Aktar gibi arka planda süren işlemler artık statik bir metin yerine dönen bir spinner ile gösterilir — işlemin donmadığını görebilirsin.
-- **Onay pencereleri**: Gruptan çıkma/grubu kapatma gibi, **dal değiştirme** ve **birleştirme** de artık `y`/`n` ile onay isteyen aynı pencereyi kullanır — ikisi de çalışma klasöründeki **izlenmeyen ve `.projeagignore` ile yok sayılan dosyalar dahil her şeyi silip yeniden yazar**; pencere bunu açıkça belirtir. (İstisna: Dosyalar ekranındaki tekil dosya silme hâlâ hızlı "d'ye iki kez bas" deseninde — düşük riskli, sık kullanılan bir işlem için modal pencere gereksiz yavaşlık olurdu.)
+- **Onay pencereleri**: Gruptan çıkma/grubu kapatma gibi, **dal değiştirme** ve **birleştirme** de `y`/`n` ile onay isteyen aynı pencereyi kullanır. İkisi de yalnızca **izlenen** dosyaları değiştirir; izlenmeyen ve yok sayılan dosyalara (`.git`, derleme çıktıları…) dokunmaz. Kaydedilmemiş bir değişikliği kaybettirecek geçiş — git'teki gibi — yapılmaz ve hangi dosyaların engel olduğu yazılır. (İstisna: Dosyalar ekranındaki tekil dosya silme hâlâ hızlı "d'ye iki kez bas" deseninde — düşük riskli, sık kullanılan bir işlem için modal pencere gereksiz yavaşlık olurdu.)
 - **Gruplarım'da arama**: `/` ile grup adına/kurucu adına göre canlı filtrele (Günlük ekranındaki arama ile aynı desen), `esc` ile aramadan çık.
 
 ### Grup akışı
@@ -70,7 +70,7 @@ davetler ve bütün projelerden **son kayıtlar**.
 1. **Yeni Grup Oluştur** — grup adını gir; rastgele bir grup anahtarı üretilir.
 2. Grup panelinde `i` ile bir üyeyi Peer ID'siyle davet et (kurucu ya da bir yönetici davet edebilir). Ekranda o an bağlı, grupta olmayan **AND düğümleri** önerilir; `↑/↓` ile seçince Peer ID kutuya yazılır. Kişi çevrimdışıysa AND daveti giden kutusunda bekletir ve bağlandığında iletir (7 güne kadar).
 3. Davet edilen kişi **Davetler** ekranında `a` ile kabul eder (ya da `r` ile reddeder) — yanıt otomatik olarak davet edene bildirilir ve güncel üye listesi gruptaki herkese yeniden yayınlanır, böylece herkesin listesi yakınsar. Davet eden o sırada DeltaX'i kapatmış olsa da yanıt kaybolmaz: bir sonraki açılışta işlenir.
-4. Grup panelinde `n` ile yeni bir proje oluştur.
+4. Grup panelinde `n` ile yeni bir proje oluştur. Var olan bir kod klasörünü projeye almak için klasörün tam yolunu da yaz (`tab` ile ikinci alana geç); boş bırakırsan proje DeltaX'in kendi klasöründe çalışır.
 
 ### Yönetici ata (yedek kurucu)
 
@@ -102,6 +102,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `u` | Üyeden Çek İste (Pull) | Bir üyeden ya da (`a`) çevrimiçi herkesten değişikliklerini göndermesini iste |
 | `f` | Dosyalar (Düzenle) | AND'dan çıkmadan dosya oluştur/düzenle/sil (gömülü metin düzenleyici) |
 | `o` | Çalışma Klasörünü Aç | Projenin dosyalarının bulunduğu klasörü sistem dosya yöneticisinde aç |
+| `w` | Çalışma Klasörünü Değiştir | Projeyi kendi seçtiğin bir klasöre bağla (bkz. Çalışma klasörü) |
 | `e` | Dışa Aktar (.zip) | Projenin tüm geçmişini (nesneler + çalışma klasörü) tek bir .zip'e paketle |
 
 **Kaydın ayrıntısı** (Günlük'te `enter`): kaydın tam kimliği, yazarı, tarihi, önceki kayıtları
@@ -111,11 +112,32 @@ değiştiğini gösterir; `b` bu kayıttan yeni bir dal açar (eski bir sürüme
 **Farklar** uzun dosyalarda yalnızca değişen yerleri ve çevresindeki üç satırı gösterir; aradaki
 değişmeyen bölümler "⋯ 42 satır aynı" olarak katlanır. Üstte eklenen ve silinen satır sayısı yazar.
 
-Projenin dosyaları **Çalışma Klasörü**'nde tutulur (proje panelinde yolu gösterilir) — dosyaları kendi editörünle ya da eklentinin **Dosyalar (Düzenle)** ekranıyla orada düzenle, sonra **Kaydet (Commit)** ile bir kayıt oluştur.
+### Çalışma klasörü
 
-### .projeagignore
+Projenin dosyaları **çalışma klasörü**nde durur (proje panelinde yolu gösterilir). git'teki depo klasörü gibi bu, **kendi seçtiğin herhangi bir klasör** olabilir: projeyi oluştururken klasörün yolunu yaz ya da sonradan `w` (**Çalışma Klasörünü Değiştir**) ile bağla. Dosyaları kendi editörünle ya da eklentinin **Dosyalar (Düzenle)** ekranıyla orada düzenle, sonra **Kaydet (Commit)** ile bir kayıt oluştur.
 
-Çalışma klasörünün köküne bir `.projeagignore` dosyası koyarak (satır başına bir desen) belirli dosya/klasörleri anlık görüntülerin (Durum/Kaydet/Gönder) dışında tutabilirsin — ör. derleme çıktıları, `node_modules`. `/` içermeyen bir desen (ör. `node_modules`, `*.log`) yolun herhangi bir segmentiyle eşleşirse o yolu (ve altındakileri) dışarıda bırakır; `/` içeren desenler köke göre tam yol olarak eşleşir. Dosyanın kendisi normal şekilde izlenir, böylece kurallar grup üyeleri arasında da paylaşılır.
+- Bağladığın klasör **boşsa** son kayıt oraya çıkarılır.
+- Klasör **doluysa** (ör. var olan kodun) hiçbir dosyaya dokunulmaz: dosyalar Değişiklikler'de görünür, kaydedince projeye girer.
+- Eski klasörde kaydedilmemiş değişiklik varsa bağlama yapılmaz (yeni klasöre taşınmazlardı); eski klasöre hiç dokunulmaz.
+- Yolu boş bırakırsan proje DeltaX'in kendi klasörüne (`AND_DATA_DIR/DeltaX/projeler/<id>/calisma`) döner.
+- Klasör tam yol olmalı; sürücü kökü, ev klasörünün kendisi, DeltaX'in veri klasörü ve başka bir projenin klasörüyle iç içe geçen bir klasör seçilemez.
+
+Kullanıcının klasörüne hiçbir DeltaX dosyası yazılmaz: nesne deposu ve proje bilgisi her zaman AND'ın veri klasöründe durur. Klasör aynı zamanda bir git deposuysa `.git` klasörü her zaman yok sayılır.
+
+### Yok sayma (.gitignore, .deltaxignore)
+
+Çalışma klasörünün kökündeki **`.gitignore`**, **`.deltaxignore`** ve eski adıyla **`.projeagignore`** dosyaları bu sırayla okunur; sonra gelen kural öncekini ezer. Bu dosyalardaki desenlere uyan dosya ve klasörler anlık görüntülerin (Değişiklikler/Kaydet/Gönder) dışında kalır — ör. derleme çıktıları, `node_modules`. Sözdizimi `.gitignore`'unkidir:
+
+| Desen | Anlamı |
+|-------|--------|
+| `node_modules`, `*.log` | Eğik çizgisiz desen her düzeydeki dosya ya da klasör adıyla eşleşir |
+| `/kok.txt`, `src/gizli.txt` | Başta ya da ortada eğik çizgi varsa köke göre tam yol olarak eşleşir |
+| `build/` | Sonda eğik çizgi: yalnızca klasörler |
+| `**/gecici`, `belgeler/**/*.taslak` | `**` sıfır ya da daha çok klasör |
+| `!onemli.log` | Önceki bir kuralın yok saydığını yeniden dahil eder (yok sayılan bir klasörün içindeki dosya yeniden dahil edilemez) |
+| `# yorum` | Yorum; `\#` ve `\!` baştaki karakteri kaçırır |
+
+Kural dosyalarının kendisi normal şekilde izlenir, böylece kurallar grup üyeleri arasında da paylaşılır. Yok sayılan klasörlerin içine hiç girilmez; bu, büyük klasörlerde durumu hızlandırır.
 
 ### Birleştirme çakışmaları
 
@@ -137,7 +159,7 @@ Dosyayı elle düzenleyip işaretleri kaldırdıktan sonra **Kaydet (Commit)** i
 
 ### Sürüm kontrol modeli
 
-İçerik-adresli bir sürüm kontrol modeli: `Blob` (ham içerik), `Agac` (yol → blob hash eşlemi), `Commit` (ağaç + ebeveyn(ler) + yazar/mesaj/zaman). Nesneler `sha256(tip + içerik)` ile adreslenir ve `nesneler/<hash[:2]>/<hash[2:]>` altında tekilleştirilerek saklanır. Dal geçişleri temiz çalışma dizini gerektirir; birleştirmeler ortak atayı bularak (fast-forward veya üç yönlü) uygulanır.
+İçerik-adresli bir sürüm kontrol modeli: `Blob` (ham içerik), `Agac` (yol → blob hash eşlemi), `Commit` (ağaç + ebeveyn(ler) + yazar/mesaj/zaman). Nesneler `sha256(tip + içerik)` ile adreslenir ve `nesneler/<hash[:2]>/<hash[2:]>` altında tekilleştirilerek saklanır. Dal geçişi yalnızca iki kayıt arasında değişen izlenen dosyaları yazar ya da siler; kaydedilmemiş bir değişikliği kaybettirecekse yapılmaz. Birleştirmeler ortak atayı bularak (fast-forward veya üç yönlü) uygulanır.
 
 ### Ağ protokolü
 
@@ -163,9 +185,9 @@ Tüm veriler `AND_DATA_DIR/DeltaX/` altında yerel olarak saklanır — hiçbir 
 ```
 DeltaX/
   gruplar/<grupID>.json
-  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar)
+  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, bağlı çalışma klasörünün yolu)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu)
-  projeler/<projeID>/calisma/…       (çalışma klasörü — burada dosyaları düzenlersin)
+  projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
   projeler/<projeID>/MERGE_HEAD      (yalnızca çakışmalı bir birleştirme beklerken var olur)
   bekleyen_davetler.json             (sana gelen, henüz yanıtlamadığın davetler)
   gonderilen_davetler.json           (senin gönderdiğin, yanıt bekleyen davetler)
@@ -183,7 +205,8 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 - **Kurucu değişmez/devredilemez.** Yalnızca "yönetici" (yedek kurucu) ataması yapılabilir — bkz. Kullanım/"Yönetici ata". Kurucu gruptan "çıkamaz" — yalnızca grubu tamamen kapatabilir.
 - **Basitleştirilmiş birleştirme.** Metin tabanlı, satır düzeyinde bir üç yönlü birleştirme yapılır; ikili (binary) dosyalarda çakışma her zaman tüm dosya olarak işaretlenir.
 - **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır bazlı fark (diff) için 512 KB, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir (harici bir editör/dosya yöneticisi kullanılabilir).
-- **`.projeagignore` ile izlenen/izlenmeyen dosya ayrımı yapılmaz.** Bir dosya daha önce kaydedilmiş, sonradan ignore listesine eklenmişse, sonraki Durum/Kaydet ekranlarında "silinen" olarak görünür.
+- **Yok saymada izlenen/izlenmeyen ayrımı yapılmaz.** Bir dosya daha önce kaydedilmiş, sonradan yok sayma kurallarına eklenmişse, sonraki Değişiklikler/Kaydet ekranlarında "silinen" olarak görünür. Yalnızca kökteki kural dosyaları okunur; alt klasörlerdeki `.gitignore` dosyaları okunmaz.
+- **Sembolik bağlantılar ve dosya izinleri saklanmaz.** Sembolik bağlantılar izlenmez; çalıştırılabilirlik izni (`chmod +x`) kayda girmez.
 
 ---
 
@@ -223,7 +246,8 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `vcs.go` | İçerik-adresli nesne deposu, dal/commit/diff/birleştirme, günlük araması |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |
 | `sync.go` | DM kontrol protokolü, paket oluşturma/uygulama, push/pull/davet/yönetici |
-| `ignore.go` | `.projeagignore` desen eşleştirme |
+| `ignore.go` | Yok sayma kuralları (`.gitignore` sözdizimi) ve çalışma klasörünün taranması |
+| `klasor.go` | Projeyi kullanıcının seçtiği klasöre bağlama ve klasör denetimi |
 | `editor.go` | Gömülü dosya listeleme/okuma/yazma/silme |
 | `export.go` | Projeyi `.zip` olarak dışa aktarma |
 | `ceviri.go` | Eklentinin metinlerinin çevirilerini (`ceviri.json`) gömer; arayüz AND'ın dilinde açılır |

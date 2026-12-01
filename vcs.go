@@ -18,7 +18,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -165,43 +164,20 @@ func commitOlustur(dataDir, projeID, agacHash string, ebeveynler []string, yazar
 // ─── Çalışma dizini ↔ ağaç ──────────────────────────────────────────────────
 
 func agacOlustur(dataDir, projeID, calismaDir string) (hash string, girdiler []AgacGirdi, atlanan []string, err error) {
-	desenler := yokSayDesenleriOku(calismaDir)
-	err = filepath.WalkDir(calismaDir, func(path string, d fs.DirEntry, werr error) error {
-		if werr != nil {
-			return werr
-		}
-		if d.IsDir() {
-			return nil
-		}
-		info, ierr := d.Info()
-		if ierr != nil {
-			return ierr
-		}
-		rel, rerr := filepath.Rel(calismaDir, path)
-		if rerr != nil {
-			return rerr
-		}
-		rel = filepath.ToSlash(rel)
-		if yokSayilsinMi(desenler, rel) {
-			return nil
-		}
-		if info.Size() > maxDosyaBoyutu {
-			atlanan = append(atlanan, rel)
-			return nil
-		}
-		data, rerr2 := os.ReadFile(path)
-		if rerr2 != nil {
-			return rerr2
-		}
-		bh, werr2 := nesneYaz(dataDir, projeID, 'B', data)
-		if werr2 != nil {
-			return werr2
-		}
-		girdiler = append(girdiler, AgacGirdi{Yol: rel, Hash: bh, Boyut: int64(len(data))})
-		return nil
-	})
+	dosyalar, atlanan, err := calismaTara(calismaDir)
 	if err != nil {
 		return "", nil, atlanan, err
+	}
+	for _, d := range dosyalar {
+		data, rerr := os.ReadFile(d.tam)
+		if rerr != nil {
+			return "", nil, atlanan, rerr
+		}
+		bh, werr := nesneYaz(dataDir, projeID, 'B', data)
+		if werr != nil {
+			return "", nil, atlanan, werr
+		}
+		girdiler = append(girdiler, AgacGirdi{Yol: d.rel, Hash: bh, Boyut: int64(len(data))})
 	}
 	sort.Slice(girdiler, func(i, j int) bool { return girdiler[i].Yol < girdiler[j].Yol })
 	payload, merr := json.Marshal(Agac{Girdiler: girdiler})
@@ -218,39 +194,27 @@ type workDosya struct {
 }
 
 func calismaSnapshotHesapla(calismaDir string) (map[string]workDosya, error) {
-	sonuc := map[string]workDosya{}
-	desenler := yokSayDesenleriOku(calismaDir)
-	err := filepath.WalkDir(calismaDir, func(path string, d fs.DirEntry, werr error) error {
-		if werr != nil {
-			return werr
-		}
-		if d.IsDir() {
-			return nil
-		}
-		info, ierr := d.Info()
-		if ierr != nil {
-			return ierr
-		}
-		if info.Size() > maxDosyaBoyutu {
-			return nil
-		}
-		rel, rerr := filepath.Rel(calismaDir, path)
+	dosyalar, _, err := calismaTara(calismaDir)
+	if err != nil {
+		return nil, err
+	}
+	sonuc := make(map[string]workDosya, len(dosyalar))
+	for _, d := range dosyalar {
+		data, rerr := os.ReadFile(d.tam)
 		if rerr != nil {
-			return rerr
+			return nil, rerr
 		}
-		rel = filepath.ToSlash(rel)
-		if yokSayilsinMi(desenler, rel) {
-			return nil
-		}
-		data, rerr2 := os.ReadFile(path)
-		if rerr2 != nil {
-			return rerr2
-		}
-		sum := sha256.Sum256(append([]byte{'B'}, data...))
-		sonuc[rel] = workDosya{Hash: hex.EncodeToString(sum[:]), Boyut: int64(len(data))}
-		return nil
-	})
-	return sonuc, err
+		sonuc[d.rel] = workDosya{Hash: blobHash(data), Boyut: int64(len(data))}
+	}
+	return sonuc, nil
+}
+
+// blobHash, içeriğin blob nesnesi olarak alacağı adrestir (bkz. nesneYaz).
+func blobHash(data []byte) string {
+	h := sha256.New()
+	h.Write([]byte{'B'})
+	h.Write(data)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 type DurumSonucu struct {
@@ -291,29 +255,84 @@ func durumHesapla(dataDir, projeID, calismaDir, headTree string) (DurumSonucu, e
 	return d, nil
 }
 
-// dalaGec, çalışma dizinini hedef ağacın içeriğiyle tamamen değiştirir.
-// Çağıran taraf, veri kaybını önlemek için önce durumHesapla ile çalışma
-// dizininin temiz olduğunu doğrulamalıdır.
-func dalaGec(dataDir, projeID, calismaDir, hedefTree string) error {
-	entries, err := os.ReadDir(calismaDir)
+// dalaGec, çalışma klasörünü eskiTree'den (şu an çıkarılmış kayıt) hedefTree'ye
+// geçirir: yalnızca eskiTree'de olup hedefte olmayan izlenen dosyalar silinir
+// ve hedefteki dosyalardan diskteki içeriği farklı olanlar yazılır. İzlenmeyen
+// ve yok sayılan dosyalara (.git, derleme çıktıları…) dokunulmaz, böylece
+// klasör kullanıcının kendi proje klasörü de olabilir. Çağıran taraf önce
+// dalGecisEngelleri ile kaydedilmemiş bir değişikliğin kaybolmayacağını
+// doğrulamalıdır.
+func dalaGec(dataDir, projeID, calismaDir, eskiTree, hedefTree string) error {
+	eski, err := agacHaritala(dataDir, projeID, eskiTree)
 	if err != nil {
 		return err
 	}
-	for _, e := range entries {
-		if err := os.RemoveAll(filepath.Join(calismaDir, e.Name())); err != nil {
-			return err
+	hedef, err := agacHaritala(dataDir, projeID, hedefTree)
+	if err != nil {
+		return err
+	}
+	for _, g := range hedef {
+		if !gecerliGoreliYol(g.Yol) {
+			return fmt.Errorf(dil.T("güvensiz dosya yolu reddedildi: %q"), g.Yol)
 		}
 	}
-	agac, err := agacOku(dataDir, projeID, hedefTree)
-	if err != nil {
-		return err
+	for yol := range eski {
+		if _, kalir := hedef[yol]; kalir || !gecerliGoreliYol(yol) {
+			continue
+		}
+		full := filepath.Join(calismaDir, filepath.FromSlash(yol))
+		if err := os.Remove(full); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		bosDizinleriTemizle(calismaDir, filepath.Dir(full))
 	}
-	for _, g := range agac.Girdiler {
+	yollar := make([]string, 0, len(hedef))
+	for yol := range hedef {
+		yollar = append(yollar, yol)
+	}
+	sort.Strings(yollar)
+	for _, yol := range yollar {
+		g := hedef[yol]
+		full := filepath.Join(calismaDir, filepath.FromSlash(yol))
+		if data, err := os.ReadFile(full); err == nil && blobHash(data) == g.Hash {
+			continue
+		}
 		if err := dosyayiCalismayaYaz(dataDir, projeID, calismaDir, g); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// dalGecisEngelleri, çalışma klasörünü mevcutTree'den hedefTree'ye geçirmenin
+// kaybettireceği değişiklikleri listeler (git'in "would be overwritten"
+// denetimi): değiştirilmiş ya da silinmiş izlenen her dosya ve hedefte farklı
+// içerikle bulunan her izlenmeyen dosya. Boş liste, geçişin güvenli olduğunu
+// söyler.
+func dalGecisEngelleri(dataDir, projeID, calismaDir, mevcutTree, hedefTree string) ([]string, error) {
+	durum, err := durumHesapla(dataDir, projeID, calismaDir, mevcutTree)
+	if err != nil {
+		return nil, err
+	}
+	engel := append(append([]string{}, durum.Degisen...), durum.Silinen...)
+	if len(durum.Eklenen) > 0 {
+		hedef, err := agacHaritala(dataDir, projeID, hedefTree)
+		if err != nil {
+			return nil, err
+		}
+		for _, yol := range durum.Eklenen {
+			g, ok := hedef[yol]
+			if !ok {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(calismaDir, filepath.FromSlash(yol)))
+			if err != nil || blobHash(data) != g.Hash {
+				engel = append(engel, yol)
+			}
+		}
+	}
+	sort.Strings(engel)
+	return engel, nil
 }
 
 func dosyayiCalismayaYaz(dataDir, projeID, calismaDir string, g AgacGirdi) error {
@@ -332,11 +351,20 @@ func dosyayiCalismayaYaz(dataDir, projeID, calismaDir string, g AgacGirdi) error
 		return err
 	}
 	full := filepath.Join(calismaDir, filepath.FromSlash(g.Yol))
-	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(full), calismaDizinIzni); err != nil {
 		return err
 	}
-	return dosya.AtomikYaz(full, data, 0o600)
+	return dosya.AtomikYaz(full, data, calismaDosyaIzni)
 }
+
+// Çalışma klasörüne yazılan dosya ve klasörlerin izinleri: kullanıcının kendi
+// proje klasörü olabileceği için sıradan proje dosyaları gibi (umask uygulanır).
+// DeltaX'in veri klasöründeki varsayılan çalışma klasörünü üst klasörün 0700
+// izni korur.
+const (
+	calismaDosyaIzni = 0o644
+	calismaDizinIzni = 0o755
+)
 
 // ─── Commit geçmişi ─────────────────────────────────────────────────────────
 
@@ -596,10 +624,10 @@ func birlestirmeUygula(dataDir, projeID, calismaDir, temelTree, yerelTree, uzakT
 				_, rData, _ = nesneOku(dataDir, projeID, r.Hash)
 			}
 			icerik := fmt.Sprintf("<<<<<<< YEREL\n%s\n=======\n%s\n>>>>>>> UZAK\n", string(lData), string(rData))
-			if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			if err := os.MkdirAll(filepath.Dir(full), calismaDizinIzni); err != nil {
 				return catismalar, err
 			}
-			if err := dosya.AtomikYaz(full, []byte(icerik), 0o600); err != nil {
+			if err := dosya.AtomikYaz(full, []byte(icerik), calismaDosyaIzni); err != nil {
 				return catismalar, err
 			}
 			continue

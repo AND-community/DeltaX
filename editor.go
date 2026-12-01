@@ -8,7 +8,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -39,24 +38,20 @@ func gecerliGoreliYol(rel string) bool {
 	return true
 }
 
+// dosyaListesiOku, çalışma klasöründeki izlenen ve izlenebilecek dosyaları
+// listeler; yok sayılanlar (.git, node_modules …) listede yer almaz.
 func dosyaListesiOku(calismaDir string) ([]string, error) {
-	var liste []string
-	err := filepath.WalkDir(calismaDir, func(path string, d fs.DirEntry, werr error) error {
-		if werr != nil {
-			return werr
-		}
-		if d.IsDir() {
-			return nil
-		}
-		rel, rerr := filepath.Rel(calismaDir, path)
-		if rerr != nil {
-			return rerr
-		}
-		liste = append(liste, filepath.ToSlash(rel))
-		return nil
-	})
+	dosyalar, atlanan, err := calismaTara(calismaDir)
+	if err != nil {
+		return nil, err
+	}
+	liste := make([]string, 0, len(dosyalar)+len(atlanan))
+	for _, d := range dosyalar {
+		liste = append(liste, d.rel)
+	}
+	liste = append(liste, atlanan...)
 	sort.Strings(liste)
-	return liste, err
+	return liste, nil
 }
 
 func dosyaIcerigiOku(calismaDir, rel string) (string, error) {
@@ -80,10 +75,10 @@ func dosyaIcerigiYaz(calismaDir, rel, icerik string) error {
 		return errors.New(dil.T("geçersiz dosya yolu"))
 	}
 	full := filepath.Join(calismaDir, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(full), calismaDizinIzni); err != nil {
 		return err
 	}
-	return dosya.AtomikYaz(full, []byte(icerik), 0o600)
+	return dosya.AtomikYaz(full, []byte(icerik), calismaDosyaIzni)
 }
 
 func dosyaSil(calismaDir, rel string) error {

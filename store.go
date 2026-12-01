@@ -254,6 +254,19 @@ type Proje struct {
 	Dallar      map[string]string `json:"dallar"`
 	AktifDal    string            `json:"aktif_dal"`
 	Uzaklar     map[string]string `json:"uzaklar,omitempty"`
+	// CalismaYolu, projenin dosyalarının durduğu, kullanıcının seçtiği
+	// klasördür (git'te deponun klasörü gibi). Boşsa DeltaX'in kendi veri
+	// klasöründeki calisma/ kullanılır (bkz. calismaDizini). Bu makineye
+	// özgüdür; ağ üzerinden gönderilmez.
+	CalismaYolu string `json:"calisma_yolu,omitempty"`
+}
+
+// calismaDizini, projenin çalışma klasörüdür.
+func (p Proje) calismaDizini(dataDir string) string {
+	if p.CalismaYolu != "" {
+		return p.CalismaYolu
+	}
+	return projeCalismaDizini(dataDir, p.ID)
 }
 
 func projeKokDizini(dataDir, id string) string {
@@ -272,7 +285,10 @@ func projeBirlesmeYolu(dataDir, id string) string {
 	return filepath.Join(projeKokDizini(dataDir, id), "MERGE_HEAD")
 }
 
-func projeOlustur(dataDir, grupID, ad string) (Proje, error) {
+// projeOlustur yeni bir proje oluşturur. klasor boş değilse proje o klasörde
+// çalışır (içindeki dosyalar ilk kayıtta kaydedilecek yeni dosyalardır); boşsa
+// DeltaX'in kendi veri klasöründe.
+func projeOlustur(dataDir, grupID, ad, klasor string) (Proje, error) {
 	p := Proje{
 		ID:          rastgeleID(),
 		GrupID:      grupID,
@@ -281,10 +297,19 @@ func projeOlustur(dataDir, grupID, ad string) (Proje, error) {
 		Dallar:      map[string]string{"ana": ""},
 		AktifDal:    "ana",
 	}
+	if strings.TrimSpace(klasor) != "" {
+		yol, err := calismaKlasoruDogrula(dataDir, p.ID, klasor)
+		if err != nil {
+			return p, err
+		}
+		if yol != projeCalismaDizini(dataDir, p.ID) {
+			p.CalismaYolu = yol
+		}
+	}
 	if err := os.MkdirAll(projeNesneDizini(dataDir, p.ID), 0o700); err != nil {
 		return p, err
 	}
-	if err := os.MkdirAll(projeCalismaDizini(dataDir, p.ID), 0o700); err != nil {
+	if err := os.MkdirAll(p.calismaDizini(dataDir), 0o700); err != nil {
 		return p, err
 	}
 	return p, projeKaydet(dataDir, p)

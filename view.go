@@ -79,8 +79,10 @@ func (m model) govde(w int) (string, []ui.Hint) {
 	case ekDavetler:
 		return m.viewDavetler(w)
 	case ekProjeOlustur:
-		return m.viewGirdi(dil.T("Proje adını yaz. Proje bu grubun bütün üyeleriyle paylaşılabilir."),
-			m.projeAdIn.View(), ui.H("enter", dil.T("oluştur")), ui.H("esc", dil.T("vazgeç")))
+		return m.viewProjeOlustur()
+	case ekKlasorDegistir:
+		return m.viewGirdi(dil.T("Projenin dosyalarının duracağı klasörün tam yolunu yaz; boş bırakırsan DeltaX'in kendi klasörü kullanılır. Klasör boşsa son kayıt oraya çıkarılır; doluysa dosyalarına dokunulmaz, farklar Değişiklikler'de görünür."),
+			m.klasorIn.View(), ui.H("enter", dil.T("bağla")), ui.H("esc", dil.T("vazgeç")))
 	case ekProjePaneli:
 		return m.viewProjePaneli(w)
 	case ekDurum:
@@ -124,31 +126,32 @@ func (m model) govde(w int) (string, []ui.Hint) {
 // ─── Başlık ve alt bilgi ────────────────────────────────────────────────────
 
 var ekranAdlari = map[ekran][]string{
-	ekKimlik:        {dil.K("Kimlik")},
-	ekGrupListesi:   {dil.K("Gruplarım")},
-	ekGrupOlustur:   {dil.K("Yeni grup")},
-	ekDavetler:      {dil.K("Davetler")},
-	ekUyeDavet:      {dil.K("Üye davet et")},
-	ekProjeOlustur:  {dil.K("Yeni proje")},
-	ekYoneticiSecim: {dil.K("Yöneticiler")},
-	ekDurum:         {dil.K("Değişiklikler")},
-	ekCommitMesaj:   {dil.K("Kaydet")},
-	ekGunluk:        {dil.K("Günlük")},
-	ekDallar:        {dil.K("Dallar")},
-	ekYeniDal:       {dil.K("Dallar"), dil.K("Yeni dal")},
-	ekGonderSecim:   {dil.K("Gönder")},
-	ekUzakDallar:    {dil.K("Uzak dallar")},
-	ekPullIste:      {dil.K("Çek iste")},
-	ekDosyaListesi:  {dil.K("Dosyalar")},
-	ekYeniDosya:     {dil.K("Dosyalar"), dil.K("Yeni dosya")},
-	ekDisaAktar:     {dil.K("Dışa aktar")},
+	ekKimlik:         {dil.K("Kimlik")},
+	ekGrupListesi:    {dil.K("Gruplarım")},
+	ekGrupOlustur:    {dil.K("Yeni grup")},
+	ekDavetler:       {dil.K("Davetler")},
+	ekUyeDavet:       {dil.K("Üye davet et")},
+	ekProjeOlustur:   {dil.K("Yeni proje")},
+	ekYoneticiSecim:  {dil.K("Yöneticiler")},
+	ekDurum:          {dil.K("Değişiklikler")},
+	ekCommitMesaj:    {dil.K("Kaydet")},
+	ekGunluk:         {dil.K("Günlük")},
+	ekDallar:         {dil.K("Dallar")},
+	ekYeniDal:        {dil.K("Dallar"), dil.K("Yeni dal")},
+	ekGonderSecim:    {dil.K("Gönder")},
+	ekUzakDallar:     {dil.K("Uzak dallar")},
+	ekPullIste:       {dil.K("Çek iste")},
+	ekDosyaListesi:   {dil.K("Dosyalar")},
+	ekYeniDosya:      {dil.K("Dosyalar"), dil.K("Yeni dosya")},
+	ekDisaAktar:      {dil.K("Dışa aktar")},
+	ekKlasorDegistir: {dil.K("Çalışma klasörü")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
 func projeEkraniMi(e ekran) bool {
 	switch e {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
-		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar:
+		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir:
 		return true
 	}
 	return false
@@ -360,6 +363,14 @@ func ikiSutun(sol, sag string, solW, sagW int) string {
 
 func (m model) viewGirdi(aciklama, girdi string, ipuclari ...ui.Hint) (string, []ui.Hint) {
 	return ui.S.Muted.Render(ui.Wrap(aciklama, ui.Measure(m.icW()))) + "\n\n" + stBorder.Render(girdi) + "\n", ipuclari
+}
+
+// viewProjeOlustur, yeni proje ekranıdır: ad ve isteğe bağlı klasör.
+func (m model) viewProjeOlustur() (string, []ui.Hint) {
+	aciklama := dil.T("Proje adını yaz. Proje bu grubun bütün üyeleriyle paylaşılabilir. Var olan bir kod klasörünü projeye almak için klasörün tam yolunu da yaz; boş bırakırsan DeltaX'in kendi klasörü kullanılır.")
+	girdi := ui.S.Muted.Render(dil.T("Ad")) + "\n" + m.projeAdIn.View() + "\n\n" +
+		ui.S.Muted.Render(dil.T("Klasör (isteğe bağlı)")) + "\n" + m.klasorIn.View()
+	return m.viewGirdi(aciklama, girdi, ui.H("tab", dil.T("alan değiştir")), ui.H("enter", dil.T("oluştur")), ui.H("esc", dil.T("vazgeç")))
 }
 
 // ─── Ana menü ───────────────────────────────────────────────────────────────
@@ -961,8 +972,8 @@ func (m model) onayMetni() (baslik string, satirlar []string) {
 		}
 		baslik = dil.T("Dal değiştir")
 		satirlar = []string{dil.F("⎇ %s dalına geçmek üzeresin.", safe(hedef)),
-			dil.T("Çalışma klasöründeki İZLENMEYEN ve .projeagignore ile YOK SAYILAN"),
-			dil.T("dosyalar dahil her şey silinip hedef dalın içeriğiyle değiştirilir.")}
+			dil.T("İzlenen dosyalar hedef dalın içeriğiyle değiştirilir."),
+			dil.T("İzlenmeyen ve yok sayılan dosyalara dokunulmaz.")}
 	case onayBirlestir:
 		anahtar := ""
 		if m.uzakIdx < len(m.uzakAnahtarlari) {
@@ -971,8 +982,8 @@ func (m model) onayMetni() (baslik string, satirlar []string) {
 		peer, dal, _ := strings.Cut(anahtar, "/")
 		baslik = dil.T("Uzak dalı birleştir")
 		satirlar = []string{dil.F("%s kişisinin ⎇ %s ucunu etkin dalınla birleştirmek üzeresin.", m.uyeAdi(peer), safe(dal)),
-			dil.T("Çalışma klasöründeki İZLENMEYEN ve .projeagignore ile YOK SAYILAN"),
-			dil.T("dosyalar dahil her şey silinip birleştirme sonucuyla değiştirilir.")}
+			dil.T("İzlenen dosyalar birleştirme sonucuyla değiştirilir."),
+			dil.T("İzlenmeyen ve yok sayılan dosyalara dokunulmaz.")}
 	case onayGeriAl:
 		baslik = dil.T("Değişikliği geri al")
 		satirlar = []string{safe(m.geriAlYol),

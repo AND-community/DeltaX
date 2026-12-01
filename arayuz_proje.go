@@ -145,6 +145,7 @@ func (m model) projeAraclari() []arayuz.Oge {
 		arayuz.Dugme("cek", dil.T("Çek"), arayuz.IleIkon("asagi"), arayuz.DevreDisiIse(m.pending)),
 		arayuz.Dugme("disaAktar", dil.T("Dışa aktar"), arayuz.Hayalet, arayuz.IleIkon("belge")),
 		arayuz.Dugme("klasoruAc", dil.T("Klasörü aç"), arayuz.Hayalet, arayuz.IleIkon("dis")),
+		arayuz.Dugme("klasoruDegistir", dil.T("Klasörü değiştir"), arayuz.Hayalet, arayuz.IleIkon("ayarlar"), arayuz.DevreDisiIse(m.pending)),
 	)
 }
 

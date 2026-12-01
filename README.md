@@ -69,7 +69,7 @@ online, pending invitations and the **latest commits** across all projects.
 
 - **`?` — shortcuts**: on most list/menu screens (except screens with text input), pressing `?` opens all of that screen's shortcuts in a large, readable box; any key closes it.
 - **Real progress indicator**: operations that run in the background, such as Commit/Push/Pull/Merge/Export, are shown with a spinning indicator instead of static text — you can see that the operation hasn't frozen.
-- **Confirmation dialogs**: like leaving or closing a group, **switching branches** and **merging** also use the same dialog that asks for confirmation with `y`/`n` — both delete and rewrite **everything in the working folder, including untracked files and files ignored with `.projeagignore`**, and the dialog says so explicitly. (Exception: deleting a single file on the Files screen still uses the quick "press d twice" pattern — a modal dialog would only slow down a low-risk, frequent operation.)
+- **Confirmation dialogs**: like leaving or closing a group, **switching branches** and **merging** also use the same dialog that asks for confirmation with `y`/`n`. Both change only **tracked** files; untracked and ignored files (`.git`, build output…) are left alone. A switch that would lose an uncommitted change is refused — as in git — and the files in the way are listed. (Exception: deleting a single file on the Files screen still uses the quick "press d twice" pattern — a modal dialog would only slow down a low-risk, frequent operation.)
 - **Search in My groups**: `/` filters live by group name or founder name (the same pattern as the search on the Log screen); `esc` leaves the search.
 
 ### Group flow
@@ -77,7 +77,7 @@ online, pending invitations and the **latest commits** across all projects.
 1. **Create New Group** — enter the group name; a random group key is generated.
 2. In the group panel, invite a member by Peer ID with `i` (the founder or an admin can invite). The screen suggests the **AND nodes** that are connected right now and not yet in the group; selecting one with `↑/↓` writes its Peer ID into the box. If the person is offline, AND keeps the invitation in its outbox and delivers it when they connect (for up to 7 days).
 3. The invited person accepts with `a` (or rejects with `r`) on the **Invitations** screen — the answer is sent back to the inviter automatically and the current member list is re-broadcast to everyone in the group, so everyone's list converges. Even if the inviter has closed DeltaX at that moment, the answer isn't lost: it is processed on the next start.
-4. Create a new project in the group panel with `n`.
+4. Create a new project in the group panel with `n`. To bring an existing code folder into the project, also enter the folder's full path (`tab` moves to the second field); if you leave it empty, the project works in DeltaX's own folder.
 
 ### Appoint an admin (backup founder)
 
@@ -114,6 +114,7 @@ in the list.
 | `u` | Request Pull from Member | Ask one member or (`a`) everyone online to send their changes |
 | `f` | Files (Edit) | Create/edit/delete files without leaving AND (built-in text editor) |
 | `o` | Open Working Folder | Open the folder with the project's files in the system file manager |
+| `w` | Change Working Folder | Link the project to a folder of your choice (see Working folder) |
 | `e` | Export (.zip) | Pack the project's whole history (objects + working folder) into a single .zip |
 
 **Commit details** (`enter` in the Log): the commit's full ID, author, date, its parent commits (two
@@ -125,17 +126,44 @@ continue from there).
 in between are folded as "⋯ 42 lines unchanged". The numbers of added and deleted lines are shown at
 the top.
 
-The project's files are kept in the **Working Folder** (its path is shown in the project panel) —
-edit the files there with your own editor or with the plugin's **Files (Edit)** screen, then create a
-commit with **Commit**.
+### Working folder
 
-### .projeagignore
+The project's files live in the **working folder** (its path is shown in the project panel). Like a
+git repository's folder, this can be **any folder you choose**: enter its path when you create the
+project, or link it later with `w` (**Change Working Folder**). Edit the files there with your own
+editor or with the plugin's **Files (Edit)** screen, then create a commit with **Commit**.
 
-By putting a `.projeagignore` file (one pattern per line) in the root of the working folder you can
-keep specific files/folders out of snapshots (Status/Commit/Push) — e.g. build output or
-`node_modules`. A pattern without `/` (e.g. `node_modules`, `*.log`) excludes a path (and everything
-under it) if it matches any segment of the path; patterns that contain `/` match the full path from
-the root. The file itself is tracked normally, so the rules are shared among the group members too.
+- If the folder you link is **empty**, the latest commit is checked out into it.
+- If it **has files** (e.g. your existing code), nothing is touched: the files show up under Changes,
+  and committing adds them to the project.
+- If the old folder has uncommitted changes, the link is refused (they wouldn't move to the new
+  folder); the old folder is never touched.
+- Leave the path empty to move the project back to DeltaX's own folder
+  (`AND_DATA_DIR/DeltaX/projeler/<id>/calisma`).
+- The folder must be a full path; a drive root, your home folder itself, DeltaX's data folder and a
+  folder that overlaps another project's folder can't be chosen.
+
+No DeltaX file is ever written into your folder: the object store and the project data always stay in
+AND's data folder. If the folder is also a git repository, its `.git` folder is always ignored.
+
+### Ignoring files (.gitignore, .deltaxignore)
+
+The **`.gitignore`**, **`.deltaxignore`** and (old name) **`.projeagignore`** files in the root of the
+working folder are read in this order; a later rule overrides an earlier one. Files and folders that
+match their patterns are kept out of snapshots (Changes/Commit/Push) — e.g. build output or
+`node_modules`. The syntax is `.gitignore`'s:
+
+| Pattern | Meaning |
+|---------|---------|
+| `node_modules`, `*.log` | A pattern without a slash matches a file or folder name at any level |
+| `/root.txt`, `src/secret.txt` | A slash at the start or in the middle matches the full path from the root |
+| `build/` | A trailing slash: folders only |
+| `**/tmp`, `docs/**/*.draft` | `**` is zero or more folders |
+| `!important.log` | Re-includes what an earlier rule ignored (a file inside an ignored folder can't be re-included) |
+| `# comment` | A comment; `\#` and `\!` escape the first character |
+
+The rule files themselves are tracked normally, so the rules are shared among the group members too.
+Ignored folders are never entered, which keeps status fast in large folders.
 
 ### Merge conflicts
 
@@ -162,7 +190,8 @@ Edit the file by hand, remove the markers and then complete the merge commit wit
 A content-addressed version control model: `Blob` (raw content), `Agac` (tree: path → blob hash map)
 and `Commit` (tree + parent(s) + author/message/time). Objects are addressed by
 `sha256(type + content)` and stored deduplicated under `nesneler/<hash[:2]>/<hash[2:]>`. Switching
-branches requires a clean working directory; merges find the common ancestor and are applied as a
+branches writes or deletes only the tracked files that differ between the two commits, and is refused
+if it would lose an uncommitted change; merges find the common ancestor and are applied as a
 fast-forward or a three-way merge.
 
 ### Network protocol
@@ -189,9 +218,9 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 ```
 DeltaX/
   gruplar/<groupID>.json
-  projeler/<projectID>/meta.json       (branches, active branch, remote branches)
+  projeler/<projectID>/meta.json       (branches, active branch, remote branches, path of the linked working folder)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store)
-  projeler/<projectID>/calisma/…       (working folder — this is where you edit the files)
+  projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
   projeler/<projectID>/MERGE_HEAD      (exists only while a conflicting merge is pending)
   bekleyen_davetler.json               (invitations you received and haven't answered yet)
   gonderilen_davetler.json             (invitations you sent that are waiting for an answer)
@@ -213,7 +242,8 @@ are received.
 - **The founder can't be changed or handed over.** Only an "admin" (backup founder) can be appointed — see Usage/"Appoint an admin". The founder can't "leave" a group — they can only close the group entirely.
 - **Simplified merging.** A text-based, line-level three-way merge is performed; for binary files a conflict always marks the whole file.
 - **Large files.** There are limits of 200 MB for single files included in a snapshot, 512 KB for line-based diffs and 2 MB for files that can be opened in the built-in editor; anything larger is skipped/reported (an external editor/file manager can be used).
-- **No distinction between tracked and untracked files with `.projeagignore`.** If a file was committed earlier and later added to the ignore list, it shows up as "deleted" on the next Status/Commit screens.
+- **Ignoring makes no distinction between tracked and untracked files.** If a file was committed earlier and later added to the ignore rules, it shows up as "deleted" on the next Changes/Commit screens. Only the rule files in the root are read; `.gitignore` files in subfolders are not.
+- **Symbolic links and file permissions are not stored.** Symbolic links are not tracked; the executable bit (`chmod +x`) is not recorded.
 
 ---
 
@@ -255,7 +285,8 @@ Source code: [this repository](.)
 | `vcs.go` | Content-addressed object store, branch/commit/diff/merge, log search |
 | `crypto.go` | AES-256-GCM encryption with the group secret |
 | `sync.go` | DM control protocol, packet creation/application, push/pull/invite/admin |
-| `ignore.go` | `.projeagignore` pattern matching |
+| `ignore.go` | Ignore rules (`.gitignore` syntax) and scanning the working folder |
+| `klasor.go` | Linking the project to a folder the user picks, and folder checks |
 | `editor.go` | Built-in file listing/reading/writing/deleting |
 | `export.go` | Exporting a project as a `.zip` |
 | `ceviri.go` | Embeds the translations of the plugin's texts (`ceviri.json`); the interface opens in AND's language |

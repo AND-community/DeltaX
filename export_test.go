@@ -63,3 +63,41 @@ func TestDosyaAdiTemizle(t *testing.T) {
 		t.Errorf("boş ad için 'proje' bekleniyordu, %q geldi", got)
 	}
 }
+
+// TestProjeDisaAktar_KendiKlasoru: kendi klasörüne bağlı projede arşivin
+// calisma/ bölümü o klasördür; .git ve yok sayılan dosyalar arşive girmez.
+func TestProjeDisaAktar_KendiKlasoru(t *testing.T) {
+	dataDir := t.TempDir()
+	klasor := t.TempDir()
+	yazDosya(t, klasor, "kod/main.go", "package main")
+	yazDosya(t, klasor, ".git/config", "[core]")
+	yazDosya(t, klasor, ".gitignore", "build/\n")
+	yazDosya(t, klasor, "build/cikti.bin", "x")
+	p, err := projeOlustur(dataDir, "0123456789abcdef", "Kod", klasor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	yol, err := projeDisaAktar(dataDir, p.ID, p.Ad, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.OpenReader(yol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	adlar := map[string]bool{}
+	for _, f := range zr.File {
+		adlar[f.Name] = true
+	}
+	for _, ad := range []string{"meta.json", "calisma/kod/main.go", "calisma/.gitignore"} {
+		if !adlar[ad] {
+			t.Errorf("arşivde %s yok: %v", ad, adlar)
+		}
+	}
+	for _, ad := range []string{"calisma/.git/config", "calisma/build/cikti.bin"} {
+		if adlar[ad] {
+			t.Errorf("arşive %s girmemeliydi", ad)
+		}
+	}
+}

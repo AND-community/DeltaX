@@ -92,7 +92,7 @@ func ornekProje(t *testing.T, w, h int) (model, string, string) {
 	t.Cleanup(func() { simdi = time.Now })
 	dataDir := t.TempDir()
 	g := testGrubu(t, dataDir, Uye{Ad: "ayşe", PeerID: pUye})
-	p, err := projeOlustur(dataDir, g.ID, "Web Sitesi")
+	p, err := projeOlustur(dataDir, g.ID, "Web Sitesi", "")
 	if err != nil {
 		t.Fatal(err)
 	}

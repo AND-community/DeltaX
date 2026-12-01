@@ -51,6 +51,7 @@ const (
 	ekDosyaDuzenle
 	ekDisaAktar
 	ekYardim
+	ekKlasorDegistir
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -113,6 +114,12 @@ type projeOlusturSonucu struct {
 	proje Proje
 	err   error
 }
+type klasorDegistirSonucu struct {
+	projeID string // bkz. commitSonucu'nun doc yorumu
+	proje   Proje
+	degisim klasorDegisimi
+	err     error
+}
 type durumSonucu struct {
 	projeID string // bkz. commitSonucu'nun doc yorumu
 	durum   DurumSonucu
@@ -136,8 +143,10 @@ type gunlukSonucu struct {
 type dalDegistirSonucu struct {
 	projeID string // bkz. commitSonucu'nun doc yorumu
 	dal     string
-	kirli   bool
-	err     error
+	// engeller: geçiş, bu dosyalardaki kaydedilmemiş değişiklikleri
+	// kaybettireceği için yapılmadı (bkz. dalGecisEngelleri).
+	engeller []string
+	err      error
 }
 type diffSonucu struct {
 	satirlar []DiffSatiri
@@ -260,6 +269,11 @@ type model struct {
 	projeIdx   int
 	aktifProje *Proje
 	projeAdIn  textinput.Model
+	// klasorIn: projenin çalışma klasörü (yeni projede ikinci alan, Çalışma
+	// Klasörü ekranında tek alan); projeOdak, yeni proje ekranında odaktaki
+	// alandır (0 ad, 1 klasör).
+	klasorIn  textinput.Model
+	projeOdak int
 
 	projePanelIdx int
 
@@ -363,6 +377,10 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 	projeAdIn.Placeholder = dil.T("Proje adı…")
 	projeAdIn.CharLimit = 80
 
+	klasorIn := textinput.New()
+	klasorIn.Placeholder = dil.T("Klasörün tam yolu (boş: DeltaX'in kendi klasörü)…")
+	klasorIn.CharLimit = 400
+
 	commitMsgIn := textinput.New()
 	commitMsgIn.Placeholder = dil.T("Kayıt (commit) mesajı…")
 	commitMsgIn.CharLimit = 200
@@ -390,7 +408,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 	sp := spinner.New(spinner.WithSpinner(spinner.Dot))
 
 	// Giriş kutuları ve düzenleyici AND'ın etkin temasıyla çizilir.
-	for _, in := range []*textinput.Model{&grupAdIn, &grupAramaIn, &uyeDavetIn, &projeAdIn, &commitMsgIn,
+	for _, in := range []*textinput.Model{&grupAdIn, &grupAramaIn, &uyeDavetIn, &projeAdIn, &klasorIn, &commitMsgIn,
 		&yeniDalIn, &yeniDosyaIn, &gunlukAramaIn, &disaAktarIn} {
 		ui.StyleInput(in)
 	}
@@ -405,6 +423,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		grupAramaIn:        grupAramaIn,
 		uyeDavetIn:         uyeDavetIn,
 		projeAdIn:          projeAdIn,
+		klasorIn:           klasorIn,
 		commitMsgIn:        commitMsgIn,
 		yeniDalIn:          yeniDalIn,
 		yeniDosyaIn:        yeniDosyaIn,
@@ -425,7 +444,7 @@ func (m model) kendiUye() Uye {
 }
 
 func (m model) calismaDir() string {
-	return projeCalismaDizini(m.dataDir, m.aktifProje.ID)
+	return m.aktifProje.calismaDizini(m.dataDir)
 }
 
 // projeSonucuGuncelMi, projeID (bir arka plan komutunu başlatırken sabitlenen
@@ -546,6 +565,7 @@ var projeIslemleri = []projeIslemi{
 	{"u", dil.K("Üyeden Çek İste (Pull)"), dil.K("bir üyeden değişikliklerini iste")},
 	{"f", dil.K("Dosyalar (Düzenle)"), dil.K("AND'dan çıkmadan dosya düzenle")},
 	{"o", dil.K("Çalışma Klasörünü Aç"), dil.K("dosya yöneticisinde aç")},
+	{"w", dil.K("Çalışma Klasörünü Değiştir"), dil.K("projeyi kendi klasörüne bağla")},
 	{"e", dil.K("Dışa Aktar (.zip)"), dil.K("tüm geçmişi tek dosyaya paketle")},
 }
 
@@ -771,10 +791,17 @@ func grupTerkEtCmd(c istemci, dataDir string, g Grup, kendi Uye) tea.Cmd {
 	}
 }
 
-func projeOlusturCmd(dataDir, grupID, ad string) tea.Cmd {
+func projeOlusturCmd(dataDir, grupID, ad, klasor string) tea.Cmd {
 	return func() tea.Msg {
-		p, err := projeOlustur(dataDir, grupID, ad)
+		p, err := projeOlustur(dataDir, grupID, ad, klasor)
 		return projeOlusturSonucu{proje: p, err: err}
+	}
+}
+
+func klasorDegistirCmd(dataDir string, p Proje, yol string) tea.Cmd {
+	return func() tea.Msg {
+		yeni, degisim, err := calismaKlasorunuDegistir(dataDir, p, yol)
+		return klasorDegistirSonucu{projeID: p.ID, proje: yeni, degisim: degisim, err: err}
 	}
 }
 
@@ -845,18 +872,18 @@ func dalDegistirCmd(dataDir, projeID, calismaDir, mevcutHead, hedefDal, hedefHea
 		if err != nil {
 			return dalDegistirSonucu{projeID: projeID, err: err}
 		}
-		durum, err := durumHesapla(dataDir, projeID, calismaDir, mevcutTree)
-		if err != nil {
-			return dalDegistirSonucu{projeID: projeID, err: err}
-		}
-		if !durum.temizMi() {
-			return dalDegistirSonucu{projeID: projeID, kirli: true}
-		}
 		hedefTree, err := headTreeOf(dataDir, projeID, hedefHead)
 		if err != nil {
 			return dalDegistirSonucu{projeID: projeID, err: err}
 		}
-		if err := dalaGec(dataDir, projeID, calismaDir, hedefTree); err != nil {
+		engeller, err := dalGecisEngelleri(dataDir, projeID, calismaDir, mevcutTree, hedefTree)
+		if err != nil {
+			return dalDegistirSonucu{projeID: projeID, err: err}
+		}
+		if len(engeller) > 0 {
+			return dalDegistirSonucu{projeID: projeID, engeller: engeller}
+		}
+		if err := dalaGec(dataDir, projeID, calismaDir, mevcutTree, hedefTree); err != nil {
 			return dalDegistirSonucu{projeID: projeID, err: err}
 		}
 		return dalDegistirSonucu{projeID: projeID, dal: hedefDal}
@@ -926,17 +953,16 @@ func birlestirCmd(dataDir, projeID, calismaDir, yerelHead, uzakHead, yazar strin
 		if err != nil {
 			return birlestirSonucu{projeID: projeID, err: err}
 		}
-		durum, err := durumHesapla(dataDir, projeID, calismaDir, yerelCommit.Agac)
-		if err != nil {
-			return birlestirSonucu{projeID: projeID, err: err}
-		}
-		if !durum.temizMi() {
-			return birlestirSonucu{projeID: projeID, err: errors.New(dil.T("önce mevcut değişiklikleri kaydet"))}
-		}
-
 		uzakCommit, err := commitOku(dataDir, projeID, uzakHead)
 		if err != nil {
 			return birlestirSonucu{projeID: projeID, err: fmt.Errorf(dil.T("uzak commit bulunamadı — önce Gönder/Çek ile nesneleri al: %w"), err)}
+		}
+		engeller, err := dalGecisEngelleri(dataDir, projeID, calismaDir, yerelCommit.Agac, uzakCommit.Agac)
+		if err != nil {
+			return birlestirSonucu{projeID: projeID, err: err}
+		}
+		if len(engeller) > 0 {
+			return birlestirSonucu{projeID: projeID, err: errors.New(dil.F("önce bu dosyalardaki değişiklikleri kaydet: %s", yolListesi(engeller)))}
 		}
 
 		temel := ortakAta(dataDir, projeID, yerelHead, uzakHead)
@@ -944,7 +970,7 @@ func birlestirCmd(dataDir, projeID, calismaDir, yerelHead, uzakHead, yazar strin
 			return birlestirSonucu{projeID: projeID, err: errors.New(dil.T("zaten güncel"))}
 		}
 		if temel == yerelHead {
-			if err := dalaGec(dataDir, projeID, calismaDir, uzakCommit.Agac); err != nil {
+			if err := dalaGec(dataDir, projeID, calismaDir, yerelCommit.Agac, uzakCommit.Agac); err != nil {
 				return birlestirSonucu{projeID: projeID, err: err}
 			}
 			return birlestirSonucu{projeID: projeID, yeniCommit: uzakHead}
@@ -972,6 +998,15 @@ func birlestirCmd(dataDir, projeID, calismaDir, yerelHead, uzakHead, yazar strin
 		}
 		return birlestirSonucu{projeID: projeID, yeniCommit: yeniHash}
 	}
+}
+
+// yolListesi, dosya yollarını bir bildirim satırına sığacak biçimde yazar:
+// en çok üç yol, fazlası "+N dosya" olarak.
+func yolListesi(yollar []string) string {
+	if len(yollar) <= 3 {
+		return safe(strings.Join(yollar, ", "))
+	}
+	return safe(strings.Join(yollar[:3], ", ")) + dil.F(" +%d dosya", len(yollar)-3)
 }
 
 // ─── DM protokol zarfı işleme ───────────────────────────────────────────────

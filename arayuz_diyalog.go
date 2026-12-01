@@ -87,6 +87,12 @@ func (m model) projeDiyalogu() *arayuz.Diyalog {
 		return formDiyalogu("disaAktarD", dil.T("Dışa aktar"), dil.T("Proje, seçtiğin klasöre bir .zip arşivi olarak yazılır."),
 			arayuz.Form("disaAktarFormu", arayuz.Girdi("hedef", dil.T("Hedef klasör"), m.disaAktarIn.Value(), arayuz.Odakli, arayuz.Zorunlu, arayuz.IleEnUzun(300))),
 			dil.T("Dışa aktar"))
+	case ekKlasorDegistir:
+		return formDiyalogu("klasorD", dil.T("Çalışma klasörü"),
+			dil.T("Klasör boşsa son kayıt oraya çıkarılır; doluysa dosyalarına dokunulmaz, farklar Değişiklikler'de görünür. Boş bırakırsan proje DeltaX'in kendi klasörüne döner."),
+			arayuz.Form("klasorFormu", arayuz.Girdi("yol", dil.T("Klasör"), m.klasorIn.Value(), arayuz.Odakli, arayuz.IleEnUzun(400),
+				arayuz.IleYerTutucu(m.calismaDir()))),
+			dil.T("Bağla"))
 	case ekYeniDosya:
 		return formDiyalogu("yeniDosyaD", dil.T("Yeni dosya"), "",
 			arayuz.Form("yeniDosyaFormu", arayuz.Girdi("yol", dil.T("Dosya yolu"), m.yeniDosyaIn.Value(), arayuz.Odakli, arayuz.Zorunlu,

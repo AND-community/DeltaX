@@ -83,6 +83,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.davetKabulEdildi(msg)
 	case projeOlusturSonucu:
 		return m.projeOlusturuldu(msg)
+	case klasorDegistirSonucu:
+		return m.klasorDegisti(msg)
 	case durumSonucu:
 		return m.durumGeldi(msg)
 	case commitSonucu:
@@ -282,8 +284,37 @@ func (m model) projeOlusturuldu(msg projeOlusturSonucu) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.notice, m.isErr = dil.F("\"%s\" projesi oluşturuldu.", msg.proje.Ad), false
+	if msg.proje.CalismaYolu != "" {
+		m.notice = dil.F("\"%s\" projesi %s klasöründe oluşturuldu.", msg.proje.Ad, msg.proje.CalismaYolu)
+	}
 	m.projeler = projeleriListele(m.dataDir, m.aktifGrup.ID)
 	m.ekran = ekGrupPaneli
+	return m, nil
+}
+
+func (m model) klasorDegisti(msg klasorDegistirSonucu) (tea.Model, tea.Cmd) {
+	m.pending = false
+	if !m.projeSonucuGuncelMi(msg.projeID) {
+		return m, nil
+	}
+	if msg.err != nil {
+		m.notice, m.isErr = dil.T("Çalışma klasörü değiştirilemedi: ")+describeErr(msg.err), true
+		return m, nil
+	}
+	*m.aktifProje = msg.proje
+	yol := m.calismaDir()
+	switch {
+	case msg.proje.CalismaYolu == "":
+		m.notice = dil.T("Proje DeltaX'in kendi klasörüne döndü: ") + yol
+	case msg.degisim.doluydu:
+		m.notice = dil.F("Proje artık %s klasöründe. Oradaki dosyalar Değişiklikler'de görünür; kaydedince projeye girer.", yol)
+	case msg.degisim.yazilan > 0:
+		m.notice = dil.F("Proje artık %s klasöründe; son kayıttaki %d dosya oraya çıkarıldı.", yol, msg.degisim.yazilan)
+	default:
+		m.notice = dil.F("Proje artık %s klasöründe.", yol)
+	}
+	m.isErr = false
+	m.ekran = ekProjePaneli
 	return m, nil
 }
 
@@ -402,8 +433,8 @@ func (m model) dalDegisti(msg dalDegistirSonucu) (tea.Model, tea.Cmd) {
 		m.notice, m.isErr = dil.T("Dal değiştirilemedi: ")+describeErr(msg.err), true
 		return m, nil
 	}
-	if msg.kirli {
-		m.notice, m.isErr = dil.T("Önce mevcut değişiklikleri kaydet (kaydedilmemiş dosyalar var)."), true
+	if len(msg.engeller) > 0 {
+		m.notice, m.isErr = dil.F("Dal değiştirilmedi — bu dosyalardaki kaydedilmemiş değişiklikler kaybolurdu: %s", yolListesi(msg.engeller)), true
 		return m, nil
 	}
 	m.aktifProje.AktifDal = msg.dal
@@ -586,7 +617,13 @@ func (m model) girdiyeIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case ekUyeDavet:
 		m.uyeDavetIn, cmd = m.uyeDavetIn.Update(msg)
 	case ekProjeOlustur:
-		m.projeAdIn, cmd = m.projeAdIn.Update(msg)
+		if m.projeOdak == 1 {
+			m.klasorIn, cmd = m.klasorIn.Update(msg)
+		} else {
+			m.projeAdIn, cmd = m.projeAdIn.Update(msg)
+		}
+	case ekKlasorDegistir:
+		m.klasorIn, cmd = m.klasorIn.Update(msg)
 	case ekCommitMesaj:
 		m.commitMsgIn, cmd = m.commitMsgIn.Update(msg)
 	case ekYeniDal:

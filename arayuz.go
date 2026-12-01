@@ -262,7 +262,10 @@ func (m model) diyalogu() *arayuz.Diyalog {
 	case ekProjeOlustur:
 		return formDiyalogu("yeniProjeD", dil.T("Yeni proje"),
 			dil.T("Proje adını yaz. Proje bu grubun bütün üyeleriyle paylaşılabilir."),
-			arayuz.Form("projeFormu", arayuz.Girdi("ad", dil.T("Ad"), m.projeAdIn.Value(), arayuz.Odakli, arayuz.Zorunlu, arayuz.IleEnUzun(80))),
+			arayuz.Form("projeFormu",
+				arayuz.Girdi("ad", dil.T("Ad"), m.projeAdIn.Value(), arayuz.Odakli, arayuz.Zorunlu, arayuz.IleEnUzun(80)),
+				arayuz.Girdi("klasor", dil.T("Klasör (isteğe bağlı)"), m.klasorIn.Value(), arayuz.IleEnUzun(400),
+					arayuz.IleAciklama(dil.T("Var olan bir kod klasörünü projeye almak için tam yolunu yaz; boş bırakırsan DeltaX'in kendi klasörü kullanılır.")))),
 			dil.T("Oluştur"))
 	case ekUyeDavet:
 		var oneriler []arayuz.Oneri

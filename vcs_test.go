@@ -85,7 +85,7 @@ func TestSnapshotVeCheckout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := dalaGec(dataDir, projeID, calismaDir, c.Agac); err != nil {
+	if err := dalaGec(dataDir, projeID, calismaDir, c.Agac, c.Agac); err != nil {
 		t.Fatal(err)
 	}
 
@@ -130,7 +130,7 @@ func TestDalaGecZipSlipGuvensizYoluReddeder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := dalaGec(dataDir, projeID, calismaDir, treeHash); err == nil {
+	if err := dalaGec(dataDir, projeID, calismaDir, "", treeHash); err == nil {
 		t.Fatal("güvensiz yol içeren ağaç girdisiyle checkout hata vermeliydi")
 	}
 
@@ -199,7 +199,7 @@ func TestUcluBirlestirmeCakismasiz(t *testing.T) {
 
 	// Çalışma dizinini yerel commit durumuna döndür, sonra birleştir.
 	yc, _ := commitOku(dataDir, projeID, yerelHash)
-	if err := dalaGec(dataDir, projeID, calismaDir, yc.Agac); err != nil {
+	if err := dalaGec(dataDir, projeID, calismaDir, uzakTree, yc.Agac); err != nil {
 		t.Fatal(err)
 	}
 	uc, _ := commitOku(dataDir, projeID, uzakHash)
@@ -435,5 +435,107 @@ func TestPaketAyristirYolGecisiniReddeder(t *testing.T) {
 	kotu2 := "projeag-" + gercekGrupID + "-notgecerlihex-1.pack"
 	if _, _, ok := paketAyristir(kotu2); ok {
 		t.Fatalf("hex olmayan projeID kabul edilmemeliydi: %s", kotu2)
+	}
+}
+
+// kayitAl, çalışma klasörünün o anki hâlinden bir kayıt oluşturur (test yardımcısı).
+func kayitAl(t *testing.T, dataDir, projeID, calismaDir string, ebeveynler ...string) (commit, agac string) {
+	t.Helper()
+	agac, _, _, err := agacOlustur(dataDir, projeID, calismaDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commit, err = commitOlustur(dataDir, projeID, agac, ebeveynler, "test", "kayıt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return commit, agac
+}
+
+func dosyaOku(t *testing.T, dir, rel string) (string, bool) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+	if os.IsNotExist(err) {
+		return "", false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data), true
+}
+
+// TestDalaGec_IzlenmeyenVeYokSayilanaDokunmaz: dal değiştirmek yalnızca
+// izlenen dosyaları değiştirir; çalışma klasöründeki izlenmeyen ve yok
+// sayılan dosyalar (kullanıcının kendi klasöründe .git, node_modules, derleme
+// çıktıları…) yerinde kalır.
+func TestDalaGec_IzlenmeyenVeYokSayilanaDokunmaz(t *testing.T) {
+	dataDir, projeID, calismaDir := yeniTestProjesi(t)
+	yazDosya(t, calismaDir, "a.txt", "A1")
+	yazDosya(t, calismaDir, "alt/b.txt", "B1")
+	_, agacA := kayitAl(t, dataDir, projeID, calismaDir)
+
+	yazDosya(t, calismaDir, "a.txt", "A2")
+	yazDosya(t, calismaDir, "c.txt", "C2")
+	if err := os.RemoveAll(filepath.Join(calismaDir, "alt")); err != nil {
+		t.Fatal(err)
+	}
+	_, agacB := kayitAl(t, dataDir, projeID, calismaDir)
+
+	// A'ya dön, sonra izlenmeyen ve yok sayılan dosyalar ekle.
+	if err := dalaGec(dataDir, projeID, calismaDir, agacB, agacA); err != nil {
+		t.Fatal(err)
+	}
+	yazDosya(t, calismaDir, "izlenmeyen.txt", "U")
+	yazDosya(t, calismaDir, ".git/config", "[core]")
+	yazDosya(t, calismaDir, "build/cikti.bin", "X")
+	yazDosya(t, calismaDir, deltaxIgnoreDosyasi, "build/\n")
+
+	if err := dalaGec(dataDir, projeID, calismaDir, agacA, agacB); err != nil {
+		t.Fatal(err)
+	}
+	for rel, beklenen := range map[string]string{"a.txt": "A2", "c.txt": "C2", "izlenmeyen.txt": "U", ".git/config": "[core]", "build/cikti.bin": "X"} {
+		if got, ok := dosyaOku(t, calismaDir, rel); !ok || got != beklenen {
+			t.Errorf("%s = %q (var=%v), beklenen %q", rel, got, ok, beklenen)
+		}
+	}
+	if _, ok := dosyaOku(t, calismaDir, "alt/b.txt"); ok {
+		t.Error("hedef dalda olmayan izlenen dosya silinmeliydi")
+	}
+	if _, err := os.Stat(filepath.Join(calismaDir, "alt")); !os.IsNotExist(err) {
+		t.Error("boşalan klasör kaldırılmalıydı")
+	}
+}
+
+// TestDalGecisEngelleri: git gibi, kaydedilmemiş değişikliği kaybettirecek
+// bir geçiş engellenir; hedefe dokunmayan izlenmeyen dosya engel değildir.
+func TestDalGecisEngelleri(t *testing.T) {
+	dataDir, projeID, calismaDir := yeniTestProjesi(t)
+	yazDosya(t, calismaDir, "a.txt", "A1")
+	_, agacA := kayitAl(t, dataDir, projeID, calismaDir)
+	yazDosya(t, calismaDir, "yeni.txt", "hedefte")
+	_, agacB := kayitAl(t, dataDir, projeID, calismaDir)
+	if err := dalaGec(dataDir, projeID, calismaDir, agacB, agacA); err != nil {
+		t.Fatal(err)
+	}
+
+	engel, err := dalGecisEngelleri(dataDir, projeID, calismaDir, agacA, agacB)
+	if err != nil || len(engel) != 0 {
+		t.Fatalf("temiz klasörde engel olmamalı: %v %v", engel, err)
+	}
+
+	yazDosya(t, calismaDir, "baska.txt", "izlenmeyen")
+	if engel, _ := dalGecisEngelleri(dataDir, projeID, calismaDir, agacA, agacB); len(engel) != 0 {
+		t.Fatalf("hedefe dokunmayan izlenmeyen dosya engel olmamalı: %v", engel)
+	}
+
+	yazDosya(t, calismaDir, "yeni.txt", "farkli")
+	if engel, _ := dalGecisEngelleri(dataDir, projeID, calismaDir, agacA, agacB); len(engel) != 1 || engel[0] != "yeni.txt" {
+		t.Fatalf("hedefteki dosyanın üzerine yazacak izlenmeyen dosya engel olmalı: %v", engel)
+	}
+	_ = os.Remove(filepath.Join(calismaDir, "yeni.txt"))
+
+	yazDosya(t, calismaDir, "a.txt", "degisti")
+	if engel, _ := dalGecisEngelleri(dataDir, projeID, calismaDir, agacA, agacB); len(engel) != 1 || engel[0] != "a.txt" {
+		t.Fatalf("değiştirilmiş izlenen dosya engel olmalı: %v", engel)
 	}
 }

@@ -35,7 +35,7 @@ func (m model) tus(k string) (tea.Model, tea.Cmd) { return m.handleKey(tusMsg(k)
 // diyalogEkranlari, arayüzde diyalog olarak açılan ekranlardır; Esc (ya da
 // diyaloğun kapatılması) terminaldeki esc'nin yaptığını yapar.
 var diyalogEkranlari = []ekran{ekGrupOlustur, ekProjeOlustur, ekUyeDavet, ekYoneticiSecim, ekOnay, ekYeniDal,
-	ekGonderSecim, ekPullIste, ekDisaAktar, ekYeniDosya, ekDosyaOnay}
+	ekGonderSecim, ekPullIste, ekDisaAktar, ekYeniDosya, ekDosyaOnay, ekKlasorDegistir}
 
 func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	switch o.Olay {
@@ -97,11 +97,13 @@ func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	// Grup
 	case "yeniProje":
 		m.projeAdIn.SetValue("")
+		m.klasorIn.SetValue("")
 		m.notice, m.ekran = "", ekProjeOlustur
 		return m, nil
 	case "projeFormu":
 		m.ekran = ekProjeOlustur
 		m.projeAdIn.SetValue(o.Degerler["ad"])
+		m.klasorIn.SetValue(o.Degerler["klasor"])
 		return m.tus("enter")
 	case "projeler":
 		i := slices.IndexFunc(m.projeler, func(p Proje) bool { return p.ID == o.Deger })
@@ -200,9 +202,13 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		m.yeniDalIn.SetValue(o.Degerler["ad"])
 		return m.tus("enter")
 	// Araç çubuğu
-	case "gonder", "cek", "disaAktar", "klasoruAc":
-		tus := map[string]string{"gonder": "p", "cek": "u", "disaAktar": "e", "klasoruAc": "o"}[o.ID]
+	case "gonder", "cek", "disaAktar", "klasoruAc", "klasoruDegistir":
+		tus := map[string]string{"gonder": "p", "cek": "u", "disaAktar": "e", "klasoruAc": "o", "klasoruDegistir": "w"}[o.ID]
 		return m.projeIsleminiCalistir(tus)
+	case "klasorFormu":
+		m.ekran = ekKlasorDegistir
+		m.klasorIn.SetValue(strings.TrimSpace(o.Degerler["yol"]))
+		return m.tus("enter")
 	case "gonderHedefleri", "cekHedefleri":
 		i := slices.IndexFunc(m.uyelerHar, func(u Uye) bool { return u.PeerID == o.Deger })
 		if i < 0 || (m.ekran != ekGonderSecim && m.ekran != ekPullIste) {

@@ -74,6 +74,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyDosyaDuzenle(msg)
 	case ekDisaAktar:
 		return m.keyDisaAktar(msg)
+	case ekKlasorDegistir:
+		return m.keyKlasorDegistir(msg)
 	}
 	return m, nil
 }
@@ -270,7 +272,8 @@ func (m model) keyGrupPaneli(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, peersPollCmd(m.client)
 	case "n", "N":
 		m.projeAdIn.SetValue("")
-		m.projeAdIn.Focus()
+		m.klasorIn.SetValue("")
+		m = m.projeOdakla(0)
 		m.notice = ""
 		m.ekran = ekProjeOlustur
 	case "i", "I":
@@ -437,21 +440,62 @@ func (m model) keyProjeOlustur(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		m.ekran = ekGrupPaneli
 		return m, nil
+	case "tab", "shift+tab", "up", "down":
+		return m.projeOdakla(1 - m.projeOdak), nil
 	case "enter", "ctrl+s":
 		ad := strings.TrimSpace(m.projeAdIn.Value())
 		if ad == "" {
 			m.notice, m.isErr = dil.T("Proje adı boş olamaz."), true
-			return m, nil
+			return m.projeOdakla(0), nil
 		}
 		if m.pending {
 			return m, nil
 		}
 		m.pending = true
 		m.notice = ""
-		return m, pendingCmd(m, projeOlusturCmd(m.dataDir, m.aktifGrup.ID, ad))
+		return m, pendingCmd(m, projeOlusturCmd(m.dataDir, m.aktifGrup.ID, ad, strings.TrimSpace(m.klasorIn.Value())))
 	}
 	var cmd tea.Cmd
-	m.projeAdIn, cmd = m.projeAdIn.Update(msg)
+	if m.projeOdak == 1 {
+		m.klasorIn, cmd = m.klasorIn.Update(msg)
+	} else {
+		m.projeAdIn, cmd = m.projeAdIn.Update(msg)
+	}
+	return m, cmd
+}
+
+// projeOdakla, yeni proje ekranında odağı ad (0) ya da klasör (1) alanına verir.
+func (m model) projeOdakla(alan int) model {
+	m.projeOdak = alan
+	if alan == 1 {
+		m.projeAdIn.Blur()
+		m.klasorIn.Focus()
+	} else {
+		m.klasorIn.Blur()
+		m.projeAdIn.Focus()
+	}
+	return m
+}
+
+// ─── Çalışma klasörü ────────────────────────────────────────────────────────
+
+func (m model) keyKlasorDegistir(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.ekran = ekProjePaneli
+		return m, nil
+	case "enter", "ctrl+s":
+		if m.pending {
+			return m, nil
+		}
+		m.pending = true
+		m.notice = ""
+		return m, pendingCmd(m, klasorDegistirCmd(m.dataDir, *m.aktifProje, strings.TrimSpace(m.klasorIn.Value())))
+	}
+	var cmd tea.Cmd
+	m.klasorIn, cmd = m.klasorIn.Update(msg)
 	return m, cmd
 }
 
@@ -537,6 +581,11 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 	case "e":
 		m.disaAktarIn.Focus()
 		m.ekran = ekDisaAktar
+	case "w":
+		m.klasorIn.SetValue(p.CalismaYolu)
+		m.klasorIn.CursorEnd()
+		m.klasorIn.Focus()
+		m.ekran = ekKlasorDegistir
 	}
 	return m, nil
 }

@@ -260,7 +260,7 @@ func TestZarfIsle_EskiCekIstegiYanitlanmaz(t *testing.T) {
 	dataDir := t.TempDir()
 	isteyen := Uye{Ad: "isteyen", PeerID: pDavetli}
 	g := testGrubu(t, dataDir, isteyen)
-	p, err := projeOlustur(dataDir, g.ID, "proje")
+	p, err := projeOlustur(dataDir, g.ID, "proje", "")
 	if err != nil {
 		t.Fatal(err)
 	}

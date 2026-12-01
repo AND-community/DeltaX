@@ -41,29 +41,55 @@ func projeDisaAktar(dataDir, projeID, projeAd, hedefKlasor string) (string, erro
 	defer f.Close()
 
 	zw := zip.NewWriter(f)
-	werr := filepath.WalkDir(kok, func(path string, d fs.DirEntry, err error) error {
+	ekle := func(ad, yol string) error {
+		w, err := zw.Create(ad)
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
-			return nil
-		}
-		rel, err := filepath.Rel(kok, path)
-		if err != nil {
-			return err
-		}
-		w, err := zw.Create(filepath.ToSlash(rel))
-		if err != nil {
-			return err
-		}
-		src, err := os.Open(path)
+		src, err := os.Open(yol)
 		if err != nil {
 			return err
 		}
 		defer src.Close()
 		_, err = io.Copy(w, src)
 		return err
+	}
+	// Nesneler ve meta.json projenin kök klasöründen; çalışma klasörü —
+	// kullanıcının kendi klasörü de olabilir — taramayla (yok sayılanlar ve
+	// .git olmadan) calisma/ altına.
+	varsayilanCalisma := projeCalismaDizini(dataDir, projeID)
+	werr := filepath.WalkDir(kok, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if path == varsayilanCalisma {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(kok, path)
+		if err != nil {
+			return err
+		}
+		return ekle(filepath.ToSlash(rel), path)
 	})
+	if werr == nil {
+		calisma := varsayilanCalisma
+		if p, err := projeOku(dataDir, projeID); err == nil {
+			calisma = p.calismaDizini(dataDir)
+		}
+		if _, err := os.Stat(calisma); err == nil {
+			dosyalar, _, err := calismaTara(calisma)
+			werr = err
+			for _, d := range dosyalar {
+				if werr != nil {
+					break
+				}
+				werr = ekle("calisma/"+d.rel, d.tam)
+			}
+		}
+	}
 	if werr != nil {
 		zw.Close() //nolint:errcheck
 		os.Remove(hedefDosya)
