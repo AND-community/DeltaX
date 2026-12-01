@@ -477,7 +477,11 @@ func satirlar(data []byte) []string {
 	if len(data) == 0 {
 		return nil
 	}
-	return strings.Split(string(data), "\n")
+	s := strings.Split(string(data), "\n")
+	if s[len(s)-1] == "" {
+		s = s[:len(s)-1] // sondaki satır sonundan sonrası ayrı bir satır değildir
+	}
+	return s
 }
 
 func satirDiff(eski, yeni []byte) []DiffSatiri {

@@ -539,3 +539,14 @@ func TestDalGecisEngelleri(t *testing.T) {
 		t.Fatalf("değiştirilmiş izlenen dosya engel olmalı: %v", engel)
 	}
 }
+
+// TestSatirlar_SondakiSatirSonu: dosyanın sonundaki satır sonu ayrı, boş bir
+// satır sayılmaz (git'teki gibi "a\n" tek satırdır).
+func TestSatirlar_SondakiSatirSonu(t *testing.T) {
+	vakalar := map[string]int{"": 0, "a": 1, "a\n": 1, "a\nb": 2, "a\nb\n": 2, "\n": 1, "a\n\n": 2}
+	for metin, n := range vakalar {
+		if got := len(satirlar([]byte(metin))); got != n {
+			t.Errorf("satirlar(%q) = %d satır, beklenen %d", metin, got, n)
+		}
+	}
+}

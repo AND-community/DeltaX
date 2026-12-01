@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -158,11 +157,10 @@ type pushSonucu struct {
 	err         error
 }
 type birlestirSonucu struct {
-	projeID    string // bkz. commitSonucu'nun doc yorumu
-	catismalar []string
-	yeniCommit string
-	uzakHash   string
-	err        error
+	projeID  string // bkz. commitSonucu'nun doc yorumu
+	bilgi    birlestirmeBilgisi
+	uzakHash string
+	err      error
 }
 type grupCikKapatSonucu struct {
 	kapatildi bool // true: kurucu grubu kapattı, false: üye gruptan çıktı
@@ -445,6 +443,19 @@ func (m model) kendiUye() Uye {
 
 func (m model) calismaDir() string {
 	return m.aktifProje.calismaDizini(m.dataDir)
+}
+
+// projeyiTazele, etkin projeyi diskten yeniden okur: komut satırından ya da
+// bir arka plan işleminden gelen değişiklikler (dal uçları, etkin dal)
+// arayüzde de görünsün, bellekteki eski kopya hiçbir yerde kullanılmasın.
+func (m model) projeyiTazele() model {
+	if m.aktifProje == nil {
+		return m
+	}
+	if p, err := projeOku(m.dataDir, m.aktifProje.ID); err == nil {
+		*m.aktifProje = p
+	}
+	return m
 }
 
 // projeSonucuGuncelMi, projeID (bir arka plan komutunu başlatırken sabitlenen
@@ -834,29 +845,10 @@ func headTreeOf(dataDir, projeID, head string) (string, error) {
 	return c.Agac, nil
 }
 
-func commitCmd(dataDir, projeID, calismaDir, head, yazar, mesaj string) tea.Cmd {
+func commitCmd(dataDir, projeID, yazar, mesaj string) tea.Cmd {
 	return func() tea.Msg {
-		yeniTree, _, atlanan, err := agacOlustur(dataDir, projeID, calismaDir)
-		if err != nil {
-			return commitSonucu{projeID: projeID, err: err}
-		}
-		var ebeveynler []string
-		if head != "" {
-			ebeveynler = []string{head}
-		}
-		if ikinci, birlesmeVar := birlesmeBekleniyorMu(dataDir, projeID); birlesmeVar {
-			ebeveynler = append(ebeveynler, ikinci)
-		} else if head != "" {
-			if hc, err := commitOku(dataDir, projeID, head); err == nil && hc.Agac == yeniTree {
-				return commitSonucu{projeID: projeID, err: errors.New(dil.T("kaydedilecek değişiklik yok"))}
-			}
-		}
-		hash, err := commitOlustur(dataDir, projeID, yeniTree, ebeveynler, yazar, mesaj)
-		if err != nil {
-			return commitSonucu{projeID: projeID, err: err}
-		}
-		birlesmeTemizle(dataDir, projeID)
-		return commitSonucu{projeID: projeID, hash: hash, atlanan: len(atlanan)}
+		k, err := kayitOlustur(dataDir, projeID, yazar, mesaj)
+		return commitSonucu{projeID: projeID, hash: k.hash, atlanan: k.atlanan, err: err}
 	}
 }
 
@@ -866,27 +858,10 @@ func gunlukCmd(dataDir, projeID, head string) tea.Cmd {
 	}
 }
 
-func dalDegistirCmd(dataDir, projeID, calismaDir, mevcutHead, hedefDal, hedefHead string) tea.Cmd {
+func dalDegistirCmd(dataDir, projeID, hedefDal string) tea.Cmd {
 	return func() tea.Msg {
-		mevcutTree, err := headTreeOf(dataDir, projeID, mevcutHead)
-		if err != nil {
-			return dalDegistirSonucu{projeID: projeID, err: err}
-		}
-		hedefTree, err := headTreeOf(dataDir, projeID, hedefHead)
-		if err != nil {
-			return dalDegistirSonucu{projeID: projeID, err: err}
-		}
-		engeller, err := dalGecisEngelleri(dataDir, projeID, calismaDir, mevcutTree, hedefTree)
-		if err != nil {
-			return dalDegistirSonucu{projeID: projeID, err: err}
-		}
-		if len(engeller) > 0 {
-			return dalDegistirSonucu{projeID: projeID, engeller: engeller}
-		}
-		if err := dalaGec(dataDir, projeID, calismaDir, mevcutTree, hedefTree); err != nil {
-			return dalDegistirSonucu{projeID: projeID, err: err}
-		}
-		return dalDegistirSonucu{projeID: projeID, dal: hedefDal}
+		engeller, err := dalaGecIslemi(dataDir, projeID, hedefDal)
+		return dalDegistirSonucu{projeID: projeID, dal: hedefDal, engeller: engeller, err: err}
 	}
 }
 
@@ -947,56 +922,10 @@ func pullIsteCmd(c istemci, hedefUye Uye, g Grup, p Proje, kendi Uye) tea.Cmd {
 	}
 }
 
-func birlestirCmd(dataDir, projeID, calismaDir, yerelHead, uzakHead, yazar string) tea.Cmd {
+func birlestirCmd(dataDir, projeID, uzakHead, yazar, kaynakAdi string) tea.Cmd {
 	return func() tea.Msg {
-		yerelCommit, err := commitOku(dataDir, projeID, yerelHead)
-		if err != nil {
-			return birlestirSonucu{projeID: projeID, err: err}
-		}
-		uzakCommit, err := commitOku(dataDir, projeID, uzakHead)
-		if err != nil {
-			return birlestirSonucu{projeID: projeID, err: fmt.Errorf(dil.T("uzak commit bulunamadı — önce Gönder/Çek ile nesneleri al: %w"), err)}
-		}
-		engeller, err := dalGecisEngelleri(dataDir, projeID, calismaDir, yerelCommit.Agac, uzakCommit.Agac)
-		if err != nil {
-			return birlestirSonucu{projeID: projeID, err: err}
-		}
-		if len(engeller) > 0 {
-			return birlestirSonucu{projeID: projeID, err: errors.New(dil.F("önce bu dosyalardaki değişiklikleri kaydet: %s", yolListesi(engeller)))}
-		}
-
-		temel := ortakAta(dataDir, projeID, yerelHead, uzakHead)
-		if temel == uzakHead {
-			return birlestirSonucu{projeID: projeID, err: errors.New(dil.T("zaten güncel"))}
-		}
-		if temel == yerelHead {
-			if err := dalaGec(dataDir, projeID, calismaDir, yerelCommit.Agac, uzakCommit.Agac); err != nil {
-				return birlestirSonucu{projeID: projeID, err: err}
-			}
-			return birlestirSonucu{projeID: projeID, yeniCommit: uzakHead}
-		}
-
-		temelTree, err := headTreeOf(dataDir, projeID, temel)
-		if err != nil {
-			return birlestirSonucu{projeID: projeID, err: err}
-		}
-		catismalar, err := birlestirmeUygula(dataDir, projeID, calismaDir, temelTree, yerelCommit.Agac, uzakCommit.Agac)
-		if err != nil {
-			return birlestirSonucu{projeID: projeID, err: err}
-		}
-		if len(catismalar) > 0 {
-			_ = birlesmeIsaretle(dataDir, projeID, uzakHead)
-			return birlestirSonucu{projeID: projeID, catismalar: catismalar, uzakHash: uzakHead}
-		}
-		yeniTree, _, _, err := agacOlustur(dataDir, projeID, calismaDir)
-		if err != nil {
-			return birlestirSonucu{projeID: projeID, err: err}
-		}
-		yeniHash, err := commitOlustur(dataDir, projeID, yeniTree, []string{yerelHead, uzakHead}, yazar, dil.T("Birleştirme: ")+kisaHash(uzakHead))
-		if err != nil {
-			return birlestirSonucu{projeID: projeID, err: err}
-		}
-		return birlestirSonucu{projeID: projeID, yeniCommit: yeniHash}
+		b, err := birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi)
+		return birlestirSonucu{projeID: projeID, bilgi: b, uzakHash: uzakHead, err: err}
 	}
 }
 

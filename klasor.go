@@ -109,6 +109,14 @@ func calismaKlasoruDogrula(dataDir, projeID, yol string) (string, error) {
 // bağlama yapılmaz; eski klasör artık yoksa (taşınmış/silinmiş) yapılır.
 func calismaKlasorunuDegistir(dataDir string, p Proje, yeniYol string) (Proje, klasorDegisimi, error) {
 	var sonuc klasorDegisimi
+	birak, err := projeKilitle(dataDir, p.ID)
+	if err != nil {
+		return p, sonuc, err
+	}
+	defer birak()
+	if p, err = projeOku(dataDir, p.ID); err != nil {
+		return p, sonuc, err
+	}
 	hedef := projeCalismaDizini(dataDir, p.ID)
 	if strings.TrimSpace(yeniYol) != "" {
 		yol, err := calismaKlasoruDogrula(dataDir, p.ID, yeniYol)

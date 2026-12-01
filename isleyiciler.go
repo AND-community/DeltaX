@@ -33,6 +33,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch yeni.ekran {
 	case ekProjePaneli:
 		if yeni.aktifProje != nil {
+			yeni = yeni.projeyiTazele()
 			ozet := projeOzetiCmd(yeni.dataDir, *yeni.aktifProje, yeni.calismaDir())
 			if yeni.arayuzKipi && !yeni.pending && !yeni.isErr {
 				// Arayüzde proje paneli ayrı bir ekran değildir: son sekme açılır.
@@ -180,17 +181,17 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			m = m.bildirGuncelle(dil.T("Paket işlenemedi: ")+describeErr(err), true)
 			continue
 		}
-		if p, perr := projeOku(m.dataDir, projeID); perr == nil {
-			if p.Uzaklar == nil {
-				p.Uzaklar = map[string]string{}
-			}
-			if manifest.HeadHash != "" {
+		if manifest.HeadHash != "" {
+			_, _ = projeyiDegistir(m.dataDir, projeID, func(p *Proje) error {
+				if p.Uzaklar == nil {
+					p.Uzaklar = map[string]string{}
+				}
 				p.Uzaklar[fm.From+"/"+manifest.Dal] = manifest.HeadHash
-			}
-			_ = projeKaydet(m.dataDir, p)
-			if m.aktifProje != nil && m.aktifProje.ID == projeID {
-				*m.aktifProje = p
-			}
+				return nil
+			})
+		}
+		if m.aktifProje != nil && m.aktifProje.ID == projeID {
+			m = m.projeyiTazele()
 		}
 		m = m.bildirGuncelle(dil.F("%d yeni nesne alındı (%s) — Uzak Dallar'dan birleştirebilirsin.", sayisi, safe(manifest.Dal)), false)
 		if m.ekran == ekProjePaneli && m.aktifProje != nil && m.aktifProje.ID == projeID {
@@ -400,8 +401,7 @@ func (m model) commitBitti(msg commitSonucu) (tea.Model, tea.Cmd) {
 		m.notice, m.isErr = dil.T("Kayıt oluşturulamadı: ")+describeErr(msg.err), true
 		return m, nil
 	}
-	m.aktifProje.Dallar[m.aktifProje.AktifDal] = msg.hash
-	_ = projeKaydet(m.dataDir, *m.aktifProje)
+	m = m.projeyiTazele()
 	if msg.atlanan > 0 {
 		m.notice = dil.F("Kayıt oluşturuldu: %s (%d büyük dosya atlandı)", kisaHash(msg.hash), msg.atlanan)
 	} else {
@@ -437,8 +437,7 @@ func (m model) dalDegisti(msg dalDegistirSonucu) (tea.Model, tea.Cmd) {
 		m.notice, m.isErr = dil.F("Dal değiştirilmedi — bu dosyalardaki kaydedilmemiş değişiklikler kaybolurdu: %s", yolListesi(msg.engeller)), true
 		return m, nil
 	}
-	m.aktifProje.AktifDal = msg.dal
-	_ = projeKaydet(m.dataDir, *m.aktifProje)
+	m = m.projeyiTazele()
 	m.notice, m.isErr = dil.T("Dal değiştirildi: ")+msg.dal, false
 	m.ekran = ekProjePaneli
 	return m, nil
@@ -484,17 +483,21 @@ func (m model) birlestirmeBitti(msg birlestirSonucu) (tea.Model, tea.Cmd) {
 		m.notice, m.isErr = dil.T("Birleştirme hatası: ")+describeErr(msg.err), true
 		return m, nil
 	}
-	if len(msg.catismalar) > 0 {
-		m.sonCatismalar = msg.catismalar
-		m.notice = dil.F("%d dosyada çakışma var — dosyaları elle düzenleyip Kaydet'e bas.", len(msg.catismalar))
-		m.isErr = true
-		m.ekran = ekProjePaneli
-		return m, nil
-	}
-	m.aktifProje.Dallar[m.aktifProje.AktifDal] = msg.yeniCommit
-	_ = projeKaydet(m.dataDir, *m.aktifProje)
-	m.notice, m.isErr = dil.T("Birleştirme tamamlandı: ")+kisaHash(msg.yeniCommit), false
+	m = m.projeyiTazele()
+	b := msg.bilgi
 	m.ekran = ekProjePaneli
+	switch {
+	case len(b.catismalar) > 0:
+		m.sonCatismalar = b.catismalar
+		m.notice = dil.F("%d dosyada çakışma var — dosyaları elle düzenleyip Kaydet'e bas.", len(b.catismalar))
+		m.isErr = true
+	case b.zatenGuncel:
+		m.notice, m.isErr = dil.T("Zaten güncel: birleştirilecek yeni kayıt yok."), false
+	case b.ileriSarma:
+		m.notice, m.isErr = dil.T("Dal ileri sarıldı: ")+kisaHash(b.yeniKayit), false
+	default:
+		m.notice, m.isErr = dil.T("Birleştirme tamamlandı: ")+kisaHash(b.yeniKayit), false
+	}
 	return m, nil
 }
 

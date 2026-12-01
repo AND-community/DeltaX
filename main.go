@@ -84,6 +84,12 @@ func main() {
 		fmt.Println(string(data))
 		return
 	}
+	// Argümanla ya da AND'ın dışında çalıştırılınca komut satırıdır (bkz.
+	// cli.go); AND eklentiyi argümansız ve kendi ortam değişkenleriyle açar.
+	if len(os.Args) > 1 || os.Getenv("AND_API_ADDR") == "" {
+		os.Exit(cliMain(os.Args[1:]))
+	}
+
 	// AND, eklentiyi kendi etkin dilinde açar (AND_DIL).
 	dil.OrtamdanAyarla()
 
@@ -104,6 +110,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, dil.T("DeltaX: AND_DATA_DIR tanımlı değil"))
 		os.Exit(1)
 	}
+	// Komut satırı AND'a bağlanmaz; kayıtların yazar adını buradan alır.
+	_ = kimligiKaydet(dataDir, Uye{Ad: identity.Name, PeerID: identity.PeerID})
 
 	// AND'ın o an aktif olan temasını (ör. Klasik) çek ve kendi stillerimize
 	// uygula — böylece eklenti, ana uygulamayla aynı renk şemasında açılır.

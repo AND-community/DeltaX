@@ -181,6 +181,54 @@ markers (`YEREL` means local, `UZAK` means remote):
 Edit the file by hand, remove the markers and then complete the merge commit with **Commit**
 (`MERGE_HEAD` is cleared automatically).
 
+### Command line
+
+The same program also works from the command line, like git. AND starts the plugin without
+arguments; run with arguments (or outside AND) it becomes a command-line tool. To use it under a short
+name, build it as `deltax` into a folder on your `PATH` (or put a copy of `and-plugin-DeltaX` there
+named `deltax`):
+
+```bash
+go build -o ~/bin/deltax ./Eklentiler/DeltaX        # from AND's root folder
+go build -o %USERPROFILE%\bin\deltax.exe ./Eklentiler/DeltaX   # Windows
+```
+
+Run the commands in the folder of a project linked to its own folder (or in one of its subfolders);
+the project is searched upwards, the way git searches for `.git`. `-C <folder>` runs in another
+folder. Every command has a Turkish name and its git counterpart:
+
+| Command | git name | What it does |
+|---------|----------|--------------|
+| `deltax durum` | `status` | Uncommitted changes (`~` modified, `+` new, `-` deleted) |
+| `deltax fark [path…]` | `diff` | Diff of the uncommitted changes, in git's unified format |
+| `deltax kaydet -m "message"` | `commit` | Commit the working folder to the active branch |
+| `deltax gunluk [-n N] [--tek-satir] [commit]` | `log` (`--oneline`) | Commit history |
+| `deltax goster [commit]` | `show` | A commit's details and diff |
+| `deltax dal [name [commit]]`, `deltax dal -d name` | `branch` | List, create, delete branches |
+| `deltax gec [-c] branch` | `switch`, `checkout` | Switch branch (`-c`: create a new branch and switch to it) |
+| `deltax birlestir source` | `merge` | Merge a branch, a tip from a member (`member/branch`) or a commit |
+| `deltax geri-al path…` | `restore` | Restore files to the latest commit |
+| `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
+| `deltax projeler` | `projects` | The projects on this computer and their folders |
+| `deltax yardim [command]` | `help` | Help |
+
+**Commit references:** `HEAD` (or `@`), a branch name, `member/branch` (member name or the start of
+the Peer ID), the start of a hash (at least 4 characters); append `~N` (N commits back), `^` (first
+parent) or `^2` (second parent) — e.g. `deltax show ana~2`.
+
+- The command line does not connect to AND: local operations work directly on the store in AND's data
+  folder (AND's own data folder unless `AND_DATA_DIR` is set). Pushing and pulling need the network,
+  so they are done inside AND.
+- The author name of commits comes from the identity the plugin saved the last time it ran in AND
+  (`kimlik.json`); open DeltaX inside AND once.
+- It can be used together with the UI: every changing operation takes the project's lock and reads the
+  project data fresh from disk; the UI also refreshes from disk on every operation and when you return
+  to the project panel.
+- Output is in AND's language (`AND_DIL`, otherwise the language selected in AND). It is colored in a
+  terminal; `NO_COLOR` turns color off. Text from group members (messages, authors, file paths and
+  contents) is stripped of escape sequences before it reaches the terminal.
+- Exit code: `0` success, `1` error (including a merge with conflicts), `2` wrong usage.
+
 ---
 
 ## Technical details
@@ -225,6 +273,7 @@ DeltaX/
   bekleyen_davetler.json               (invitations you received and haven't answered yet)
   gonderilen_davetler.json             (invitations you sent that are waiting for an answer)
   dm_imleci.json                       (how far AND's DM history has been processed)
+  kimlik.json                          (your name and Peer ID — the command line uses them as commit author)
 ```
 
 DeltaX reads group messages from AND's DM history and writes how far it has processed them to
@@ -283,6 +332,8 @@ Source code: [this repository](.)
 | `inceleme.go` | Files changed by a commit and their diffs, reverting a change, the number of new commits on remote tips, diff folding, relative time |
 | `store.go` | Group/project persistence |
 | `vcs.go` | Content-addressed object store, branch/commit/diff/merge, log search |
+| `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
+| `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
 | `crypto.go` | AES-256-GCM encryption with the group secret |
 | `sync.go` | DM control protocol, packet creation/application, push/pull/invite/admin |
 | `ignore.go` | Ignore rules (`.gitignore` syntax) and scanning the working folder |

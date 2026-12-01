@@ -153,6 +153,40 @@ Aynı dosya iki tarafta da farklı şekilde değiştirilmişse, dosya çalışma
 
 Dosyayı elle düzenleyip işaretleri kaldırdıktan sonra **Kaydet (Commit)** ile birleştirme kaydını tamamla (`MERGE_HEAD` otomatik temizlenir).
 
+### Komut satırı
+
+Aynı program git gibi komut satırından da kullanılır. AND eklentiyi argümansız açar; argümanla (ya da AND'ın dışında) çalıştırılınca komut satırı olur. Kısa bir adla kullanmak için `deltax` adıyla derleyip `PATH`'teki bir klasöre koy (ya da `and-plugin-DeltaX` dosyasının bir kopyasını `deltax` adıyla koy):
+
+```bash
+go build -o ~/bin/deltax ./Eklentiler/DeltaX        # AND'ın kök dizininden
+go build -o %USERPROFILE%\bin\deltax.exe ./Eklentiler/DeltaX   # Windows
+```
+
+Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörlerinde) çalıştırılır; proje git'in `.git`'i araması gibi yukarı doğru aranır. `-C <klasör>` başka bir klasörde çalıştırır. Her komutun Türkçe adı ve git'teki karşılığı vardır:
+
+| Komut | git karşılığı | İşlev |
+|-------|---------------|-------|
+| `deltax durum` | `status` | Kaydedilmemiş değişiklikler (`~` değişti, `+` yeni, `-` silindi) |
+| `deltax fark [yol…]` | `diff` | Kaydedilmemiş değişikliklerin farkı, git'in birleşik fark biçiminde |
+| `deltax kaydet -m "mesaj"` | `commit` | Çalışma klasörünü etkin dala kaydet |
+| `deltax gunluk [-n N] [--tek-satir] [kayıt]` | `log` (`--oneline`) | Kayıt geçmişi |
+| `deltax goster [kayıt]` | `show` | Bir kaydın ayrıntısı ve farkı |
+| `deltax dal [ad [kayıt]]`, `deltax dal -d ad` | `branch` | Dalları listele, oluştur, sil |
+| `deltax gec [-c] dal` | `switch`, `checkout` | Dala geç (`-c`: yeni dal açıp geç) |
+| `deltax birlestir kaynak` | `merge` | Bir dalı, bir üyeden gelen ucu (`üye/dal`) ya da bir kaydı birleştir |
+| `deltax geri-al yol…` | `restore` | Dosyaları son kayıttaki hâline döndür |
+| `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
+| `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
+| `deltax yardim [komut]` | `help` | Yardım |
+
+**Kayıt gösterimleri:** `HEAD` (ya da `@`), dal adı, `üye/dal` (üye adı ya da Peer ID'nin başı), en az 4 karakterlik hash başı; sonuna `~N` (N kayıt önce), `^` (ilk ebeveyn) ya da `^2` (ikinci ebeveyn) eklenebilir — ör. `deltax goster ana~2`.
+
+- Komut satırı AND'a bağlanmaz: yerel işlemler doğrudan AND'ın veri klasöründeki depoda yapılır (`AND_DATA_DIR` verilmemişse AND'ın kendi veri klasörü). Gönderme ve çekme ağ gerektirdiği için AND'ın içinden yapılır.
+- Kayıtların yazar adı, eklentinin AND'da son açılışında kaydettiği kimlikten (`kimlik.json`) gelir; DeltaX'i AND'da bir kez açman gerekir.
+- Arayüzle aynı anda kullanılabilir: değiştiren her işlem projenin kilidini alır ve proje bilgisini diskten taze okur; arayüz de her işlemde ve proje paneline dönüşte diskten tazelenir.
+- Çıktı AND'ın dilindedir (`AND_DIL`, yoksa AND'da seçili dil). Terminalde renklidir; `NO_COLOR` rengi kapatır. Grup üyelerinden gelen metinler (mesaj, yazar, dosya yolu ve içeriği) terminale basılmadan önce kaçış dizilerinden temizlenir.
+- Çıkış kodu: `0` başarı, `1` hata (çakışmalı birleştirme dahil), `2` yanlış kullanım.
+
 ---
 
 ## Teknik Detaylar
@@ -192,6 +226,7 @@ DeltaX/
   bekleyen_davetler.json             (sana gelen, henüz yanıtlamadığın davetler)
   gonderilen_davetler.json           (senin gönderdiğin, yanıt bekleyen davetler)
   dm_imleci.json                     (AND'ın DM geçmişinde nereye kadar işlendiği)
+  kimlik.json                        (adın ve Peer ID'n — komut satırı kayıtlarda yazar olarak kullanır)
 ```
 
 DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işlediğini `dm_imleci.json`'a yazar: kapalıyken gelen mesajlar bir sonraki açılışta sırayla işlenir, aynı mesaj iki kez işlenmez. İlk açılışta önceki mesajlar işlenmez. Geçmişi olmayan eski bir AND'da yalnızca açıkken gelen mesajlar alınır.
@@ -244,6 +279,8 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `inceleme.go` | Kaydın değiştirdiği dosyalar ve farkları, değişikliği geri alma, uzak uçtaki yeni kayıt sayısı, fark katlama, göreli zaman |
 | `store.go` | Grup/proje kalıcılığı |
 | `vcs.go` | İçerik-adresli nesne deposu, dal/commit/diff/birleştirme, günlük araması |
+| `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
+| `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |
 | `sync.go` | DM kontrol protokolü, paket oluşturma/uygulama, push/pull/davet/yönetici |
 | `ignore.go` | Yok sayma kuralları (`.gitignore` sözdizimi) ve çalışma klasörünün taranması |

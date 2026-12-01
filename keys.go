@@ -534,6 +534,7 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 	if m.pending {
 		return m, nil
 	}
+	m = m.projeyiTazele()
 	p := m.aktifProje
 	head := p.Dallar[p.AktifDal]
 	m.notice = ""
@@ -707,7 +708,7 @@ func (m model) keyCommitMesaj(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.pending = true
 		m.notice = ""
-		return m, pendingCmd(m, commitCmd(m.dataDir, m.aktifProje.ID, m.calismaDir(), m.aktifProje.Dallar[m.aktifProje.AktifDal], m.identity.Name, mesaj))
+		return m, pendingCmd(m, commitCmd(m.dataDir, m.aktifProje.ID, m.identity.Name, mesaj))
 	}
 	var cmd tea.Cmd
 	m.commitMsgIn, cmd = m.commitMsgIn.Update(msg)
@@ -870,8 +871,9 @@ func (m model) keyDallar(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // dalSil, etkin olmayan bir dalı siler. Kayıtlar nesne deposunda kalır;
 // yalnızca dalın adı (ucu) kaldırılır.
 func (m model) dalSil(ad string) model {
-	delete(m.aktifProje.Dallar, ad)
-	if err := projeKaydet(m.dataDir, *m.aktifProje); err != nil {
+	err := dalSilIslemi(m.dataDir, m.aktifProje.ID, ad)
+	m = m.projeyiTazele()
+	if err != nil {
 		m.notice, m.isErr = dil.T("Dal silinemedi: ")+describeErr(err), true
 		return m
 	}
@@ -899,24 +901,13 @@ func (m model) keyYeniDal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.notice, m.isErr = dil.T("Dal adı boş olamaz."), true
 			return m, nil
 		}
-		if strings.ContainsAny(ad, "/\\ \t") {
-			m.notice, m.isErr = dil.T("Dal adında boşluk ya da eğik çizgi olamaz."), true
+		err := dalOlusturIslemi(m.dataDir, m.aktifProje.ID, ad, m.dalKaynak)
+		m = m.projeyiTazele()
+		if err != nil {
+			m.notice, m.isErr = describeErr(err), true
 			return m, nil
 		}
-		if _, varMi := m.aktifProje.Dallar[ad]; varMi {
-			m.notice, m.isErr = dil.T("Bu isimde bir dal zaten var."), true
-			return m, nil
-		}
-		kaynak := m.dalKaynak
-		if kaynak == "" {
-			kaynak = m.aktifProje.Dallar[m.aktifProje.AktifDal]
-		}
-		m.aktifProje.Dallar[ad] = kaynak
-		if err := projeKaydet(m.dataDir, *m.aktifProje); err != nil {
-			delete(m.aktifProje.Dallar, ad)
-			m.notice, m.isErr = dil.T("Dal oluşturulamadı: ")+describeErr(err), true
-			return m, nil
-		}
+		kaynak := m.aktifProje.Dallar[ad]
 		m.dallar = dalAnahtarlari(m.aktifProje.Dallar)
 		m.dalIdx = max0(indexOf(m.dallar, ad))
 		if m.dalSon == nil {
@@ -1122,14 +1113,12 @@ func (m model) keyOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case onayGrupCikKapat:
 			return m, pendingCmd(m, grupTerkEtCmd(m.client, m.dataDir, *m.aktifGrup, m.kendiUye()))
 		case onayDalDegistir:
-			hedef := m.dallar[m.dalIdx]
-			return m, pendingCmd(m, dalDegistirCmd(m.dataDir, m.aktifProje.ID, m.calismaDir(),
-				m.aktifProje.Dallar[m.aktifProje.AktifDal], hedef, m.aktifProje.Dallar[hedef]))
+			return m, pendingCmd(m, dalDegistirCmd(m.dataDir, m.aktifProje.ID, m.dallar[m.dalIdx]))
 		case onayBirlestir:
 			anahtar := m.uzakAnahtarlari[m.uzakIdx]
-			uzakHash := m.aktifProje.Uzaklar[anahtar]
-			yerelHead := m.aktifProje.Dallar[m.aktifProje.AktifDal]
-			return m, pendingCmd(m, birlestirCmd(m.dataDir, m.aktifProje.ID, m.calismaDir(), yerelHead, uzakHash, m.identity.Name))
+			peer, dal, _ := strings.Cut(anahtar, "/")
+			return m, pendingCmd(m, birlestirCmd(m.dataDir, m.aktifProje.ID, m.aktifProje.Uzaklar[anahtar], m.identity.Name,
+				m.uyeAdi(peer)+"/"+dal))
 		case onayGeriAl:
 			p := m.aktifProje
 			return m, pendingCmd(m, geriAlCmd(m.dataDir, p.ID, m.calismaDir(), p.Dallar[p.AktifDal], m.geriAlYol))

@@ -315,7 +315,7 @@ func TestArayuz_DalAdiGecersiz(t *testing.T) {
 	s.Yurut(s.SekmeSec("projeSekmeleri", "dallar"), 4)
 	s.Tikla("yeniDal")
 	s.FormGonder("dalFormu", map[string]string{"ad": "a b"})
-	if !ekrandaVar(s.Ekran(), "Dal adında boşluk ya da eğik çizgi olamaz.") {
+	if !ekrandaVar(s.Ekran(), "Dal adında boşluk, eğik çizgi ya da ~ ^ : ? * [ @ karakterleri olamaz.") {
 		t.Errorf("geçersiz dal adı uyarısı yok: %v", arayuztest.Metinler(s.Ekran()))
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,24 +17,21 @@ import (
 // hatanın yutulduğu davranışın aksine — çalışma dizinini SESSİZCE
 // boşaltmamalıdır.
 func TestDalDegistirCmdBozukHedefCommitCalismaDizininiSilmez(t *testing.T) {
-	dataDir, projeID, calismaDir := yeniTestProjesi(t)
+	dataDir, p := testProjesiKur(t)
+	calismaDir := p.calismaDizini(dataDir)
 	yazDosya(t, calismaDir, "a.txt", "içerik")
-
-	treeHash, _, _, err := agacOlustur(dataDir, projeID, calismaDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mevcutHead, err := commitOlustur(dataDir, projeID, treeHash, nil, "test", "ilk kayıt")
-	if err != nil {
+	if _, err := kayitOlustur(dataDir, p.ID, "test", "ilk kayıt"); err != nil {
 		t.Fatal(err)
 	}
 
 	// Hedef dal, aslında var olmayan/bozuk bir commit hash'ine işaret
 	// ediyor (ör. senkronize edilmemiş bir uzak dal referansı).
-	sahteHedefHash := "0000000000000000000000000000000000000000000000000000000000000000"[:64]
+	sahteHedefHash := strings.Repeat("0", 64)
+	if _, err := projeyiDegistir(dataDir, p.ID, func(p *Proje) error { p.Dallar["uzak-dal"] = sahteHedefHash; return nil }); err != nil {
+		t.Fatal(err)
+	}
 
-	cmd := dalDegistirCmd(dataDir, projeID, calismaDir, mevcutHead, "uzak-dal", sahteHedefHash)
-	msg := cmd()
+	msg := dalDegistirCmd(dataDir, p.ID, "uzak-dal")()
 	sonuc, ok := msg.(dalDegistirSonucu)
 	if !ok {
 		t.Fatalf("beklenmeyen mesaj tipi: %T", msg)
@@ -48,6 +46,9 @@ func TestDalDegistirCmdBozukHedefCommitCalismaDizininiSilmez(t *testing.T) {
 	}
 	if string(data) != "içerik" {
 		t.Fatalf("a.txt içeriği değişmemeliydi, geldi: %q", data)
+	}
+	if disk, _ := projeOku(dataDir, p.ID); disk.AktifDal != "ana" {
+		t.Fatalf("etkin dal değişmemeliydi: %q", disk.AktifDal)
 	}
 }
 

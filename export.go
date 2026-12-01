@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/lucian95511/and/dil"
+	"github.com/lucian95511/and/internal/dosya"
 )
 
 // projeDisaAktar, projenin kök dizinini (meta.json, nesneler/, calisma/)
@@ -67,6 +68,9 @@ func projeDisaAktar(dataDir, projeID, projeAd, hedefKlasor string) (string, erro
 				return filepath.SkipDir
 			}
 			return nil
+		}
+		if d.Name() == dosya.KilitDosyasi {
+			return nil // işlem kilidi; arşive girmez (bkz. projeKilitle)
 		}
 		rel, err := filepath.Rel(kok, path)
 		if err != nil {
