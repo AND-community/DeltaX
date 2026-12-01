@@ -127,6 +127,8 @@ func init() {
 		{adlar: []string{"tersine-cevir", "revert"}, kullanim: dil.K("<kayıt> ya da --iptal"), aciklama: dil.K("bir kaydın değişikliğini geri alan yeni bir kayıt oluşturur"), calistir: cliTersineCevir},
 		{adlar: []string{"geri-al", "restore"}, kullanim: dil.K("[--uzak] [--hazirliktan] <yol…>"), aciklama: dil.K("dosyaları son kayıttaki hâline döndürür; --uzak (--theirs) birleştirmede uzaktaki sürümü seçer; --hazirliktan (--staged) yalnızca hazırlıktan çıkarır"), calistir: cliGeriAl},
 		{adlar: []string{"uzaklar", "remotes"}, aciklama: dil.K("üyelerden gelen uçları ve yeni kayıt sayılarını gösterir"), calistir: cliUzaklar},
+		{adlar: []string{"sikistir", "gc"}, aciklama: dil.K("depodaki sıkıştırılmamış (eski) nesneleri sıkıştırır"), calistir: cliSikistir},
+		{adlar: []string{"dogrula", "fsck"}, aciklama: dil.K("deponun bütünlüğünü denetler: bozuk ya da eksik nesneleri bulur"), calistir: cliDogrula},
 		{adlar: []string{"projeler", "projects"}, aciklama: dil.K("bu bilgisayardaki DeltaX projelerini ve klasörlerini listeler"), projesiz: true, calistir: cliProjeler},
 		{adlar: []string{"yardim", "help"}, kullanim: dil.K("[komut]"), aciklama: dil.K("bu yardımı gösterir"), projesiz: true, calistir: cliYardim},
 	}
@@ -1421,4 +1423,39 @@ func cliSatirGecmisi(o *cliOturum, args []string) error {
 		o.yaz(fmt.Sprintf("%s %s %s %4d) %s", o.boya(renkSari, kisaHash(s.Kayit)), "("+yazar, s.Commit.TS.Local().Format("2006-01-02"), i+1, safe(s.Metin)))
 	}
 	return nil
+}
+
+func cliSikistir(o *cliOturum, args []string) error {
+	if len(args) > 0 {
+		return kullanimHatasi{}
+	}
+	sonuc, err := nesneleriSikistir(o.dataDir, o.p.ID)
+	if err != nil {
+		return err
+	}
+	if sonuc.sikistirilan == 0 {
+		o.yaz(dil.F("%d nesne zaten sıkıştırılmış ya da sıkışmıyor.", sonuc.toplam))
+		return nil
+	}
+	o.yaz(dil.F("%d nesneden %d tanesi sıkıştırıldı; %s yer kazanıldı.", sonuc.toplam, sonuc.sikistirilan, boyutYaz(sonuc.kazanc)))
+	return nil
+}
+
+func cliDogrula(o *cliOturum, args []string) error {
+	if len(args) > 0 {
+		return kullanimHatasi{}
+	}
+	sonuc, err := depoyuDogrula(o.dataDir, o.p.ID)
+	if err != nil {
+		return err
+	}
+	if len(sonuc.sorunlar) == 0 {
+		o.yaz(o.boya(renkYesil, dil.F("Depo sağlam: %d nesne denetlendi.", sonuc.nesne)))
+		return nil
+	}
+	for _, sorun := range sonuc.sorunlar {
+		o.yaz(o.boya(renkKirmizi, safe(sorun)))
+	}
+	o.yaz(dil.F("%d sorun bulundu; eksik nesneler bir üyeden yeniden çekilerek tamamlanabilir.", len(sonuc.sorunlar)))
+	return errSessiz
 }

@@ -13,11 +13,13 @@ package main
 
 import (
 	"bytes"
+	"compress/zlib"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -53,7 +55,7 @@ func nesneYaz(dataDir, projeID string, tip byte, payload []byte) (string, error)
 	if _, err := os.Stat(path); err == nil {
 		return hash, nil // içerik zaten var — tekilleştir
 	}
-	if err := dosya.AtomikYaz(path, full, 0o600); err != nil {
+	if err := dosya.AtomikYaz(path, nesneDosyaBicimi(full), 0o600); err != nil {
 		return "", err
 	}
 	return hash, nil
@@ -67,16 +69,9 @@ func nesneYolu(dataDir, projeID, hash string) (string, error) {
 }
 
 func nesneOku(dataDir, projeID, hash string) (tip byte, payload []byte, err error) {
-	path, err := nesneYolu(dataDir, projeID, hash)
+	full, err := nesneHamOku(dataDir, projeID, hash)
 	if err != nil {
 		return 0, nil, err
-	}
-	full, err := os.ReadFile(path)
-	if err != nil {
-		return 0, nil, err
-	}
-	if len(full) < 1 {
-		return 0, nil, fmt.Errorf(dil.T("bozuk nesne: %s"), hash)
 	}
 	return full[0], full[1:], nil
 }
@@ -172,16 +167,28 @@ func agacOlustur(dataDir, projeID, calismaDir string) (hash string, girdiler []A
 	if err != nil {
 		return "", nil, atlanan, err
 	}
+	// Önbellekte olan ve nesnesi depoda bulunan dosya yeniden okunmaz.
+	o := onbellekAc(dataDir, projeID)
+	defer o.kapat()
 	for _, d := range dosyalar {
-		data, rerr := os.ReadFile(d.tam)
-		if rerr != nil {
-			return "", nil, atlanan, rerr
+		h, veri, herr := o.dosyaHashi(d)
+		if herr != nil {
+			return "", nil, atlanan, herr
 		}
-		bh, werr := nesneYaz(dataDir, projeID, 'B', data)
-		if werr != nil {
-			return "", nil, atlanan, werr
+		boyut := d.boyut
+		if veri == nil && !nesneVarMi(dataDir, projeID, h) {
+			if veri, herr = os.ReadFile(d.tam); herr != nil {
+				return "", nil, atlanan, herr
+			}
+			dosyaOkumaSayaci.Add(1)
 		}
-		girdiler = append(girdiler, AgacGirdi{Yol: d.rel, Hash: bh, Boyut: int64(len(data))})
+		if veri != nil {
+			if h, herr = nesneYaz(dataDir, projeID, 'B', veri); herr != nil {
+				return "", nil, atlanan, herr
+			}
+			boyut = int64(len(veri))
+		}
+		girdiler = append(girdiler, AgacGirdi{Yol: d.rel, Hash: h, Boyut: boyut})
 	}
 	sort.Slice(girdiler, func(i, j int) bool { return girdiler[i].Yol < girdiler[j].Yol })
 	payload, merr := json.Marshal(Agac{Girdiler: girdiler})
@@ -198,25 +205,40 @@ type workDosya struct {
 }
 
 func calismaSnapshotHesapla(calismaDir string) (map[string]workDosya, error) {
+	return calismaOzeti("", "", calismaDir)
+}
+
+// calismaOzeti, çalışma klasöründeki her izlenen dosyanın hash'idir; dataDir
+// verilmişse projenin durum önbelleğini kullanır (bkz. bakim.go).
+func calismaOzeti(dataDir, projeID, calismaDir string) (map[string]workDosya, error) {
 	dosyalar, _, err := calismaTara(calismaDir)
 	if err != nil {
 		return nil, err
 	}
+	o := onbellekAc(dataDir, projeID)
+	defer o.kapat()
 	sonuc := make(map[string]workDosya, len(dosyalar))
 	for _, d := range dosyalar {
-		data, rerr := os.ReadFile(d.tam)
-		if rerr != nil {
-			return nil, rerr
+		h, veri, herr := o.dosyaHashi(d)
+		if herr != nil {
+			return nil, herr
 		}
-		sonuc[d.rel] = workDosya{Hash: blobHash(data), Boyut: int64(len(data))}
+		boyut := d.boyut
+		if veri != nil {
+			boyut = int64(len(veri))
+		}
+		sonuc[d.rel] = workDosya{Hash: h, Boyut: boyut}
 	}
 	return sonuc, nil
 }
 
 // blobHash, içeriğin blob nesnesi olarak alacağı adrestir (bkz. nesneYaz).
-func blobHash(data []byte) string {
+func blobHash(data []byte) string { return blobHashTip('B', data) }
+
+// blobHashTip, tip baytı ve içerikten oluşan nesnenin adresidir.
+func blobHashTip(tip byte, data []byte) string {
 	h := sha256.New()
-	h.Write([]byte{'B'})
+	h.Write([]byte{tip})
 	h.Write(data)
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -232,7 +254,7 @@ func (d DurumSonucu) temizMi() bool {
 }
 
 func durumHesapla(dataDir, projeID, calismaDir, headTree string) (DurumSonucu, error) {
-	work, err := calismaSnapshotHesapla(calismaDir)
+	work, err := calismaOzeti(dataDir, projeID, calismaDir)
 	if err != nil {
 		return DurumSonucu{}, err
 	}
@@ -539,4 +561,64 @@ func kisaHash(h string) string {
 		return h[:10]
 	}
 	return h
+}
+
+// nesneHamOku, nesnenin tip baytı ve içeriğinden oluşan, adresinin hash'lendiği
+// ham hâlidir (dosya sıkıştırılmışsa açılır). Paketler bu hâli taşır.
+func nesneHamOku(dataDir, projeID, hash string) ([]byte, error) {
+	path, err := nesneYolu(dataDir, projeID, hash)
+	if err != nil {
+		return nil, err
+	}
+	dosyaVeri, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	full, err := nesneDosyasiniCoz(dosyaVeri)
+	if err != nil || len(full) < 1 {
+		return nil, fmt.Errorf(dil.T("bozuk nesne: %s"), hash)
+	}
+	return full, nil
+}
+
+// sikistirilmisNesne, zlib ile sıkıştırılmış nesne dosyasının ilk baytıdır.
+// Ham nesneler tip baytıyla (B, T, C) başlar; ikisi karışmaz, eski depolar
+// okunmaya devam eder.
+const sikistirilmisNesne = 'Z'
+
+// nesneDosyaBicimi, ham nesnenin diskteki hâlidir: zlib ile sıkıştırılmış,
+// ya da sıkıştırma yer kazandırmıyorsa (küçük ya da zaten sıkışık veri) ham.
+func nesneDosyaBicimi(full []byte) []byte {
+	if len(full) < 64 {
+		return full
+	}
+	var b bytes.Buffer
+	b.WriteByte(sikistirilmisNesne)
+	w, _ := zlib.NewWriterLevel(&b, zlib.DefaultCompression)
+	_, _ = w.Write(full)
+	if w.Close() != nil || b.Len() >= len(full) {
+		return full
+	}
+	return b.Bytes()
+}
+
+// nesneDosyasiniCoz, nesne dosyasından ham nesneyi çıkarır. Açılan boyut
+// sınırlıdır (bozuk ya da kötü niyetli bir dosya belleği tüketemesin).
+func nesneDosyasiniCoz(dosyaVeri []byte) ([]byte, error) {
+	if len(dosyaVeri) == 0 || dosyaVeri[0] != sikistirilmisNesne {
+		return dosyaVeri, nil
+	}
+	r, err := zlib.NewReader(bytes.NewReader(dosyaVeri[1:]))
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	full, err := io.ReadAll(io.LimitReader(r, maxDosyaBoyutu+2))
+	if err != nil {
+		return nil, err
+	}
+	if len(full) > maxDosyaBoyutu+1 {
+		return nil, errors.New("nesne sınırı aşıyor")
+	}
+	return full, nil
 }

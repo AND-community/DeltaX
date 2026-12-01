@@ -208,6 +208,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax tersine-cevir kayıt` | `revert` | Bir kaydın değişikliğini geri alan yeni bir kayıt oluştur |
 | `deltax geri-al [--uzak] yol…` | `restore [--theirs]` | Dosyaları son kayıttaki hâline döndür; `--uzak` birleştirmede uzaktaki sürümü seçer |
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
+| `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Eski (sıkıştırılmamış) nesneleri sıkıştır; deponun bütünlüğünü denetle (bozuk ya da eksik nesneler) |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
 | `deltax yardim [komut]` | `help` | Yardım |
 
@@ -226,7 +227,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 
 ### Sürüm kontrol modeli
 
-İçerik-adresli bir sürüm kontrol modeli: `Blob` (ham içerik), `Agac` (yol → blob hash eşlemi), `Commit` (ağaç + ebeveyn(ler) + yazar/mesaj/zaman). Nesneler `sha256(tip + içerik)` ile adreslenir ve `nesneler/<hash[:2]>/<hash[2:]>` altında tekilleştirilerek saklanır. Dal geçişi yalnızca iki kayıt arasında değişen izlenen dosyaları yazar ya da siler; kaydedilmemiş bir değişikliği kaybettirecekse yapılmaz. Birleştirmeler ortak atayı bularak (fast-forward veya üç yönlü) uygulanır.
+İçerik-adresli bir sürüm kontrol modeli: `Blob` (ham içerik), `Agac` (yol → blob hash eşlemi), `Commit` (ağaç + ebeveyn(ler) + yazar/mesaj/zaman). Nesneler `sha256(tip + içerik)` ile adreslenir ve `nesneler/<hash[:2]>/<hash[2:]>` altında tekilleştirilerek ve zlib ile sıkıştırılarak saklanır (sıkışmayan veri — zip, png — ham kalır; eski, sıkıştırılmamış depolar okunmaya devam eder, `deltax sikistir` onları da sıkıştırır). Paketler nesnelerin ham hâlini taşır: ağ biçimi değişmedi, eski üyelerle uyumludur. Değişiklikleri bulmak için her dosya hash'lenir; proje başına bir önbellek (`DURUM_ONBELLEK.json`) boyutu ve değiştirilme zamanı değişmemiş dosyaların yeniden okunmasını önler — büyük klasörlerde durum ve kayıt hızlıdır. Dal geçişi yalnızca iki kayıt arasında değişen izlenen dosyaları yazar ya da siler; kaydedilmemiş bir değişikliği kaybettirecekse yapılmaz. Birleştirmeler ortak atayı bularak (fast-forward veya üç yönlü) uygulanır.
 
 Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (git'in varsayılanı da Myers'tır); toplam iş bir bütçeyle sınırlıdır, bütçe aşılırsa kalan bölge bütünüyle değişmiş sayılır — fark yine doğrudur, yalnızca en kısa olmayabilir. İçeriğinin ilk 8000 baytında NUL bulunan dosya git'teki gibi ikili sayılır.
 
@@ -256,7 +257,8 @@ Tüm veriler `AND_DATA_DIR/DeltaX/` altında yerel olarak saklanır — hiçbir 
 DeltaX/
   gruplar/<grupID>.json
   projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, bağlı çalışma klasörünün yolu)
-  projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu)
+  projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu, zlib ile sıkıştırılmış)
+  projeler/<projeID>/DURUM_ONBELLEK.json (dosya boyutu/zamanı → hash önbelleği; silinirse yeniden oluşur)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
   projeler/<projeID>/SAKLANANLAR.json (saklanan değişiklikler; her biri bir kayıt nesnesidir)
   projeler/<projeID>/HAZIRLIK.json   (kayda hazırlanmış dosyalar, yalnızca bir şey hazırlanmışsa)
@@ -289,7 +291,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "1.7.1",
+  "version":     "2.0.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -323,6 +325,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `hazirlik.go` | Seçerek kaydetme: kayda hazırlama, hazırlıktan çıkarma, hazırlanandan ağaç |
 | `sakla.go` | Saklama (stash), satır geçmişi (blame), günlük grafiği |
 | `imza.go` | Kayıtların AND kimliğiyle imzalanması ve doğrulanması (Peer ID'den açık anahtar) |
+| `bakim.go` | Nesne sıkıştırma (gc), depo doğrulama (fsck), durum önbelleği |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |
@@ -339,6 +342,8 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.0.0 | git gibi: proje kullanıcının kendi klasöründe çalışır (`.gitignore` okunur, dal geçişi izlenmeyen dosyalara dokunmaz); `deltax` komut satırı (durum, fark, kaydet, günlük, dal, geçiş, birleştirme, etiket, saklama, satır geçmişi, kayıt uygulama, tersine çevirme, sıkıştırma, doğrulama); satır düzeyinde üç yönlü birleştirme (diff3), iptal ve uzaktakini alma; Myers farkı (2000 satır sınırı kalktı, ikili dosya tespiti); seçerek kaydetme, etiketler, son kaydı düzeltme, günlük grafiği; kayıtlar yazarın AND kimliğiyle imzalanır (`sign` izni, AND API 3); nesneler sıkıştırılır, durum değişmeyen dosyaları yeniden okumaz |
+| 1.8.0 | Arayüz kipi: AND masaüstünde DeltaX AND'ın bileşenleriyle açılır |
 | 1.7.1 | Durum dosyaları ve çalışma klasörü atomik yazılır: kayıt sırasında çökme ya da elektrik kesilmesi grup, proje ve nesne dosyalarını bozmaz |
 | 1.7.0 | Arayüz AND'ın dilinde (6 dil) |
 | 1.6.0 | Yeni görünüm: AND tasarım sistemi (başlık yolu, etkin dal, seçim çubuklu ve pencereli listeler, ana menüde özet ve son kayıtlar, grup panelinde projeler ve üyeler yan yana, proje panelinde durum kartı ve kısayollu işlemler). Kaydın ayrıntısı ve kayıttaki dosya farkı, kayıttan dal açma, değişikliği geri alma, dal silme, uzak uçlarda birleştirilmemiş kayıt sayısı, çevrimiçi herkesten çek isteme, davette bağlı AND düğümü önerileri, katlanmış farklar. Yeni ya da silinen dosyanın farkında çıkan sahte boş satır düzeltildi |

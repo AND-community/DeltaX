@@ -266,6 +266,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax tersine-cevir commit` | `revert` | Create a new commit that undoes a commit's change |
 | `deltax geri-al [--uzak] path…` | `restore [--theirs]` | Restore files to the latest commit; `--theirs` picks the remote version during a merge |
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
+| `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Compress old (uncompressed) objects; check the repository's integrity (corrupt or missing objects) |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
 | `deltax yardim [command]` | `help` | Help |
 
@@ -296,7 +297,12 @@ parent) or `^2` (second parent) — e.g. `deltax show ana~2`.
 
 A content-addressed version control model: `Blob` (raw content), `Agac` (tree: path → blob hash map)
 and `Commit` (tree + parent(s) + author/message/time). Objects are addressed by
-`sha256(type + content)` and stored deduplicated under `nesneler/<hash[:2]>/<hash[2:]>`. Switching
+`sha256(type + content)` and stored deduplicated and zlib-compressed under `nesneler/<hash[:2]>/<hash[2:]>` (data
+that doesn't compress — zip, png — stays raw; older uncompressed repositories still read fine, and
+`deltax sikistir` compresses them too). Packets carry objects in raw form: the wire format did not change
+and stays compatible with older members. Finding changes hashes every file; a per-project cache
+(`DURUM_ONBELLEK.json`) avoids re-reading files whose size and modification time did not change, so
+status and commits stay fast in large folders. Switching
 branches writes or deletes only the tracked files that differ between the two commits, and is refused
 if it would lose an uncommitted change; merges find the common ancestor and are applied as a
 fast-forward or a three-way merge.
@@ -329,7 +335,8 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 DeltaX/
   gruplar/<groupID>.json
   projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips pushed to members, path of the linked working folder)
-  projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store)
+  projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store, zlib-compressed)
+  projeler/<projectID>/DURUM_ONBELLEK.json (file size/time → hash cache; rebuilt if deleted)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
   projeler/<projectID>/SAKLANANLAR.json (stashed changes; each one is a commit object)
   projeler/<projectID>/HAZIRLIK.json   (staged files, only while something is staged)
@@ -366,7 +373,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "1.7.1",
+  "version":     "2.0.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -402,6 +409,7 @@ Source code: [this repository](.)
 | `hazirlik.go` | Staging: stage, unstage, build the tree from staged files |
 | `sakla.go` | Stashing, line history (blame), log graph |
 | `imza.go` | Signing commits with the AND identity and verifying them (public key from the Peer ID) |
+| `bakim.go` | Object compression (gc), repository verification (fsck), status cache |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
 | `crypto.go` | AES-256-GCM encryption with the group secret |
@@ -418,6 +426,8 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.0.0 | Like git: a project works in your own folder (`.gitignore` is read, switching branches leaves untracked files alone); the `deltax` command line (status, diff, commit, log, branch, switch, merge, tag, stash, blame, cherry-pick, revert, gc, fsck); line-level three-way merge (diff3), abort and take-remote; Myers diff (2000-line limit gone, binary detection); staging, tags, amend, log graph; commits are signed with the author's AND identity (`sign` permission, AND API 3); objects are compressed, status doesn't re-read unchanged files |
+| 1.8.0 | UI mode: on AND's desktop DeltaX opens with AND's components |
 | 1.7.1 | State files and the working folder are written atomically: a crash or power cut while saving can't corrupt group, project and object files |
 | 1.7.0 | Interface in AND's language (6 languages) |
 | 1.6.0 | New look: AND design system (breadcrumb, active branch, lists with a selection bar and windowing, summary and latest commits on the main menu, projects and members side by side in the group panel, status card and shortcut actions in the project panel). Commit details and per-commit file diffs, creating a branch from a commit, reverting a change, deleting a branch, the number of unmerged commits on remote tips, requesting a pull from everyone online, suggestions of connected AND nodes when inviting, folded diffs. Fixed a fake blank line in the diff of a new or deleted file |

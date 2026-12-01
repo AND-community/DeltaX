@@ -19,6 +19,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"sync"
 
 	"github.com/libp2p/go-libp2p/core/peer"
 
@@ -44,6 +45,11 @@ var kayitImzalayicisi *imzalayici
 // satırı, kaydın neden imzasız kaldığını söylemek için okur.
 var sonImzaHatasi error
 
+// imzaMu, imzalamayı sıraya koyar: kayıtlar arka plandaki komutlardan
+// eşzamanlı oluşturulabilir; sonImzaHatasi ve tekDenemeli'nin durumu tek
+// elden değişir.
+var imzaMu sync.Mutex
+
 // commitImzaVerisi, imzalanan baytlardır: kaydın Imza alanı boş JSON'u.
 func commitImzaVerisi(c Commit) []byte {
 	c.Imza = ""
@@ -54,6 +60,8 @@ func commitImzaVerisi(c Commit) []byte {
 // commitImzala, imzalayıcı varsa kaydı imzalar; başaramazsa kaydı imzasız
 // bırakır ve sonImzaHatasi'na yazar.
 func commitImzala(c *Commit) {
+	imzaMu.Lock()
+	defer imzaMu.Unlock()
 	s := kayitImzalayicisi
 	sonImzaHatasi = nil
 	if s == nil || s.peerID == "" {

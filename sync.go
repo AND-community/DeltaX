@@ -330,11 +330,9 @@ func paketOlustur(dataDir, projeID string, manifest paketManifest, bilinenNesnel
 	}
 
 	for _, h := range sirali {
-		path, err := nesneYolu(dataDir, projeID, h)
-		if err != nil {
-			return nil, 0, fmt.Errorf(dil.T("nesne %s için yol hesaplanamadı: %w"), h, err)
-		}
-		data, err := os.ReadFile(path)
+		// Paket nesnenin ham hâlini taşır (diskte sıkıştırılmış olabilir):
+		// alan taraf adı içeriğin hash'iyle doğrular; ağ biçimi değişmez.
+		data, err := nesneHamOku(dataDir, projeID, h)
 		if err != nil {
 			// Az önce (yukarıdaki taramada) başarıyla okunmuştu — burada
 			// başarısız olması bir yarış (paralel silme) ya da diskte
