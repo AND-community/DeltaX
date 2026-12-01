@@ -120,7 +120,8 @@ in the list.
 **Commit details** (`enter` in the Log): the commit's full ID, author, date, its parent commits (two
 for a merge commit), the message and the files it changed. `enter` on a file shows what changed in it
 in that commit; `b` creates a new branch from this commit (to go back to an older version and
-continue from there).
+continue from there); `r` (**Revert** on the desktop) creates a new commit that undoes the commit's
+change (git revert — the history is not rewritten; asks for confirmation).
 
 **Diffs** of long files show only the changed places and three lines around them; the unchanged parts
 in between are folded as "⋯ 42 lines unchanged". The numbers of added and deleted lines are shown at
@@ -180,6 +181,9 @@ remote; lines both sides share at the start and end stay outside the markers):
 >>>>>>> UZAK (ayşe/ana)
 ```
 
+- The same markers and flow apply to a conflicting **cherry-pick** (`deltax uygula`) and **revert**
+  (`deltax tersine-cevir`); all three stay as a pending operation, each has an `--abort` option, and
+  branches can't be switched while one is pending.
 - Edit the file, remove the markers and complete the merge with **Commit**. The commit message is
   prefilled ("Birleştirme: …"); while any file still has markers the commit is refused and the files
   are listed.
@@ -219,6 +223,8 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax dal [name [commit]]`, `deltax dal -d name` | `branch` | List, create, delete branches |
 | `deltax gec [-c] branch` | `switch`, `checkout` | Switch branch (`-c`: create a new branch and switch to it) |
 | `deltax birlestir source`, `deltax birlestir --iptal` | `merge`, `merge --abort` | Merge a branch, a tip from a member (`member/branch`) or a commit; `--abort` gives up a pending merge |
+| `deltax uygula commit` | `cherry-pick` | Apply the change of a single commit from another branch to the active branch as a new commit |
+| `deltax tersine-cevir commit` | `revert` | Create a new commit that undoes a commit's change |
 | `deltax geri-al [--uzak] path…` | `restore [--theirs]` | Restore files to the latest commit; `--theirs` picks the remote version during a merge |
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
@@ -283,7 +289,7 @@ DeltaX/
   projeler/<projectID>/meta.json       (branches, active branch, remote branches, path of the linked working folder)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
-  projeler/<projectID>/MERGE_HEAD      (while a conflicting merge is pending: the remote tip; next to MERGE_CATISMALAR and MERGE_MSG)
+  projeler/<projectID>/ISLEM.json      (while a conflicting merge, cherry-pick or revert is pending: its type, the other side, the conflicting files, the suggested message; MERGE_HEAD next to it for a merge)
   bekleyen_davetler.json               (invitations you received and haven't answered yet)
   gonderilen_davetler.json             (invitations you sent that are waiting for an answer)
   dm_imleci.json                       (how far AND's DM history has been processed)

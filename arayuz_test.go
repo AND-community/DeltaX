@@ -485,7 +485,7 @@ func TestArayuz_BirlestirmeCakismasi(t *testing.T) {
 
 	s.Yurut(s.SekmeSec("projeSekmeleri", "degisiklikler"), 6)
 	e := s.Ekran()
-	if !ekrandaVar(e, "Birleştirme sürüyor") {
+	if !ekrandaVar(e, "Bekleyen birleştirme") {
 		t.Fatalf("uyarı yok: %v", arayuztest.Metinler(e))
 	}
 	d := listeOgeleri(t, e, "degisiklikler")
@@ -508,4 +508,33 @@ func TestArayuz_BirlestirmeCakismasi(t *testing.T) {
 		t.Error("birleştirme durumu temizlenmeli")
 	}
 	arayuztest.Denetle(t, s.Ekran())
+}
+
+// TestArayuz_TersineCevir: geçmişte açılan kaydın "Tersine çevir" düğmesi,
+// onaydan sonra değişikliği geri alan yeni bir kayıt oluşturur.
+func TestArayuz_TersineCevir(t *testing.T) {
+	s := arayuzSurucusu(t)
+	dir := projeKur(t, s)
+	dosyaYaz(t, dir, "a.txt", "bir\n")
+	arayuzdenKaydet(t, s, "ilk")
+	dosyaYaz(t, dir, "a.txt", "iki\n")
+	arayuzdenKaydet(t, s, "ikinci")
+	s.Yurut(s.SekmeSec("projeSekmeleri", "gecmis"), 6)
+	k := listeOgeleri(t, s.Ekran(), "kayitlar")
+	if len(k) != 2 || k[0].Baslik != "ikinci" {
+		t.Fatalf("geçmiş = %+v", k)
+	}
+	s.Yurut(s.Sec("kayitlar", k[0].ID), 6)
+	s.Yurut(s.Tikla("tersineCevir"), 4)
+	s.Yurut(s.Tikla("onayEvet"), 8)
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "bir\n" {
+		t.Errorf("a.txt = %q", b)
+	}
+	if !ekrandaVar(s.Ekran(), "Tersine çeviren kayıt oluşturuldu") {
+		t.Errorf("ileti yok: %v", arayuztest.Metinler(s.Ekran()))
+	}
+	s.Yurut(s.SekmeSec("projeSekmeleri", "gecmis"), 6)
+	if k := listeOgeleri(t, s.Ekran(), "kayitlar"); len(k) != 3 || !strings.HasPrefix(k[0].Baslik, "Tersine çevrildi: ikinci") {
+		t.Errorf("geçmiş = %+v", k)
+	}
 }

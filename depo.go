@@ -100,13 +100,13 @@ func kayitOlustur(dataDir, projeID, yazar, mesaj string) (kayitBilgisi, error) {
 	}
 	head := p.Dallar[p.AktifDal]
 	calisma := p.calismaDizini(dataDir)
-	ikinci, birlesmeVar := birlesmeBekleniyorMu(dataDir, projeID)
-	if birlesmeVar {
-		if kalan := isaretliDosyalar(calisma, catismalariOku(dataDir, projeID)); len(kalan) > 0 {
+	is, islemVar := bekleyenIslemOku(dataDir, projeID)
+	if islemVar {
+		if kalan := isaretliDosyalar(calisma, is.Catismalar); len(kalan) > 0 {
 			return b, errors.New(dil.F("çakışma işaretleri hâlâ duruyor: %s — dosyaları düzenleyip yeniden kaydet", yolListesi(kalan)))
 		}
 		if strings.TrimSpace(mesaj) == "" {
-			mesaj = birlesmeMesajiOku(dataDir, projeID)
+			mesaj = is.Mesaj
 		}
 	}
 	if strings.TrimSpace(mesaj) == "" {
@@ -120,9 +120,20 @@ func kayitOlustur(dataDir, projeID, yazar, mesaj string) (kayitBilgisi, error) {
 	if head != "" {
 		ebeveynler = []string{head}
 	}
-	if birlesmeVar {
-		ebeveynler = append(ebeveynler, ikinci)
-	} else {
+	switch {
+	case islemVar && is.Tur == islemBirlestirme:
+		ebeveynler = append(ebeveynler, is.Kayit)
+	case islemVar:
+		// Kayıt uygulama ya da tersine çevirme: tek ebeveyn; değişiklik
+		// denetimi aşağıdaki gibi.
+		headAgac, err := headTreeOf(dataDir, projeID, head)
+		if err != nil {
+			return b, err
+		}
+		if agac == headAgac {
+			return b, hataCevir(errDegisiklikYok)
+		}
+	default:
 		headAgac, err := headTreeOf(dataDir, projeID, head)
 		if err != nil {
 			return b, err
@@ -220,8 +231,8 @@ func dalaGecIslemi(dataDir, projeID, hedefDal string) (engeller []string, err er
 	if hedefDal == p.AktifDal {
 		return nil, fmt.Errorf(dil.T("zaten %s dalındasın"), hedefDal)
 	}
-	if _, bekliyor := birlesmeBekleniyorMu(dataDir, projeID); bekliyor {
-		return nil, errors.New(dil.T("bekleyen bir birleştirme var; önce çakışmaları çözüp kaydet"))
+	if is, bekliyor := bekleyenIslemOku(dataDir, projeID); bekliyor {
+		return nil, errIslemVar(is)
 	}
 	calisma := p.calismaDizini(dataDir)
 	mevcutAgac, err := headTreeOf(dataDir, projeID, p.Dallar[p.AktifDal])
@@ -264,8 +275,8 @@ func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birle
 	if err != nil {
 		return b, err
 	}
-	if _, bekliyor := birlesmeBekleniyorMu(dataDir, projeID); bekliyor {
-		return b, errors.New(dil.T("bekleyen bir birleştirme var; önce çakışmaları çözüp kaydet"))
+	if is, bekliyor := bekleyenIslemOku(dataDir, projeID); bekliyor {
+		return b, errIslemVar(is)
 	}
 	calisma := p.calismaDizini(dataDir)
 	yerelHead := p.Dallar[p.AktifDal]
@@ -309,7 +320,7 @@ func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birle
 	}
 	if len(catismalar) > 0 {
 		b.catismalar = catismalar
-		return b, birlesmeDurumuYaz(dataDir, projeID, uzakHead, catismalar, mesaj)
+		return b, bekleyenIslemYaz(dataDir, projeID, bekleyenIslem{Tur: islemBirlestirme, Kayit: uzakHead, KarsiAgac: uzakCommit.Agac, Catismalar: catismalar, Mesaj: mesaj})
 	}
 	// Birleştirme kaydı birleşik ağaçtır, çalışma klasörünün anlık görüntüsü
 	// değil: klasördeki izlenmeyen dosyalar kayda girmez.

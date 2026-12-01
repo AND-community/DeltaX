@@ -340,51 +340,80 @@ func agacYaz(dataDir, projeID string, girdiler map[string]AgacGirdi) (string, er
 	return nesneYaz(dataDir, projeID, 'T', payload)
 }
 
-// ─── Bekleyen birleştirme ───────────────────────────────────────────────────
+// ─── Bekleyen işlem ─────────────────────────────────────────────────────────
 //
-// Çakışmalı bir birleştirme beklerken projenin klasöründe üç dosya durur:
-// MERGE_HEAD (uzak uç), MERGE_CATISMALAR (çakışan yollar) ve MERGE_MSG (kayıt
-// mesajı boş bırakılırsa kullanılacak mesaj). birlesmeTemizle üçünü de siler.
+// Çakışmalı bir birleştirme, kayıt uygulama (cherry-pick) ya da tersine
+// çevirme (revert), kullanıcı çakışmaları çözüp kaydedene ya da iptal edene
+// kadar projenin klasöründe ISLEM.json olarak bekler. Birleştirmede ayrıca
+// MERGE_HEAD yazılır (eski DeltaX sürümleri yalnız onu tanır). Bekleyen
+// işlem varken dal değiştirilmez, başka bir birleştirme başlatılmaz.
 
-func catismaListesiYolu(dataDir, projeID string) string {
-	return filepath.Join(projeKokDizini(dataDir, projeID), "MERGE_CATISMALAR")
+type islemTuru string
+
+const (
+	islemBirlestirme islemTuru = "birlestirme"
+	islemUygulama    islemTuru = "uygulama" // git cherry-pick
+	islemTersine     islemTuru = "tersine"  // git revert
+)
+
+// bekleyenIslem, çakışmaları çözülmeyi bekleyen işlemdir.
+type bekleyenIslem struct {
+	Tur        islemTuru `json:"tur"`
+	Kayit      string    `json:"kayit"`      // birleştirilen uç ya da uygulanan/tersine çevrilen kayıt
+	KarsiAgac  string    `json:"karsi_agac"` // "uzak" tarafın ağacı: uzaktakini al ve iptal bunu kullanır
+	Catismalar []string  `json:"catismalar,omitempty"`
+	Mesaj      string    `json:"mesaj,omitempty"` // kayıt mesajı boş bırakılırsa kullanılacak mesaj
 }
 
-func birlesmeMesajiYolu(dataDir, projeID string) string {
-	return filepath.Join(projeKokDizini(dataDir, projeID), "MERGE_MSG")
+// islemAdi, işlem türünün cümle içinde kullanılacak adıdır.
+func islemAdi(tur islemTuru) string {
+	switch tur {
+	case islemUygulama:
+		return dil.T("kayıt uygulama")
+	case islemTersine:
+		return dil.T("tersine çevirme")
+	}
+	return dil.T("birleştirme")
 }
 
-// birlesmeDurumuYaz, çakışmalı bir birleştirmenin bekleyen durumunu yazar.
-func birlesmeDurumuYaz(dataDir, projeID, uzakHead string, catismalar []string, mesaj string) error {
-	data, err := json.Marshal(catismalar)
+func islemYolu(dataDir, projeID string) string {
+	return filepath.Join(projeKokDizini(dataDir, projeID), "ISLEM.json")
+}
+
+// bekleyenIslemYaz, çakışmalı bir işlemi bekleyen işlem olarak yazar.
+func bekleyenIslemYaz(dataDir, projeID string, is bekleyenIslem) error {
+	data, err := json.Marshal(is)
 	if err != nil {
 		return err
 	}
-	if err := dosya.AtomikYaz(catismaListesiYolu(dataDir, projeID), data, 0o600); err != nil {
+	if err := dosya.AtomikYaz(islemYolu(dataDir, projeID), data, 0o600); err != nil {
 		return err
 	}
-	if err := dosya.AtomikYaz(birlesmeMesajiYolu(dataDir, projeID), []byte(mesaj), 0o600); err != nil {
-		return err
+	if is.Tur == islemBirlestirme {
+		return birlesmeIsaretle(dataDir, projeID, is.Kayit)
 	}
-	return birlesmeIsaretle(dataDir, projeID, uzakHead)
+	return nil
 }
 
-// catismalariOku, bekleyen birleştirmenin çakışan yollarıdır.
+// bekleyenIslemOku, bekleyen işlemdir. Yalnız MERGE_HEAD varsa (eski bir
+// DeltaX'in bıraktığı birleştirme) ondan kurulur.
+func bekleyenIslemOku(dataDir, projeID string) (bekleyenIslem, bool) {
+	var is bekleyenIslem
+	if data, err := os.ReadFile(islemYolu(dataDir, projeID)); err == nil && json.Unmarshal(data, &is) == nil && is.Tur != "" {
+		return is, true
+	}
+	h, ok := birlesmeBekleniyorMu(dataDir, projeID)
+	if !ok {
+		return is, false
+	}
+	agac, _ := headTreeOf(dataDir, projeID, h)
+	return bekleyenIslem{Tur: islemBirlestirme, Kayit: h, KarsiAgac: agac}, true
+}
+
+// catismalariOku, bekleyen işlemin çakışan yollarıdır.
 func catismalariOku(dataDir, projeID string) []string {
-	var liste []string
-	if data, err := os.ReadFile(catismaListesiYolu(dataDir, projeID)); err == nil {
-		_ = json.Unmarshal(data, &liste)
-	}
-	return liste
-}
-
-// birlesmeMesajiOku, bekleyen birleştirmenin önerilen kayıt mesajıdır.
-func birlesmeMesajiOku(dataDir, projeID string) string {
-	data, err := os.ReadFile(birlesmeMesajiYolu(dataDir, projeID))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(data))
+	is, _ := bekleyenIslemOku(dataDir, projeID)
+	return is.Catismalar
 }
 
 // isaretliDosyalar, çakışan yollardan hâlâ çakışma işareti taşıyanlardır.
@@ -402,12 +431,18 @@ func isaretliDosyalar(calismaDir string, yollar []string) []string {
 	return out
 }
 
-var errBirlesmeYok = errors.New(dil.K("bekleyen bir birleştirme yok"))
+var errIslemYok = errors.New(dil.K("bekleyen bir işlem yok"))
 
-// birlesmeyiIptalEt, bekleyen birleştirmeyi bırakır (git merge --abort):
-// birleştirmenin dokunduğu izlenen dosyalar son kayıttaki hâline döner,
-// birleştirmenin getirdiği dosyalar silinir, izlenmeyen dosyalar kalır.
-func birlesmeyiIptalEt(dataDir, projeID string) error {
+// errIslemVar, bekleyen bir işlem varken başka bir işlemin başlatılamadığını
+// söyler.
+func errIslemVar(is bekleyenIslem) error {
+	return fmt.Errorf(dil.T("bekleyen bir %s var: önce çakışmaları çözüp kaydet ya da iptal et"), islemAdi(is.Tur))
+}
+
+// islemiIptalEt, bekleyen işlemi bırakır (git merge/cherry-pick/revert
+// --abort): işlemin dokunduğu izlenen dosyalar son kayıttaki hâline döner,
+// işlemin getirdiği dosyalar silinir, izlenmeyen dosyalar kalır.
+func islemiIptalEt(dataDir, projeID string) error {
 	birak, err := projeKilitle(dataDir, projeID)
 	if err != nil {
 		return err
@@ -417,15 +452,11 @@ func birlesmeyiIptalEt(dataDir, projeID string) error {
 	if err != nil {
 		return err
 	}
-	uzakHead, bekliyor := birlesmeBekleniyorMu(dataDir, projeID)
+	is, bekliyor := bekleyenIslemOku(dataDir, projeID)
 	if !bekliyor {
-		return hataCevir(errBirlesmeYok)
+		return hataCevir(errIslemYok)
 	}
 	headTree, err := headTreeOf(dataDir, projeID, p.Dallar[p.AktifDal])
-	if err != nil {
-		return err
-	}
-	uzakTree, err := headTreeOf(dataDir, projeID, uzakHead)
 	if err != nil {
 		return err
 	}
@@ -433,12 +464,12 @@ func birlesmeyiIptalEt(dataDir, projeID string) error {
 	if err != nil {
 		return err
 	}
-	uzak, err := agacHaritala(dataDir, projeID, uzakTree)
+	karsi, err := agacHaritala(dataDir, projeID, is.KarsiAgac)
 	if err != nil {
 		return err
 	}
 	calisma := p.calismaDizini(dataDir)
-	for _, yol := range birlesikYollar(head, uzak) {
+	for _, yol := range birlesikYollar(head, karsi) {
 		if !gecerliGoreliYol(yol) {
 			continue
 		}
@@ -462,8 +493,9 @@ func birlesmeyiIptalEt(dataDir, projeID string) error {
 	return nil
 }
 
-// uzaktakiniAl, bekleyen birleştirmede bir dosyanın uzaktaki sürümünü seçer
-// (git restore --theirs): uzakta varsa çalışma klasörüne yazılır, yoksa silinir.
+// uzaktakiniAl, bekleyen işlemde bir dosyanın "uzak" taraftaki sürümünü seçer
+// (git restore --theirs): o tarafta varsa çalışma klasörüne yazılır, yoksa
+// silinir.
 func uzaktakiniAl(dataDir, projeID, yol string) error {
 	if !gecerliGoreliYol(yol) {
 		return errors.New(dil.T("geçersiz dosya yolu"))
@@ -472,20 +504,16 @@ func uzaktakiniAl(dataDir, projeID, yol string) error {
 	if err != nil {
 		return err
 	}
-	uzakHead, bekliyor := birlesmeBekleniyorMu(dataDir, projeID)
+	is, bekliyor := bekleyenIslemOku(dataDir, projeID)
 	if !bekliyor {
-		return hataCevir(errBirlesmeYok)
+		return hataCevir(errIslemYok)
 	}
-	uzakTree, err := headTreeOf(dataDir, projeID, uzakHead)
-	if err != nil {
-		return err
-	}
-	uzak, err := agacHaritala(dataDir, projeID, uzakTree)
+	karsi, err := agacHaritala(dataDir, projeID, is.KarsiAgac)
 	if err != nil {
 		return err
 	}
 	calisma := p.calismaDizini(dataDir)
-	if g, ok := uzak[yol]; ok {
+	if g, ok := karsi[yol]; ok {
 		return dosyayiCalismayaYaz(dataDir, projeID, calisma, g)
 	}
 	full := filepath.Join(calisma, filepath.FromSlash(yol))
@@ -494,4 +522,86 @@ func uzaktakiniAl(dataDir, projeID, yol string) error {
 	}
 	bosDizinleriTemizle(calisma, filepath.Dir(full))
 	return nil
+}
+
+// ─── Kayıt uygulama ve tersine çevirme ──────────────────────────────────────
+
+// kayitUygulaIslemi, hash kaydının getirdiği değişikliği etkin dala yeni bir
+// kayıt olarak uygular (git cherry-pick) ya da tersine=true ile geri alan bir
+// kayıt oluşturur (git revert). Üç yönlü birleştirmedir: uygulamada temel
+// kaydın ebeveyni, karşı taraf kaydın kendisi; tersine çevirmede tersi.
+// Çakışma olursa bekleyen işlem olarak kalır. Birleştirme kayıtları
+// uygulanmaz.
+func kayitUygulaIslemi(dataDir, projeID, hash, yazar string, tersine bool) (birlestirmeBilgisi, error) {
+	var b birlestirmeBilgisi
+	birak, err := projeKilitle(dataDir, projeID)
+	if err != nil {
+		return b, err
+	}
+	defer birak()
+	p, err := projeOku(dataDir, projeID)
+	if err != nil {
+		return b, err
+	}
+	if is, bekliyor := bekleyenIslemOku(dataDir, projeID); bekliyor {
+		return b, errIslemVar(is)
+	}
+	c, err := commitOku(dataDir, projeID, hash)
+	if err != nil {
+		return b, err
+	}
+	if len(c.Ebeveynler) > 1 {
+		return b, errors.New(dil.T("birleştirme kayıtları uygulanamaz ya da tersine çevrilemez"))
+	}
+	ebeveynAgac := ""
+	if len(c.Ebeveynler) == 1 {
+		if ebeveynAgac, err = headTreeOf(dataDir, projeID, c.Ebeveynler[0]); err != nil {
+			return b, err
+		}
+	}
+	head := p.Dallar[p.AktifDal]
+	headAgac, err := headTreeOf(dataDir, projeID, head)
+	if err != nil {
+		return b, err
+	}
+	tur, temel, karsi := islemUygulama, ebeveynAgac, c.Agac
+	mesaj := strings.TrimRight(c.Mesaj, "\n") + "\n\n" + dil.F("(%s kaydından uygulandı)", kisaHash(hash))
+	if tersine {
+		tur, temel, karsi = islemTersine, c.Agac, ebeveynAgac
+		mesaj = dil.F("Tersine çevrildi: %s", ilkSatir(c.Mesaj)) + "\n\n" + dil.F("Bu kayıt %s kaydının değişikliğini geri alır.", hash)
+	}
+	calisma := p.calismaDizini(dataDir)
+	engeller, err := dalGecisEngelleri(dataDir, projeID, calisma, headAgac, karsi)
+	if err != nil {
+		return b, err
+	}
+	if len(engeller) > 0 {
+		return b, errors.New(dil.F("önce bu dosyalardaki değişiklikleri kaydet: %s", yolListesi(engeller)))
+	}
+	sonuc, catismalar, err := birlestirmeUygula(dataDir, projeID, calisma, temel, headAgac, karsi, p.AktifDal, kisaHash(hash))
+	if err != nil {
+		return b, err
+	}
+	if len(catismalar) > 0 {
+		b.catismalar = catismalar
+		return b, bekleyenIslemYaz(dataDir, projeID, bekleyenIslem{Tur: tur, Kayit: hash, KarsiAgac: karsi, Catismalar: catismalar, Mesaj: mesaj})
+	}
+	agac, err := agacYaz(dataDir, projeID, sonuc)
+	if err != nil {
+		return b, err
+	}
+	if agac == headAgac || (head == "" && len(sonuc) == 0) {
+		return b, hataCevir(errDegisiklikYok)
+	}
+	var ebeveynler []string
+	if head != "" {
+		ebeveynler = []string{head}
+	}
+	yeni, err := commitOlustur(dataDir, projeID, agac, ebeveynler, yazar, mesaj)
+	if err != nil {
+		return b, err
+	}
+	p.Dallar[p.AktifDal] = yeni
+	b.yeniKayit = yeni
+	return b, projeKaydet(dataDir, p)
 }

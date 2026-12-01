@@ -593,8 +593,8 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 
 func (m model) commitEkraniniAc() (tea.Model, tea.Cmd) {
 	m.commitMsgIn.SetValue("")
-	if _, bekliyor := birlesmeBekleniyorMu(m.dataDir, m.aktifProje.ID); bekliyor {
-		m.commitMsgIn.SetValue(birlesmeMesajiOku(m.dataDir, m.aktifProje.ID))
+	if is, bekliyor := bekleyenIslemOku(m.dataDir, m.aktifProje.ID); bekliyor {
+		m.commitMsgIn.SetValue(is.Mesaj)
 		m.commitMsgIn.CursorEnd()
 	}
 	m.commitMsgIn.Focus()
@@ -830,6 +830,16 @@ func (m model) keyKayit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.yeniDalIn.Focus()
 		m.notice = ""
 		m.ekran = ekYeniDal
+	case "r":
+		if m.pending {
+			return m, nil
+		}
+		if len(k.commit.Ebeveynler) > 1 {
+			m.notice, m.isErr = dil.T("birleştirme kayıtları uygulanamaz ya da tersine çevrilemez"), true
+			return m, nil
+		}
+		m.onayTip, m.onayGeriEkran = onayTersineCevir, ekKayit
+		m.ekran = ekOnay
 	}
 	return m, nil
 }
@@ -1145,6 +1155,9 @@ func (m model) keyOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case onayBirlesmeIptal:
 			m.ekran = ekDurum
 			return m, pendingCmd(m, birlesmeIptalCmd(m.dataDir, m.aktifProje.ID))
+		case onayTersineCevir:
+			m.ekran = ekKayit
+			return m, pendingCmd(m, tersineCevirCmd(m.dataDir, m.aktifProje.ID, m.kayit.hash, m.identity.Name))
 		}
 		m.pending = false
 		return m, nil

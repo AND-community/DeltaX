@@ -206,7 +206,7 @@ func TestBirlesmeyiIptalEt(t *testing.T) {
 	if b, err := birlestirIslemi(dataDir, p.ID, yan, "ayşe", "yan"); err != nil || len(b.catismalar) != 1 {
 		t.Fatalf("%+v %v", b, err)
 	}
-	if err := birlesmeyiIptalEt(dataDir, p.ID); err != nil {
+	if err := islemiIptalEt(dataDir, p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := dosyaOku(t, dir, "a.txt"); got != "ana\n" {
@@ -221,7 +221,7 @@ func TestBirlesmeyiIptalEt(t *testing.T) {
 	if _, bekliyor := birlesmeBekleniyorMu(dataDir, p.ID); bekliyor {
 		t.Error("MERGE_HEAD temizlenmeli")
 	}
-	if err := birlesmeyiIptalEt(dataDir, p.ID); err == nil {
+	if err := islemiIptalEt(dataDir, p.ID); err == nil {
 		t.Error("bekleyen birleştirme yokken iptal hata vermeli")
 	}
 }
@@ -242,7 +242,7 @@ func TestCLI_BirlestirmeCakismasi(t *testing.T) {
 	if kod != 1 || !strings.Contains(c, "a.txt") {
 		t.Fatalf("çakışma: kod %d, çıktı %q", kod, c)
 	}
-	icerir(t, cliTamam(t, dataDir, klasor, "status"), "Birleştirme sürüyor", "a.txt")
+	icerir(t, cliTamam(t, dataDir, klasor, "status"), "Bekleyen birleştirme", "a.txt")
 	cliTamam(t, dataDir, klasor, "merge", "--abort")
 	if got, _ := dosyaOku(t, klasor, "a.txt"); got != "ana\n" {
 		t.Errorf("iptalden sonra a.txt = %q", got)

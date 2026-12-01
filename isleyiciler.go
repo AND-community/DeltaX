@@ -88,6 +88,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.klasorDegisti(msg)
 	case birlesmeIslemSonucu:
 		return m.birlesmeIslemiBitti(msg)
+	case uygulamaSonucu:
+		return m.uygulamaBitti(msg)
 	case durumSonucu:
 		return m.durumGeldi(msg)
 	case commitSonucu:
@@ -345,6 +347,25 @@ func (m model) durumGeldi(msg durumSonucu) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m model) uygulamaBitti(msg uygulamaSonucu) (tea.Model, tea.Cmd) {
+	m.pending = false
+	if !m.projeSonucuGuncelMi(msg.projeID) {
+		return m, nil
+	}
+	if msg.err != nil {
+		m.notice, m.isErr = dil.T("Tersine çevrilemedi: ")+describeErr(msg.err), true
+		return m, nil
+	}
+	m = m.projeyiTazele()
+	m.ekran = ekProjePaneli
+	if n := len(msg.bilgi.catismalar); n > 0 {
+		m.notice, m.isErr = dil.F("%d dosyada çakışma var — Değişiklikler'de düzenleyip kaydet ya da iptal et.", n), true
+		return m, nil
+	}
+	m.notice, m.isErr = dil.T("Tersine çeviren kayıt oluşturuldu: ")+kisaHash(msg.bilgi.yeniKayit), false
+	return m, nil
+}
+
 func (m model) birlesmeIslemiBitti(msg birlesmeIslemSonucu) (tea.Model, tea.Cmd) {
 	m.pending = false
 	if !m.projeSonucuGuncelMi(msg.projeID) {
@@ -354,7 +375,7 @@ func (m model) birlesmeIslemiBitti(msg birlesmeIslemSonucu) (tea.Model, tea.Cmd)
 	case msg.err != nil:
 		m.notice, m.isErr = describeErr(msg.err), true
 	case msg.iptal:
-		m.notice, m.isErr = dil.T("Birleştirme iptal edildi; dosyalar son kayıttaki hâline döndü."), false
+		m.notice, m.isErr = dil.T("İşlem iptal edildi; dosyalar son kayıttaki hâline döndü."), false
 		m.commitMsgIn.SetValue("")
 	default:
 		m.notice, m.isErr = dil.F("%s için uzaktaki sürüm alındı.", safe(msg.yol)), false

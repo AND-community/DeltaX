@@ -68,7 +68,8 @@ const (
 	onayBirlestir
 	onayGeriAl        // çalışma klasöründeki bir değişikliği geri al (m.geriAlYol)
 	onayDalSil        // bir dalı sil (m.dallar[m.dalIdx])
-	onayBirlesmeIptal // bekleyen birleştirmeyi iptal et
+	onayBirlesmeIptal // bekleyen işlemi (birleştirme, uygulama, tersine çevirme) iptal et
+	onayTersineCevir  // açık kaydı (m.kayit) tersine çevir
 )
 
 // bekleyenDavet, kabul edilmemiş bir grup davetidir. store.go'daki
@@ -130,6 +131,7 @@ type durumSonucu struct {
 // birlesmeDurumu, bekleyen (çakışmalı) bir birleştirmenin arayüzdeki hâlidir.
 type birlesmeDurumu struct {
 	var_       bool
+	tur        islemTuru
 	catismalar []string // çakışan yollar
 	isaretli   []string // hâlâ çakışma işareti taşıyanlar
 	mesaj      string   // önerilen kayıt mesajı
@@ -544,7 +546,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 	case ekDurum:
 		ks := []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("farkı göster")}, {"g", dil.T("değişikliği geri al")}, {"c", dil.T("kaydet (commit)")}}
 		if m.birlesme.var_ {
-			ks = append(ks, kisayol{"u", dil.T("uzaktaki sürümü al")}, kisayol{"a", dil.T("birleştirmeyi iptal et")})
+			ks = append(ks, kisayol{"u", dil.T("uzaktaki sürümü al")}, kisayol{"a", dil.T("bekleyen işlemi iptal et")})
 		}
 		return append(ks, kisayol{"r", dil.T("yenile")}, kisayol{"esc", dil.T("geri")})
 	case ekGunluk:
@@ -553,7 +555,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		}
 		return []kisayol{{"↑/↓", dil.T("kayıt seç")}, {"enter", dil.T("kaydın ayrıntısı")}, {"/", dil.T("ara")}, {"esc", dil.T("geri")}}
 	case ekKayit:
-		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"esc", dil.T("günlüğe dön")}}
+		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"r", dil.T("bu kaydı tersine çevir (revert)")}, {"esc", dil.T("günlüğe dön")}}
 	case ekDallar:
 		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"esc", dil.T("geri")}}
 	case ekDiff:
@@ -834,9 +836,23 @@ func projeOlusturCmd(dataDir, grupID, ad, klasor string) tea.Cmd {
 	}
 }
 
+// uygulamaSonucu, bir kaydı tersine çevirmenin (ya da uygulamanın) sonucudur.
+type uygulamaSonucu struct {
+	projeID string
+	bilgi   birlestirmeBilgisi
+	err     error
+}
+
+func tersineCevirCmd(dataDir, projeID, hash, yazar string) tea.Cmd {
+	return func() tea.Msg {
+		b, err := kayitUygulaIslemi(dataDir, projeID, hash, yazar, true)
+		return uygulamaSonucu{projeID: projeID, bilgi: b, err: err}
+	}
+}
+
 func birlesmeIptalCmd(dataDir, projeID string) tea.Cmd {
 	return func() tea.Msg {
-		return birlesmeIslemSonucu{projeID: projeID, iptal: true, err: birlesmeyiIptalEt(dataDir, projeID)}
+		return birlesmeIslemSonucu{projeID: projeID, iptal: true, err: islemiIptalEt(dataDir, projeID)}
 	}
 }
 
@@ -861,10 +877,9 @@ func durumCmd(dataDir, projeID, calismaDir, head string) tea.Cmd {
 		}
 		d, err := durumHesapla(dataDir, projeID, calismaDir, headTree)
 		s := durumSonucu{projeID: projeID, durum: d, err: err}
-		if _, s.birlesme.var_ = birlesmeBekleniyorMu(dataDir, projeID); s.birlesme.var_ {
-			s.birlesme.catismalar = catismalariOku(dataDir, projeID)
-			s.birlesme.isaretli = isaretliDosyalar(calismaDir, s.birlesme.catismalar)
-			s.birlesme.mesaj = birlesmeMesajiOku(dataDir, projeID)
+		if is, var_ := bekleyenIslemOku(dataDir, projeID); var_ {
+			s.birlesme = birlesmeDurumu{var_: true, tur: is.Tur, catismalar: is.Catismalar,
+				isaretli: isaretliDosyalar(calismaDir, is.Catismalar), mesaj: is.Mesaj}
 		}
 		return s
 	}

@@ -239,7 +239,7 @@ func (m model) degisikliklerSekmesi(arka ekran) arayuz.Oge {
 			stil = "uyari"
 		}
 		kart := arayuz.Kart(arayuz.Metin(m.birlesmeUyarisi(), arayuz.IleStil(stil)),
-			arayuz.SatirOge(arayuz.Dugme("birlesmeIptal", dil.T("Birleştirmeyi iptal et"), arayuz.Tehlikeli, arayuz.DevreDisiIse(m.pending))))
+			arayuz.SatirOge(arayuz.Dugme("birlesmeIptal", dil.T("İşlemi iptal et"), arayuz.Tehlikeli, arayuz.DevreDisiIse(m.pending))))
 		sol.Cocuklar = append([]arayuz.Oge{kart}, sol.Cocuklar...)
 	}
 	var sag arayuz.Oge
@@ -298,7 +298,9 @@ func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
 		dosyalar = append(dosyalar, arayuz.ListeOgesi{ID: d.Yol, Baslik: safe(d.Yol), Ikon: "belge", Rozetler: []arayuz.Rozet{{Metin: harf, Renk: renk}}})
 	}
 	sag := arayuz.Yigin(kart, bolum(dil.T("Değişen dosyalar"),
-		[]arayuz.Oge{arayuz.Dugme("buradanDal", dil.T("Buradan dal oluştur"), arayuz.Hayalet, arayuz.IleIkon("arti"))},
+		[]arayuz.Oge{arayuz.Dugme("buradanDal", dil.T("Buradan dal oluştur"), arayuz.Hayalet, arayuz.IleIkon("arti")),
+			arayuz.Dugme("tersineCevir", dil.T("Tersine çevir"), arayuz.Hayalet, arayuz.IleIkon("geri"),
+				arayuz.DevreDisiIse(m.pending || len(k.commit.Ebeveynler) > 1))},
 		arayuz.Liste("kayitDosyalari", dosyalar, arayuz.IleSecili(dosyaSecili))))
 	if dosyaSecili != "" {
 		sag.Cocuklar = append(sag.Cocuklar, farkOgesi(m.diffSatirlar, dosyaSecili, durum))

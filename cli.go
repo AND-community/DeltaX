@@ -116,6 +116,8 @@ func init() {
 		{adlar: []string{"dal", "branch"}, kullanim: dil.K("[<ad> [kayıt]] [-d <ad>]"), aciklama: dil.K("dalları listeler, oluşturur ya da siler"), calistir: cliDal},
 		{adlar: []string{"gec", "switch", "checkout"}, kullanim: dil.K("[-c] <dal>"), aciklama: dil.K("başka bir dala geçer (-c: yeni dal açıp geçer)"), calistir: cliGec},
 		{adlar: []string{"birlestir", "merge"}, kullanim: dil.K("<kaynak> ya da --iptal"), aciklama: dil.K("bir dalı, bir üyeden gelen ucu (üye/dal) ya da bir kaydı etkin dala birleştirir; --iptal (--abort) bekleyen birleştirmeden vazgeçer"), calistir: cliBirlestir},
+		{adlar: []string{"uygula", "cherry-pick"}, kullanim: dil.K("<kayıt> ya da --iptal"), aciklama: dil.K("başka bir daldaki bir kaydın değişikliğini etkin dala yeni bir kayıt olarak uygular"), calistir: cliUygula},
+		{adlar: []string{"tersine-cevir", "revert"}, kullanim: dil.K("<kayıt> ya da --iptal"), aciklama: dil.K("bir kaydın değişikliğini geri alan yeni bir kayıt oluşturur"), calistir: cliTersineCevir},
 		{adlar: []string{"geri-al", "restore"}, kullanim: dil.K("[--uzak] <yol…>"), aciklama: dil.K("dosyaları son kayıttaki hâline döndürür; --uzak (--theirs) birleştirmede uzaktaki sürümü seçer"), calistir: cliGeriAl},
 		{adlar: []string{"uzaklar", "remotes"}, aciklama: dil.K("üyelerden gelen uçları ve yeni kayıt sayılarını gösterir"), calistir: cliUzaklar},
 		{adlar: []string{"projeler", "projects"}, aciklama: dil.K("bu bilgisayardaki DeltaX projelerini ve klasörlerini listeler"), projesiz: true, calistir: cliProjeler},
@@ -544,10 +546,10 @@ func cliDurum(o *cliOturum, args []string) error {
 		baslik += " — " + o.boya(renkSari, kisaHash(head)) + " " + safe(ilkSatir(c.Mesaj))
 	}
 	o.yaz(baslik)
-	if _, bekliyor := birlesmeBekleniyorMu(o.dataDir, p.ID); bekliyor {
-		o.yaz(o.boya(renkKirmizi, dil.T("Birleştirme sürüyor: çakışmaları çözüp 'deltax kaydet' ile tamamla.")))
-		kalan := isaretliDosyalar(p.calismaDizini(o.dataDir), catismalariOku(o.dataDir, p.ID))
-		for _, c := range catismalariOku(o.dataDir, p.ID) {
+	if is, bekliyor := bekleyenIslemOku(o.dataDir, p.ID); bekliyor {
+		o.yaz(o.boya(renkKirmizi, dil.F("Bekleyen %s: çakışmaları çözüp 'deltax kaydet' ile tamamla ya da --iptal ile vazgeç.", islemAdi(is.Tur))))
+		kalan := isaretliDosyalar(p.calismaDizini(o.dataDir), is.Catismalar)
+		for _, c := range is.Catismalar {
 			durum := dil.T("çözüldü")
 			if icinde_(kalan, c) {
 				durum = dil.T("işaretler duruyor")
@@ -630,7 +632,7 @@ func cliKaydet(o *cliOturum, args []string) error {
 		return err
 	}
 	mesaj, _ := ilkVar(s, "-m", "--mesaj", "--message")
-	_, birlesmeVar := birlesmeBekleniyorMu(o.dataDir, o.p.ID)
+	_, birlesmeVar := bekleyenIslemOku(o.dataDir, o.p.ID)
 	if len(kalan) > 0 || (strings.TrimSpace(mesaj) == "" && !birlesmeVar) {
 		return kullanimHatasi{dil.T("kayıt mesajı gerekli (-m \"…\")")}
 	}
@@ -839,11 +841,7 @@ func cliBirlestir(o *cliOturum, args []string) error {
 		if len(kalan) > 0 {
 			return kullanimHatasi{}
 		}
-		if err := birlesmeyiIptalEt(o.dataDir, o.p.ID); err != nil {
-			return err
-		}
-		o.yaz(dil.T("Birleştirme iptal edildi; dosyalar son kayıttaki hâline döndü."))
-		return nil
+		return cliIslemiIptalEt(o)
 	}
 	if len(kalan) != 1 {
 		return kullanimHatasi{}
@@ -863,12 +861,7 @@ func cliBirlestir(o *cliOturum, args []string) error {
 	}
 	switch {
 	case len(b.catismalar) > 0:
-		for _, c := range b.catismalar {
-			o.yaz(o.boya(renkKirmizi, dil.F("çakışma: %s", safe(c))))
-		}
-		o.yaz(dil.T("Çakışan dosyaları düzenleyip işaretleri kaldır, sonra 'deltax kaydet' ile birleştirmeyi tamamla."))
-		o.yaz(dil.T("Bir dosyada uzaktaki sürümü seçmek için: deltax geri-al --uzak <yol>; vazgeçmek için: deltax birlestir --iptal"))
-		return errSessiz
+		return o.catismalariYaz(b.catismalar, "birlestir")
 	case b.zatenGuncel:
 		o.yaz(dil.T("Zaten güncel: birleştirilecek yeni kayıt yok."))
 	case b.ileriSarma:
@@ -988,5 +981,72 @@ func cliYardim(o *cliOturum, args []string) error {
 	o.yaz("")
 	o.yaz(dil.T("Kayıt gösterimleri: HEAD, dal adı, üye/dal, hash'in başı; sonuna ~N (N kayıt önce) ya da ^ eklenebilir."))
 	o.yaz(dil.T("Göndermek ve çekmek için AND'da DeltaX'i aç."))
+	return nil
+}
+
+// cliIslemiIptalEt, bekleyen işlemi (birleştirme, uygulama, tersine çevirme) bırakır.
+func cliIslemiIptalEt(o *cliOturum) error {
+	if err := islemiIptalEt(o.dataDir, o.p.ID); err != nil {
+		return err
+	}
+	o.yaz(dil.T("İşlem iptal edildi; dosyalar son kayıttaki hâline döndü."))
+	return nil
+}
+
+// catismalariYaz, çakışan dosyaları ve nasıl devam edileceğini yazar.
+func (o *cliOturum) catismalariYaz(catismalar []string, komut string) error {
+	for _, c := range catismalar {
+		o.yaz(o.boya(renkKirmizi, dil.F("çakışma: %s", safe(c))))
+	}
+	o.yaz(dil.T("Çakışan dosyaları düzenleyip işaretleri kaldır, sonra 'deltax kaydet' ile tamamla."))
+	o.yaz(dil.F("Bir dosyada karşı taraftaki sürümü seçmek için: deltax geri-al --uzak <yol>; vazgeçmek için: deltax %s --iptal", komut))
+	return errSessiz
+}
+
+// kayitSatiriYaz, yeni bir kaydı git'teki gibi "[dal hash] mesaj" olarak yazar.
+func (o *cliOturum) kayitSatiriYaz(hash string) {
+	p, _ := projeOku(o.dataDir, o.p.ID)
+	c, dd, _ := kayitDegisiklikleri(o.dataDir, p.ID, hash)
+	o.yaz(fmt.Sprintf("[%s %s] %s", safe(p.AktifDal), o.boya(renkSari, kisaHash(hash)), safe(ilkSatir(c.Mesaj))))
+	o.yaz(" " + dil.F("%d dosya değişti", len(dd)))
+}
+
+func cliUygula(o *cliOturum, args []string) error { return cliKayitUygula(o, args, false, "uygula") }
+func cliTersineCevir(o *cliOturum, args []string) error {
+	return cliKayitUygula(o, args, true, "tersine-cevir")
+}
+
+// cliKayitUygula, bir kaydı etkin dala uygular (cherry-pick) ya da tersine
+// çevirir (revert).
+func cliKayitUygula(o *cliOturum, args []string, tersine bool, komut string) error {
+	s, kalan, err := secenekleriAyir(args, nil, []string{"--iptal", "--abort"})
+	if err != nil {
+		return err
+	}
+	if _, iptal := ilkVar(s, "--iptal", "--abort"); iptal {
+		if len(kalan) > 0 {
+			return kullanimHatasi{}
+		}
+		return cliIslemiIptalEt(o)
+	}
+	if len(kalan) != 1 {
+		return kullanimHatasi{}
+	}
+	hash, err := kayitCoz(o.dataDir, o.p, kalan[0])
+	if err != nil {
+		return err
+	}
+	yazar, err := kimligiOku(o.dataDir)
+	if err != nil {
+		return err
+	}
+	b, err := kayitUygulaIslemi(o.dataDir, o.p.ID, hash, yazar.Ad, tersine)
+	if err != nil {
+		return err
+	}
+	if len(b.catismalar) > 0 {
+		return o.catismalariYaz(b.catismalar, komut)
+	}
+	o.kayitSatiriYaz(b.yeniKayit)
 	return nil
 }

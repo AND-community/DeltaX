@@ -175,6 +175,9 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	case "birlesmeIptal":
 		m.ekran = ekDurum
 		return m.tus("a")
+	case "tersineCevir":
+		m.ekran = ekKayit
+		return m.tus("r")
 	case "commitFormu":
 		m.ekran = ekCommitMesaj
 		m.commitMsgIn.SetValue(o.Degerler["mesaj"])

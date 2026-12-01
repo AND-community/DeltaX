@@ -654,8 +654,8 @@ func (m model) viewProjePaneli(w int) (string, []ui.Hint) {
 	b.WriteString(ui.KV(etW, dil.T("Çalışma"), calisma) + "\n")
 	b.WriteString(ui.KV(etW, dil.T("Ekip"), dil.F("%d/%d çevrimiçi", m.cevrimiciUyeSayisi(*m.aktifGrup), len(m.aktifGrup.Uyeler)-1)) + ekip + "\n")
 	b.WriteString(ui.KV(etW, dil.T("Klasör"), ui.S.Muted.Render(ui.Truncate(m.calismaDir(), w-etW))) + "\n")
-	if _, birlesmeVar := birlesmeBekleniyorMu(m.dataDir, p.ID); birlesmeVar {
-		b.WriteString("\n" + ui.Notice(ui.KindWarning, dil.T("Süren bir birleştirme var: çakışan dosyaları düzenleyip kaydet (c).")) + "\n")
+	if is, var_ := bekleyenIslemOku(m.dataDir, p.ID); var_ {
+		b.WriteString("\n" + ui.Notice(ui.KindWarning, dil.F("Bekleyen bir %s var: Değişiklikler'de (d) çakışmaları çöz ve kaydet ya da iptal et.", islemAdi(is.Tur))) + "\n")
 	}
 	if oz != nil && oz.hata != "" {
 		b.WriteString("\n" + ui.Notice(ui.KindError, oz.hata) + "\n")
@@ -728,9 +728,9 @@ func (m model) viewDurum(w int) (string, []ui.Hint) {
 // birlesmeUyarisi, bekleyen birleştirmenin bir satırlık özetidir.
 func (m model) birlesmeUyarisi() string {
 	if n := len(m.birlesme.isaretli); n > 0 {
-		return dil.F("Birleştirme sürüyor: %d dosyada çakışma işaretleri duruyor. Düzenleyip kaydet.", n)
+		return dil.F("Bekleyen %s: %d dosyada çakışma işaretleri duruyor. Düzenleyip kaydet ya da iptal et.", islemAdi(m.birlesme.tur), n)
 	}
-	return dil.T("Birleştirme sürüyor: çakışmalar çözüldü, kaydedince birleştirme tamamlanır.")
+	return dil.F("Bekleyen %s: çakışmalar çözüldü, kaydedince tamamlanır.", islemAdi(m.birlesme.tur))
 }
 
 func (m model) viewCommitMesaj() (string, []ui.Hint) {
@@ -806,7 +806,7 @@ func (m model) viewKayit(w int) (string, []ui.Hint) {
 	}
 	kullanilan := 7 + strings.Count(mesaj, "\n") + 3
 	b.WriteString(pencereli(satirlar, k.idx, m.govdeYuksekligi()-kullanilan) + "\n")
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("b", dil.T("bu kayıttan dal")), ui.H("esc", dil.T("günlük"))}
+	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("b", dil.T("bu kayıttan dal")), ui.H("r", dil.T("tersine çevir")), ui.H("esc", dil.T("günlük"))}
 }
 
 func (m model) viewDiff() (string, []ui.Hint) {
@@ -1010,9 +1010,13 @@ func (m model) onayMetni() (baslik string, satirlar []string) {
 			dil.T("İzlenen dosyalar birleştirme sonucuyla değiştirilir."),
 			dil.T("İzlenmeyen ve yok sayılan dosyalara dokunulmaz.")}
 	case onayBirlesmeIptal:
-		baslik = dil.T("Birleştirmeyi iptal et")
-		satirlar = []string{dil.T("Bekleyen birleştirme bırakılır; birleştirmenin değiştirdiği dosyalar son kayıttaki hâline döner."),
+		baslik = dil.T("Bekleyen işlemi iptal et")
+		satirlar = []string{dil.F("Bekleyen %s bırakılır; dokunduğu dosyalar son kayıttaki hâline döner.", islemAdi(m.birlesme.tur)),
 			dil.T("Çakışmaları çözmek için yaptığın düzenlemeler kaybolur.")}
+	case onayTersineCevir:
+		baslik = dil.T("Kaydı tersine çevir")
+		satirlar = []string{kisaHash(m.kayit.hash) + "  " + ilkSatirSafe(m.kayit.commit.Mesaj),
+			dil.T("Bu kaydın değişikliğini geri alan yeni bir kayıt oluşturulur; geçmiş değişmez.")}
 	case onayGeriAl:
 		baslik = dil.T("Değişikliği geri al")
 		satirlar = []string{safe(m.geriAlYol),

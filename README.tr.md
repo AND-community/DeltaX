@@ -107,7 +107,9 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 
 **Kaydın ayrıntısı** (Günlük'te `enter`): kaydın tam kimliği, yazarı, tarihi, önceki kayıtları
 (birleştirme kaydıysa ikisi), mesajı ve değiştirdiği dosyalar. Bir dosyada `enter` o kayıtta neyin
-değiştiğini gösterir; `b` bu kayıttan yeni bir dal açar (eski bir sürüme dönüp oradan ilerlemek için).
+değiştiğini gösterir; `b` bu kayıttan yeni bir dal açar (eski bir sürüme dönüp oradan ilerlemek için);
+`r` (masaüstünde **Tersine çevir**) kaydın değişikliğini geri alan yeni bir kayıt oluşturur (git revert —
+geçmiş değişmez, onay ister).
 
 **Farklar** uzun dosyalarda yalnızca değişen yerleri ve çevresindeki üç satırı gösterir; aradaki
 değişmeyen bölümler "⋯ 42 satır aynı" olarak katlanır. Üstte eklenen ve silinen satır sayısı yazar.
@@ -151,6 +153,7 @@ Birleştirme git'teki gibi satır düzeyindedir: iki taraf aynı dosyanın **far
 >>>>>>> UZAK (ayşe/ana)
 ```
 
+- Aynı işaretler ve aynı akış, çakışan bir **kayıt uygulama** (`deltax uygula`, cherry-pick) ve **tersine çevirme** (`deltax tersine-cevir`, revert) için de geçerlidir; üçü de bekleyen işlem olarak durur ve her birinin `--iptal` seçeneği vardır. Bekleyen işlem varken dal değiştirilmez.
 - Dosyayı düzenleyip işaretleri kaldırdıktan sonra **Kaydet (Commit)** ile birleştirmeyi tamamla. Kayıt mesajı hazır gelir ("Birleştirme: …"); işaretler hâlâ duran bir dosya varsa kayıt yapılmaz ve hangi dosyalar olduğu yazılır.
 - Değişiklikler ekranında birleştirme sürerken çakışan dosyalar işaretlenir; `u` (masaüstünde **Uzaktakini al**) seçili dosyanın uzaktaki sürümünü alır, `a` (**Birleştirmeyi iptal et**) birleştirmeden vazgeçer: birleştirmenin değiştirdiği dosyalar son kayda döner, izlenmeyen dosyalar kalır.
 - **İkili ya da çok büyük dosyada** işaret yazılmaz: yerel sürüm kalır, dosya çakışan olarak listelenir; gerekirse uzaktakini al.
@@ -178,6 +181,8 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax dal [ad [kayıt]]`, `deltax dal -d ad` | `branch` | Dalları listele, oluştur, sil |
 | `deltax gec [-c] dal` | `switch`, `checkout` | Dala geç (`-c`: yeni dal açıp geç) |
 | `deltax birlestir kaynak`, `deltax birlestir --iptal` | `merge`, `merge --abort` | Bir dalı, bir üyeden gelen ucu (`üye/dal`) ya da bir kaydı birleştir; `--iptal` bekleyen birleştirmeden vazgeçer |
+| `deltax uygula kayıt` | `cherry-pick` | Başka bir daldaki tek bir kaydın değişikliğini etkin dala yeni bir kayıt olarak uygula |
+| `deltax tersine-cevir kayıt` | `revert` | Bir kaydın değişikliğini geri alan yeni bir kayıt oluştur |
 | `deltax geri-al [--uzak] yol…` | `restore [--theirs]` | Dosyaları son kayıttaki hâline döndür; `--uzak` birleştirmede uzaktaki sürümü seçer |
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
@@ -228,7 +233,7 @@ DeltaX/
   projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, bağlı çalışma klasörünün yolu)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
-  projeler/<projeID>/MERGE_HEAD      (çakışmalı bir birleştirme beklerken: uzak uç; yanında MERGE_CATISMALAR ve MERGE_MSG)
+  projeler/<projeID>/ISLEM.json      (çakışmalı bir birleştirme, uygulama ya da tersine çevirme beklerken: türü, karşı taraf, çakışan dosyalar, önerilen mesaj; birleştirmede yanında MERGE_HEAD)
   bekleyen_davetler.json             (sana gelen, henüz yanıtlamadığın davetler)
   gonderilen_davetler.json           (senin gönderdiğin, yanıt bekleyen davetler)
   dm_imleci.json                     (AND'ın DM geçmişinde nereye kadar işlendiği)

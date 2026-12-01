@@ -377,7 +377,6 @@ func birlesmeIsaretle(dataDir, projeID, ebeveynHash string) error {
 
 // birlesmeTemizle, bekleyen birleştirmenin durumunu (bkz. birlestir.go) siler.
 func birlesmeTemizle(dataDir, projeID string) {
+	_ = os.Remove(islemYolu(dataDir, projeID))
 	_ = os.Remove(projeBirlesmeYolu(dataDir, projeID))
-	_ = os.Remove(catismaListesiYolu(dataDir, projeID))
-	_ = os.Remove(birlesmeMesajiYolu(dataDir, projeID))
 }
