@@ -115,7 +115,9 @@ func init() {
 		{adlar: []string{"ekle", "add"}, kullanim: dil.K("<yol…>"), aciklama: dil.K("değişiklikleri kayda hazırlar: kaydet artık yalnız hazırlananları kaydeder"), calistir: cliEkle},
 		{adlar: []string{"cikar", "unstage"}, kullanim: dil.K("<yol…>"), aciklama: dil.K("yolları hazırlıktan çıkarır (dosyalara dokunmaz)"), calistir: cliCikar},
 		{adlar: []string{"kaydet", "commit"}, kullanim: dil.K("-m <mesaj> [-a] [--duzelt [--zorla]]"), aciklama: dil.K("değişiklikleri (hazırlık varsa yalnız hazırlananları; -a hepsini) etkin dala yeni bir kayıt olarak ekler; --duzelt (--amend) son kaydı yeniden yapar"), calistir: cliKaydet},
-		{adlar: []string{"gunluk", "log"}, kullanim: dil.K("[-n <sayı>] [--tek-satir] [kayıt]"), aciklama: dil.K("kayıt geçmişini gösterir"), calistir: cliGunluk},
+		{adlar: []string{"gunluk", "log"}, kullanim: dil.K("[-n <sayı>] [--tek-satir] [--grafik [--hepsi]] [kayıt]"), aciklama: dil.K("kayıt geçmişini gösterir; --grafik (--graph) dalları çizer, --hepsi (--all) bütün dalları, etiketleri ve uzak uçları katar"), calistir: cliGunluk},
+		{adlar: []string{"sakla", "stash"}, kullanim: dil.K("[-m <mesaj>] ya da liste, geri [n], uygula [n], sil [n]"), aciklama: dil.K("değişiklikleri saklayıp klasörü son kayda döndürür; geri (pop) saklananı geri getirip siler"), calistir: cliSakla},
+		{adlar: []string{"satir-gecmisi", "blame"}, kullanim: dil.K("<yol> [kayıt]"), aciklama: dil.K("dosyanın her satırını son değiştiren kaydı gösterir"), calistir: cliSatirGecmisi},
 		{adlar: []string{"goster", "show"}, kullanim: dil.K("[kayıt]"), aciklama: dil.K("bir kaydın ayrıntısını ve farkını gösterir"), calistir: cliGoster},
 		{adlar: []string{"dal", "branch"}, kullanim: dil.K("[<ad> [kayıt]] [-d <ad>]"), aciklama: dil.K("dalları listeler, oluşturur ya da siler"), calistir: cliDal},
 		{adlar: []string{"etiket", "tag"}, kullanim: dil.K("[<ad> [kayıt] [-m <mesaj>]] [-d <ad>]"), aciklama: dil.K("etiketleri listeler, bir kayda etiket koyar ya da siler"), calistir: cliEtiket},
@@ -728,7 +730,7 @@ func cliKaydet(o *cliOturum, args []string) error {
 }
 
 func cliGunluk(o *cliOturum, args []string) error {
-	s, kalan, err := secenekleriAyir(args, []string{"-n"}, []string{"--tek-satir", "--oneline"})
+	s, kalan, err := secenekleriAyir(args, []string{"-n"}, []string{"--tek-satir", "--oneline", "--grafik", "--graph", "--hepsi", "--all"})
 	if err != nil {
 		return err
 	}
@@ -740,6 +742,10 @@ func cliGunluk(o *cliOturum, args []string) error {
 		if sinir, err = strconv.Atoi(v); err != nil || sinir < 1 {
 			return kullanimHatasi{dil.F("geçersiz sayı: %s", v)}
 		}
+	}
+	if _, grafik := ilkVar(s, "--grafik", "--graph"); grafik {
+		_, hepsi := ilkVar(s, "--hepsi", "--all")
+		return o.grafikYaz(kalan, hepsi, sinir)
 	}
 	ref := ""
 	if len(kalan) == 1 {
@@ -1243,4 +1249,161 @@ func (o *cliOturum) projeYollari(args []string) ([]string, error) {
 		out = append(out, y)
 	}
 	return out, nil
+}
+
+// grafikYaz, günlüğü şeritli grafik olarak yazar (git log --graph --oneline).
+func (o *cliOturum) grafikYaz(refler []string, hepsi bool, sinir int) error {
+	var baslar []string
+	for _, ref := range refler {
+		h, err := kayitCoz(o.dataDir, o.p, ref)
+		if err != nil {
+			return err
+		}
+		baslar = append(baslar, h)
+	}
+	if hepsi {
+		for _, ad := range dalAnahtarlari(o.p.Dallar) {
+			baslar = append(baslar, o.p.Dallar[ad])
+		}
+		for _, ad := range etiketAdlari(o.p.Etiketler) {
+			baslar = append(baslar, o.p.Etiketler[ad].Kayit)
+		}
+		for _, h := range o.p.Uzaklar {
+			baslar = append(baslar, h)
+		}
+	} else if len(baslar) == 0 {
+		h, err := kayitCoz(o.dataDir, o.p, "")
+		if err != nil {
+			return err
+		}
+		baslar = append(baslar, h)
+	}
+	for _, g := range gunlukGrafigi(o.dataDir, o.p, baslar, sinir) {
+		if g.hash == "" {
+			o.yaz(o.boya(renkMavi, g.cizgi))
+			continue
+		}
+		o.yaz(strings.Replace(g.cizgi, "*", o.boya(renkSari, "*"), 1) + " " + o.boya(renkSari, kisaHash(g.hash)) + o.susleme(g.hash) + " " + safe(ilkSatir(g.commit.Mesaj)))
+	}
+	return nil
+}
+
+// cliSakla: deltax sakla [-m mesaj] | liste | geri [n] | uygula [n] | sil [n].
+func cliSakla(o *cliOturum, args []string) error {
+	alt := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		alt, args = args[0], args[1:]
+	}
+	sira := func() (int, error) {
+		if len(args) == 0 {
+			return 0, nil
+		}
+		if len(args) > 1 {
+			return 0, kullanimHatasi{}
+		}
+		n, err := strconv.Atoi(args[0])
+		if err != nil {
+			return 0, kullanimHatasi{dil.F("geçersiz sayı: %s", args[0])}
+		}
+		return n, nil
+	}
+	switch alt {
+	case "", "push", "kaydet":
+		s, kalan, err := secenekleriAyir(args, []string{"-m", "--mesaj", "--message"}, nil)
+		if err != nil {
+			return err
+		}
+		if len(kalan) > 0 {
+			return kullanimHatasi{}
+		}
+		yazar := ""
+		if u, err := kimligiOku(o.dataDir); err == nil {
+			yazar = u.Ad
+		}
+		mesaj, _ := ilkVar(s, "-m", "--mesaj", "--message")
+		sk, err := sakla(o.dataDir, o.p.ID, yazar, mesaj)
+		if err != nil {
+			return err
+		}
+		o.yaz(dil.F("Değişiklikler saklandı: %s", safe(sk.Mesaj)))
+		return nil
+	case "liste", "list":
+		liste := saklananlariOku(o.dataDir, o.p.ID)
+		if len(liste) == 0 {
+			o.yaz(dil.T("Saklanan değişiklik yok."))
+		}
+		for i, sk := range liste {
+			o.yaz(fmt.Sprintf("%s  ⎇ %s  %s  %s", o.boya(renkSari, strconv.Itoa(i)), safe(sk.Dal), safe(ilkSatir(sk.Mesaj)),
+				o.boya(renkSoluk, sk.TS.Local().Format("2006-01-02 15:04"))))
+		}
+		return nil
+	case "geri", "pop", "uygula", "apply":
+		n, err := sira()
+		if err != nil {
+			return err
+		}
+		sil := alt == "geri" || alt == "pop"
+		b, err := saklananiGeriGetir(o.dataDir, o.p.ID, n, sil)
+		if err != nil {
+			return err
+		}
+		if len(b.catismalar) > 0 {
+			for _, c := range b.catismalar {
+				o.yaz(o.boya(renkKirmizi, dil.F("çakışma: %s", safe(c))))
+			}
+			o.yaz(dil.T("Çakışan dosyaları düzenle; saklanan silinmedi (silmek için: deltax sakla sil)."))
+			return errSessiz
+		}
+		if sil {
+			o.yaz(dil.T("Saklanan değişiklikler geri getirildi ve listeden silindi."))
+		} else {
+			o.yaz(dil.T("Saklanan değişiklikler uygulandı; listede duruyor."))
+		}
+		return nil
+	case "sil", "drop":
+		n, err := sira()
+		if err != nil {
+			return err
+		}
+		if err := saklananiSil(o.dataDir, o.p.ID, n); err != nil {
+			return err
+		}
+		o.yaz(dil.F("%d numaralı saklanan silindi.", n))
+		return nil
+	}
+	return kullanimHatasi{dil.F("bilinmeyen seçenek: %s", alt)}
+}
+
+// cliSatirGecmisi: her satırın başına onu son değiştiren kaydı, yazarı ve
+// tarihi yazar (git blame).
+func cliSatirGecmisi(o *cliOturum, args []string) error {
+	if len(args) < 1 || len(args) > 2 {
+		return kullanimHatasi{}
+	}
+	yol, err := o.projeYolu(args[0])
+	if err != nil {
+		return err
+	}
+	ref := ""
+	if len(args) == 2 {
+		ref = args[1]
+	}
+	hash, err := kayitCoz(o.dataDir, o.p, ref)
+	if err != nil {
+		return err
+	}
+	satirlar, err := satirGecmisi(o.dataDir, o.p.ID, hash, yol)
+	if err != nil {
+		return err
+	}
+	genislik := 0
+	for _, s := range satirlar {
+		genislik = max(genislik, len([]rune(safe(s.Commit.Yazar))))
+	}
+	for i, s := range satirlar {
+		yazar := safe(s.Commit.Yazar)
+		yazar += strings.Repeat(" ", genislik-len([]rune(yazar)))
+		o.yaz(fmt.Sprintf("%s %s %s %4d) %s", o.boya(renkSari, kisaHash(s.Kayit)), "("+yazar, s.Commit.TS.Local().Format("2006-01-02"), i+1, safe(s.Metin)))
+	}
+	return nil
 }

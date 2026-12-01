@@ -92,6 +92,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.uygulamaBitti(msg)
 	case hazirlikSonucu:
 		return m.hazirlikBitti(msg)
+	case saklamaSonucu:
+		return m.saklamaBitti(msg)
 	case durumSonucu:
 		return m.durumGeldi(msg)
 	case commitSonucu:
@@ -333,6 +335,7 @@ func (m model) durumGeldi(msg durumSonucu) (tea.Model, tea.Cmd) {
 	m.durum = msg.durum
 	m.birlesme = msg.birlesme
 	m.hazir = msg.hazir
+	m.saklanan = msg.saklanan
 	if m.birlesme.var_ && strings.TrimSpace(m.commitMsgIn.Value()) == "" {
 		// Birleştirmeyi tamamlayan kaydın mesajı önerilir (masaüstündeki
 		// kayıt kutusu da bu değeri gösterir).
@@ -343,6 +346,25 @@ func (m model) durumGeldi(msg durumSonucu) (tea.Model, tea.Cmd) {
 	}
 	m.ekran = ekDurum
 	return m, nil
+}
+
+func (m model) saklamaBitti(msg saklamaSonucu) (tea.Model, tea.Cmd) {
+	m.pending = false
+	if !m.projeSonucuGuncelMi(msg.projeID) {
+		return m, nil
+	}
+	switch {
+	case msg.err != nil:
+		m.notice, m.isErr = describeErr(msg.err), true
+	case len(msg.catismalar) > 0:
+		m.notice, m.isErr = dil.F("%d dosyada çakışma var: düzenle; saklanan silinmedi.", len(msg.catismalar)), true
+	case msg.geri:
+		m.notice, m.isErr = dil.T("Saklanan değişiklikler geri getirildi ve listeden silindi."), false
+	default:
+		m.notice, m.isErr = dil.T("Değişiklikler saklandı; klasör son kayda döndü (p ile geri getir)."), false
+	}
+	p := m.aktifProje
+	return m, durumCmd(m.dataDir, p.ID, m.calismaDir(), p.Dallar[p.AktifDal])
 }
 
 func (m model) hazirlikBitti(msg hazirlikSonucu) (tea.Model, tea.Cmd) {

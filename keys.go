@@ -634,6 +634,18 @@ func (m model) keyDurum(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m.commitEkraniniAc()
+	case "s":
+		if len(liste) == 0 || m.pending {
+			return m, nil
+		}
+		m.pending = true
+		return m, pendingCmd(m, saklaCmd(m.dataDir, p.ID, m.identity.Name))
+	case "p":
+		if m.saklanan == 0 || m.pending {
+			return m, nil
+		}
+		m.pending = true
+		return m, pendingCmd(m, geriGetirCmd(m.dataDir, p.ID))
 	case " ":
 		if len(liste) == 0 || m.pending {
 			return m, nil

@@ -105,7 +105,7 @@ in the list.
 
 | Key | Action | Description |
 |-----|-------|----------|
-| `d` | Changes | Uncommitted files; `enter` shows the diff, `g` reverts the change (the file goes back to its state in the last commit, a new file is deleted; asks for confirmation), `space` stages or unstages the file, `c` commits |
+| `d` | Changes | Uncommitted files; `enter` shows the diff, `g` reverts the change (the file goes back to its state in the last commit, a new file is deleted; asks for confirmation), `space` stages or unstages the file, `c` commits, `s` stashes the changes, `p` brings back the latest stash |
 | `c` | Commit | Take a snapshot, write a message and create a new commit; the screen shows what will be committed |
 | `l` | Log | Commits on the active branch; `/` searches by message/author/hash, `enter` shows the **commit details** |
 | `b` | Branches | Lists the branches with their last commits; `enter` switches to a branch, `n` creates a branch, `d` deletes a branch (the active branch can't be deleted; its commits stay in the history) |
@@ -126,6 +126,14 @@ change (git revert — the history is not rewritten; asks for confirmation); `t`
 **Diffs** of long files show only the changed places and three lines around them; the unchanged parts
 in between are folded as "⋯ 42 lines unchanged". The numbers of added and deleted lines are shown at
 the top.
+
+### Stashing
+
+To put unfinished changes aside without committing them, press `s` under Changes (**Stash** on the
+desktop) or run `deltax sakla`: the changes (new untracked files included, ignored ones not) are stashed
+and the folder returns to the latest commit — git's `stash`. `p` (**Bring back stash**) or `deltax sakla
+geri` applies the latest stash to the current latest commit with a three-way merge and drops it; on a
+conflict the markers are written and the stash is kept. Stashes belong to no branch and are not pushed.
 
 ### Committing only some files
 
@@ -230,7 +238,9 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax kaydet -m "message" [-a]` | `commit [-a]` | Commit the changes to the active branch (only the staged ones if anything is staged; `-a` for all) |
 | `deltax kaydet --duzelt [-m "message"]` | `commit --amend` | Redo the latest commit with the working folder as it is now and a new message; needs `--force` if the commit was shared with members |
 | `deltax etiket [name [commit] [-m message]]`, `deltax etiket -d name` | `tag` | List tags, tag a commit, delete a tag |
-| `deltax gunluk [-n N] [--tek-satir] [commit]` | `log` (`--oneline`) | Commit history |
+| `deltax gunluk [-n N] [--tek-satir] [--grafik [--hepsi]] [commit]` | `log` (`--oneline`, `--graph`, `--all`) | Commit history; branch and tag names next to commits, `--grafik` draws branches and merges |
+| `deltax satir-gecmisi path [commit]` | `blame` | The commit, author and date that last changed each line of a file |
+| `deltax sakla [-m message]`, `sakla liste`, `sakla geri [n]`, `sakla uygula [n]`, `sakla sil [n]` | `stash`, `stash list/pop/apply/drop` | Stash changes (the folder returns to the latest commit), list, bring back |
 | `deltax goster [commit]` | `show` | A commit's details and diff |
 | `deltax dal [name [commit]]`, `deltax dal -d name` | `branch` | List, create, delete branches |
 | `deltax gec [-c] branch` | `switch`, `checkout` | Switch branch (`-c`: create a new branch and switch to it) |
@@ -301,6 +311,7 @@ DeltaX/
   projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips pushed to members, path of the linked working folder)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
+  projeler/<projectID>/SAKLANANLAR.json (stashed changes; each one is a commit object)
   projeler/<projectID>/HAZIRLIK.json   (staged files, only while something is staged)
   projeler/<projectID>/ISLEM.json      (while a conflicting merge, cherry-pick or revert is pending: its type, the other side, the conflicting files, the suggested message; MERGE_HEAD next to it for a merge)
   bekleyen_davetler.json               (invitations you received and haven't answered yet)
@@ -369,6 +380,7 @@ Source code: [this repository](.)
 | `birlestir.go` | Three-way merge (file and line level, diff3), pending merge, abort, taking the remote version |
 | `etiket.go` | Tags, sending and receiving them, amending the latest commit, log decorations |
 | `hazirlik.go` | Staging: stage, unstage, build the tree from staged files |
+| `sakla.go` | Stashing, line history (blame), log graph |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
 | `crypto.go` | AES-256-GCM encryption with the group secret |

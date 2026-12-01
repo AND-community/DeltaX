@@ -234,6 +234,8 @@ func (m model) degisikliklerSekmesi(arka ekran) arayuz.Oge {
 			arayuz.Dugme("kaydet", dil.T("Kaydet"), arayuz.Birincil, arayuz.Gonderir, arayuz.IleIkon("tamam"),
 				arayuz.IleKisayol("ctrl+enter"), arayuz.DevreDisiIse((len(liste) == 0 && !m.birlesme.var_) || m.pending)),
 			arayuz.Dugme("yenile", dil.T("Yenile"), arayuz.Hayalet, arayuz.IleIkon("yenile"), arayuz.DevreDisiIse(m.pending)),
+			arayuz.Dugme("sakla", dil.T("Sakla"), arayuz.Hayalet, arayuz.DevreDisiIse(len(liste) == 0 || m.pending)),
+			arayuz.Dugme("geriGetir", dil.F("Saklananı geri getir (%d)", m.saklanan), arayuz.Hayalet, arayuz.DevreDisiIse(m.saklanan == 0 || m.pending)),
 		))
 	sol := arayuz.Yigin(
 		arayuz.Liste("degisiklikler", ogeler, arayuz.IleSecili(secili), arayuz.IleBos(dil.T("Kaydedilecek değişiklik yok."))),

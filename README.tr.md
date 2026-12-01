@@ -93,7 +93,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 
 | Tuş | İşlem | Açıklama |
 |-----|-------|----------|
-| `d` | Değişiklikler | Kaydedilmemiş dosyalar; `enter` farkı gösterir, `g` değişikliği geri alır (dosya son kayıttaki hâline döner, yeni dosya silinir; onay ister), `boşluk` dosyayı kayda hazırlar ya da hazırlıktan çıkarır, `c` kaydeder |
+| `d` | Değişiklikler | Kaydedilmemiş dosyalar; `enter` farkı gösterir, `g` değişikliği geri alır (dosya son kayıttaki hâline döner, yeni dosya silinir; onay ister), `boşluk` dosyayı kayda hazırlar ya da hazırlıktan çıkarır, `c` kaydeder, `s` değişiklikleri saklar, `p` en son saklananı geri getirir |
 | `c` | Kaydet (Commit) | Anlık görüntüyü al, mesaj yazıp yeni bir kayıt oluştur; ekranda neyin kaydedileceği görünür |
 | `l` | Günlük | Etkin daldaki kayıtlar; `/` ile mesaj/yazar/hash'e göre ara, `enter` ile **kaydın ayrıntısı** |
 | `b` | Dallar | Dalları son kayıtlarıyla listeler; `enter` dala geç, `n` yeni dal, `d` dalı sil (etkin dal silinemez; kayıtlar geçmişte kalır) |
@@ -113,6 +113,10 @@ geçmiş değişmez, onay ister); `t` (**Etiketle**) kayda bir etiket (ör. `v1.
 
 **Farklar** uzun dosyalarda yalnızca değişen yerleri ve çevresindeki üç satırı gösterir; aradaki
 değişmeyen bölümler "⋯ 42 satır aynı" olarak katlanır. Üstte eklenen ve silinen satır sayısı yazar.
+
+### Saklama
+
+Yarım kalmış değişiklikleri kaydetmeden kenara koymak için Değişiklikler'de `s` (masaüstünde **Sakla**) ya da `deltax sakla`: değişiklikler (izlenmeyen yeni dosyalar dahil, yok sayılanlar hariç) saklanır ve klasör son kayda döner — git'in `stash`'i. `p` (**Saklananı geri getir**) ya da `deltax sakla geri` en son saklananı şimdiki son kayda üç yönlü birleştirmeyle uygular ve listeden siler; çakışma olursa işaretler yazılır, saklanan silinmez. Saklananlar dala bağlı değildir ve gönderilmez.
 
 ### Seçerek kaydetme
 
@@ -183,7 +187,9 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax kaydet -m "mesaj" [-a]` | `commit [-a]` | Değişiklikleri etkin dala kaydet (hazırlık varsa yalnız hazırlananları; `-a` hepsini) |
 | `deltax kaydet --duzelt [-m "mesaj"]` | `commit --amend` | Son kaydı çalışma klasörünün şimdiki hâli ve yeni mesajla yeniden yap; son kayıt üyelerle paylaşıldıysa `--zorla` ister |
 | `deltax etiket [ad [kayıt] [-m mesaj]]`, `deltax etiket -d ad` | `tag` | Etiketleri listele, bir kayda etiket koy, sil |
-| `deltax gunluk [-n N] [--tek-satir] [kayıt]` | `log` (`--oneline`) | Kayıt geçmişi |
+| `deltax gunluk [-n N] [--tek-satir] [--grafik [--hepsi]] [kayıt]` | `log` (`--oneline`, `--graph`, `--all`) | Kayıt geçmişi; dal ve etiket adları kaydın yanında, `--grafik` ile dallar ve birleştirmeler çizgilerle |
+| `deltax satir-gecmisi yol [kayıt]` | `blame` | Dosyanın her satırını son değiştiren kayıt, yazar ve tarih |
+| `deltax sakla [-m mesaj]`, `sakla liste`, `sakla geri [n]`, `sakla uygula [n]`, `sakla sil [n]` | `stash`, `stash list/pop/apply/drop` | Değişiklikleri sakla (klasör son kayda döner), listele, geri getir |
 | `deltax goster [kayıt]` | `show` | Bir kaydın ayrıntısı ve farkı |
 | `deltax dal [ad [kayıt]]`, `deltax dal -d ad` | `branch` | Dalları listele, oluştur, sil |
 | `deltax gec [-c] dal` | `switch`, `checkout` | Dala geç (`-c`: yeni dal açıp geç) |
@@ -240,6 +246,7 @@ DeltaX/
   projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, bağlı çalışma klasörünün yolu)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
+  projeler/<projeID>/SAKLANANLAR.json (saklanan değişiklikler; her biri bir kayıt nesnesidir)
   projeler/<projeID>/HAZIRLIK.json   (kayda hazırlanmış dosyalar, yalnızca bir şey hazırlanmışsa)
   projeler/<projeID>/ISLEM.json      (çakışmalı bir birleştirme, uygulama ya da tersine çevirme beklerken: türü, karşı taraf, çakışan dosyalar, önerilen mesaj; birleştirmede yanında MERGE_HEAD)
   bekleyen_davetler.json             (sana gelen, henüz yanıtlamadığın davetler)
@@ -302,6 +309,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `birlestir.go` | Üç yönlü birleştirme (dosya ve satır düzeyinde, diff3), bekleyen birleştirme, iptal, uzaktakini alma |
 | `etiket.go` | Etiketler, etiketlerin gönderilmesi ve alınması, son kaydı düzeltme, günlük süslemeleri |
 | `hazirlik.go` | Seçerek kaydetme: kayda hazırlama, hazırlıktan çıkarma, hazırlanandan ağaç |
+| `sakla.go` | Saklama (stash), satır geçmişi (blame), günlük grafiği |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |

@@ -127,6 +127,7 @@ type durumSonucu struct {
 	durum    DurumSonucu
 	birlesme birlesmeDurumu
 	hazir    map[string]hazirGirdi
+	saklanan int
 	err      error
 }
 
@@ -305,6 +306,8 @@ type model struct {
 	birlesme birlesmeDurumu
 	// hazir: kayda hazırlanmış yollar (bkz. hazirlik.go).
 	hazir map[string]hazirGirdi
+	// saklanan: saklanmış değişiklik sayısı (bkz. sakla.go).
+	saklanan int
 
 	// ozet: proje panelinin üst kartı (bkz. projeOzetiCmd); nil iken hesaplanıyor.
 	ozet *projeOzeti
@@ -564,6 +567,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		if m.birlesme.var_ {
 			ks = append(ks, kisayol{"u", dil.T("uzaktaki sürümü al")}, kisayol{"a", dil.T("bekleyen işlemi iptal et")})
 		}
+		ks = append(ks, kisayol{"s", dil.T("değişiklikleri sakla")}, kisayol{"p", dil.T("en son saklananı geri getir")})
 		return append(ks, kisayol{"r", dil.T("yenile")}, kisayol{"esc", dil.T("geri")})
 	case ekGunluk:
 		if m.gunlukAramaAktif {
@@ -866,6 +870,28 @@ func tersineCevirCmd(dataDir, projeID, hash, yazar string) tea.Cmd {
 	}
 }
 
+// saklamaSonucu, Değişiklikler'de saklamanın ya da geri getirmenin sonucudur.
+type saklamaSonucu struct {
+	projeID    string
+	geri       bool
+	catismalar []string
+	err        error
+}
+
+func saklaCmd(dataDir, projeID, yazar string) tea.Cmd {
+	return func() tea.Msg {
+		_, err := sakla(dataDir, projeID, yazar, "")
+		return saklamaSonucu{projeID: projeID, err: err}
+	}
+}
+
+func geriGetirCmd(dataDir, projeID string) tea.Cmd {
+	return func() tea.Msg {
+		b, err := saklananiGeriGetir(dataDir, projeID, 0, true)
+		return saklamaSonucu{projeID: projeID, geri: true, catismalar: b.catismalar, err: err}
+	}
+}
+
 // hazirlikSonucu, Değişiklikler'de bir dosyayı hazırlamanın ya da
 // hazırlıktan çıkarmanın sonucudur.
 type hazirlikSonucu struct {
@@ -913,7 +939,8 @@ func durumCmd(dataDir, projeID, calismaDir, head string) tea.Cmd {
 			return durumSonucu{projeID: projeID, err: err}
 		}
 		d, err := durumHesapla(dataDir, projeID, calismaDir, headTree)
-		s := durumSonucu{projeID: projeID, durum: d, err: err, hazir: hazirlikOku(dataDir, projeID)}
+		s := durumSonucu{projeID: projeID, durum: d, err: err, hazir: hazirlikOku(dataDir, projeID),
+			saklanan: len(saklananlariOku(dataDir, projeID))}
 		if is, var_ := bekleyenIslemOku(dataDir, projeID); var_ {
 			s.birlesme = birlesmeDurumu{var_: true, tur: is.Tur, catismalar: is.Catismalar,
 				isaretli: isaretliDosyalar(calismaDir, is.Catismalar), mesaj: is.Mesaj}

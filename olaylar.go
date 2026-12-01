@@ -177,6 +177,9 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	case "birlesmeIptal":
 		m.ekran = ekDurum
 		return m.tus("a")
+	case "sakla", "geriGetir":
+		m.ekran = ekDurum
+		return m.tus(map[string]string{"sakla": "s", "geriGetir": "p"}[o.ID])
 	case "tersineCevir":
 		m.ekran = ekKayit
 		return m.tus("r")

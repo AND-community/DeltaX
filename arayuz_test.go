@@ -587,3 +587,26 @@ func TestArayuz_SecerekKaydet(t *testing.T) {
 	}
 	arayuztest.Denetle(t, s.Ekran())
 }
+
+// TestArayuz_SaklaVeGeriGetir: "Sakla" klasörü son kayda döndürür,
+// "Saklananı geri getir" değişiklikleri geri getirir.
+func TestArayuz_SaklaVeGeriGetir(t *testing.T) {
+	s := arayuzSurucusu(t)
+	dir := projeKur(t, s)
+	dosyaYaz(t, dir, "a.txt", "bir\n")
+	arayuzdenKaydet(t, s, "ilk")
+	dosyaYaz(t, dir, "a.txt", "iki\n")
+	s.Yurut(s.SekmeSec("projeSekmeleri", "degisiklikler"), 6)
+	s.Yurut(s.Tikla("sakla"), 6)
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "bir\n" {
+		t.Fatalf("saklamadan sonra a.txt = %q", b)
+	}
+	if g, _ := arayuztest.Bul(s.Ekran(), "geriGetir"); g.DevreDisi {
+		t.Fatal("geri getir düğmesi etkin olmalı")
+	}
+	s.Yurut(s.Tikla("geriGetir"), 6)
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "iki\n" {
+		t.Errorf("geri getirince a.txt = %q", b)
+	}
+	arayuztest.Denetle(t, s.Ekran())
+}

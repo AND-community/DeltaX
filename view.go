@@ -712,10 +712,17 @@ func (m model) viewDurum(w int) (string, []ui.Hint) {
 		b.WriteString(ui.Notice(ui.KindWarning, m.birlesmeUyarisi()) + "\n")
 		ust += 2
 	}
+	if m.saklanan > 0 {
+		b.WriteString(ui.S.Muted.Render(dil.F("%d saklanan değişiklik var (p: en sonuncuyu geri getir).", m.saklanan)) + "\n")
+		ust++
+	}
 	if len(liste) == 0 {
 		if !m.birlesme.var_ {
-			return ui.Notice(ui.KindSuccess, dil.T("Çalışma klasörü temiz: kaydedilmemiş değişiklik yok.")) + "\n",
-				[]ui.Hint{ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
+			ipucu := []ui.Hint{ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
+			if m.saklanan > 0 {
+				ipucu = append([]ui.Hint{ui.H("p", dil.T("geri getir"))}, ipucu...)
+			}
+			return b.String() + ui.Notice(ui.KindSuccess, dil.T("Çalışma klasörü temiz: kaydedilmemiş değişiklik yok.")) + "\n", ipucu
 		}
 		return b.String(), []ui.Hint{ui.H("c", dil.T("kaydet")), ui.H("a", dil.T("iptal")), ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
 	}
@@ -737,7 +744,7 @@ func (m model) viewDurum(w int) (string, []ui.Hint) {
 		satirlar[i] = ui.Row(w, i == m.durumIdx, segs...)
 	}
 	b.WriteString(pencereli(satirlar, m.durumIdx, m.govdeYuksekligi()-ust) + "\n")
-	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H(dil.T("boşluk"), dil.T("hazırla")), ui.H("g", dil.T("geri al")), ui.H("c", dil.T("kaydet"))}
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H(dil.T("boşluk"), dil.T("hazırla")), ui.H("g", dil.T("geri al")), ui.H("c", dil.T("kaydet")), ui.H("s", dil.T("sakla"))}
 	if m.birlesme.var_ {
 		ipuclari = append(ipuclari, ui.H("u", dil.T("uzaktakini al")), ui.H("a", dil.T("iptal")))
 	}
