@@ -16,12 +16,14 @@ package main
 // oluşturulur; eski DeltaX'ler imza alanlarını tanımadan taşır.
 
 import (
+	"bytes"
+	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"math/big"
+	"strings"
 	"sync"
-
-	"github.com/libp2p/go-libp2p/core/peer"
 
 	"github.com/lucian95511/and/dil"
 	"github.com/lucian95511/and/pluginapi"
@@ -164,17 +166,47 @@ func imzaDogrula(peerID, imzaB64 string, veri []byte) imzaDurumu {
 	if err != nil || len(imza) == 0 {
 		return imzaGecersiz
 	}
-	pid, err := peer.Decode(peerID)
-	if err != nil {
-		return imzaGecersiz
-	}
-	pub, err := pid.ExtractPublicKey()
-	if err != nil {
-		return imzaGecersiz
-	}
-	ok, err := pub.Verify(pluginapi.EklentiImzaVerisi(eklentiAdi, veri), imza)
-	if err != nil || !ok {
+	pub, ok := ed25519PeerAnahtari(peerID)
+	if !ok || !ed25519.Verify(pub, pluginapi.EklentiImzaVerisi(eklentiAdi, veri), imza) {
 		return imzaGecersiz
 	}
 	return imzaGecerli
+}
+
+// ed25519PeerOneki, Ed25519 anahtarlı bir Peer ID'nin baytlarının başıdır:
+// "identity" multihash (kod 0x00, uzunluk 36) içinde protobuf PublicKey
+// {Type (1): Ed25519 = 1, Data (2): 32 bayt}. Ardından anahtarın 32 baytı
+// gelir.
+var ed25519PeerOneki = []byte{0x00, 0x24, 0x08, 0x01, 0x12, 0x20}
+
+// ed25519PeerAnahtari, bir libp2p Peer ID'sinden ("12D3KooW…", base58btc)
+// Ed25519 açık anahtarını çıkarır. AND kimlikleri Ed25519'dur; başka anahtar
+// türlerinin (RSA, secp256k1…) Peer ID'leri doğrulanamaz sayılır. (libp2p'nin
+// peer paketi yerine: o, eklentiye yalnızca bunun için 15 MB katıyordu.)
+func ed25519PeerAnahtari(peerID string) (ed25519.PublicKey, bool) {
+	b, ok := base58Coz(peerID)
+	if !ok || len(b) != len(ed25519PeerOneki)+ed25519.PublicKeySize || !bytes.HasPrefix(b, ed25519PeerOneki) {
+		return nil, false
+	}
+	return ed25519.PublicKey(b[len(ed25519PeerOneki):]), true
+}
+
+const base58Alfabesi = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+// base58Coz, base58btc (Bitcoin alfabesi) metni çözer; baştaki her "1" bir
+// sıfır bayttır.
+func base58Coz(s string) ([]byte, bool) {
+	if s == "" || len(s) > 128 {
+		return nil, false
+	}
+	n, taban := new(big.Int), big.NewInt(58)
+	for _, c := range s {
+		i := strings.IndexRune(base58Alfabesi, c)
+		if i < 0 {
+			return nil, false
+		}
+		n.Mul(n, taban).Add(n, big.NewInt(int64(i)))
+	}
+	sifirlar := len(s) - len(strings.TrimLeft(s, "1"))
+	return append(make([]byte, sifirlar), n.Bytes()...), true
 }

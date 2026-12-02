@@ -111,3 +111,39 @@ func TestCLI_ImzaGosterilir(t *testing.T) {
 	cliTamam(t, dataDir, klasor, "commit", "-m", "imzalı kayıt")
 	icerir(t, cliTamam(t, dataDir, klasor, "log"), "İmza:", "✓", "ayşe")
 }
+
+// TestEd25519PeerAnahtari: Peer ID'den çıkan anahtar libp2p'ninkiyle aynıdır;
+// Ed25519 olmayan ve bozuk Peer ID'ler doğrulanamaz.
+func TestEd25519PeerAnahtari(t *testing.T) {
+	for range 50 {
+		_, pub, err := lp2pcrypto.GenerateEd25519Key(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pid, _ := peer.IDFromPublicKey(pub)
+		ham, _ := pub.Raw()
+		got, ok := ed25519PeerAnahtari(pid.String())
+		if !ok || string(got) != string(ham) {
+			t.Fatalf("%s: %x (%v), beklenen %x", pid, got, ok, ham)
+		}
+	}
+	_, secp, _ := lp2pcrypto.GenerateSecp256k1Key(nil)
+	secpID, _ := peer.IDFromPublicKey(secp)
+	gecerli, _ := testKimligiUret(t)
+	for _, s := range []string{secpID.String(), "", "QmYyQSo1c1Ym7orWxLYvCrM2EmxFTANf8wXmmE7DWjhx5N", gecerli[:len(gecerli)-1], gecerli + "1", "12D3KooW0OIl", strings.Repeat("z", 200)} {
+		if _, ok := ed25519PeerAnahtari(s); ok {
+			t.Errorf("%q doğrulanabilir sayıldı", s)
+		}
+	}
+}
+
+// testKimligiUret, rastgele bir Ed25519 Peer ID'si döndürür.
+func testKimligiUret(t *testing.T) (string, lp2pcrypto.PrivKey) {
+	t.Helper()
+	priv, pub, err := lp2pcrypto.GenerateEd25519Key(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, _ := peer.IDFromPublicKey(pub)
+	return pid.String(), priv
+}
