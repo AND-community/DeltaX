@@ -169,6 +169,10 @@ bir kaynak ve bir hedef dal belirtir (varsayılan: etkin dal → `ana`) ve kayna
   dalda olmayan kayıtları, değişen dosyaları ve her dosyanın farkını görür (terminalde `f` bütün farkı
   gösterir, `deltax istek fark` git biçiminde yazar); yorum yazabilir ve **onaylayabilir** (kimse kendi
   isteğini onaylayamaz).
+- **Satıra yorum:** inceleyenler değişen bir dosyanın satırına yorum yazabilir — terminalde `l`, masaüstünde
+  dosya farkının altındaki form, `deltax istek yorum <no> --dosya <yol> --satir <n> -m <metin>`. Satır, isteğin o
+  anki ucundaki dosyaya göredir; zaman çizelgesi satırı alıntılar, yorumlar o dosyanın farkının altında da
+  görünür (`deltax istek fark` dahil).
 - **Birleştirme** hedef dalda yapılır: o dala geç ve `b`'ye bas (masaüstünde **Birleştir**, komut
   satırında `deltax istek birlestir`). Çakışma yoksa istek hemen birleşmiş olur; çakışma varsa
   Değişiklikler'de çözüp kaydedince birleşmiş olur. İsteğin kayıtları hedef dala başka bir yoldan (ör.
@@ -307,7 +311,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Eski (sıkıştırılmamış) nesneleri sıkıştır; deponun bütünlüğünü denetle (bozuk ya da eksik nesneler) |
 | `deltax sorun [--hepsi]`, `sorun ac başlık [-m açıklama]`, `sorun goster no`, `sorun yorum no -m metin`, `sorun kapat no [-m metin]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | Projenin sorunları: açık olanları listeler (`--hepsi`: hepsini), yenisini açar, yorumlarıyla gösterir, yorum yazar, kapatır, yeniden açar; `no`, listedeki numara (`#a1b2c3`) ya da başıdır |
-| `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no -m metin`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı) birleştirir, kapatır, yeniden açar |
+| `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya yol --satir n] -m metin`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı) birleştirir, kapatır, yeniden açar |
 | `deltax surum`, `surum yayinla etiket [kayıt] [-t başlık] [-m notlar]`, `surum goster etiket`, `surum arsiv etiket [-o klasör]`, `surum sil etiket` | `release` (`list`, `create`, `show`, `download`, `delete`) | Sürümler: listeler, yayınlar ya da düzenler (notlar boşsa önceki sürümden bu yana kayıtlardan), önceki sürümden bu yana kayıtlarla gösterir, kaynak kodunu .zip olarak yazar, siler (etiket kalır) |
 | `deltax arsiv [kayıt] [-o klasör]` | `archive` | Bir kaydın dosyalarını .zip arşivi olarak yazar |
 | `deltax etkinlik` | `activity` | Katkıda bulunanlar, haftalık kayıtlar ve son etkinlik |

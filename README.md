@@ -190,6 +190,10 @@ branch's tip.
   Reviewers see the commits that aren't in the target branch, the changed files and each file's diff
   (`f` in the terminal shows the whole diff, `deltax istek fark` prints it in git's format); they can
   comment and **approve** (nobody can approve their own request).
+- **Line comments:** reviewers can comment on a line of a changed file — `l` in the terminal, the form
+  under a file's diff on the desktop, `deltax istek yorum <no> --dosya <path> --satir <n> -m <text>`. The line
+  refers to the file in the request's tip at that moment; the timeline quotes it, and the comments appear
+  under that file's diff (also in `deltax istek fark`).
 - **Merging** happens on the target branch: switch to it and press `b` (**Merge** on the desktop,
   `deltax istek birlestir` on the command line). Without conflicts the request is marked merged at once;
   with conflicts, resolve them in Changes and commit, and the request is marked merged then. A request
@@ -368,7 +372,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Compress old (uncompressed) objects; check the repository's integrity (corrupt or missing objects) |
 | `deltax sorun [--hepsi]`, `sorun ac title [-m description]`, `sorun goster no`, `sorun yorum no -m text`, `sorun kapat no [-m text]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | The project's issues: list the open ones (`--hepsi`: all), open one, show it with its comments, comment, close, reopen; `no` is the number in the list (`#a1b2c3`) or its start |
-| `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no -m text`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch), close, reopen |
+| `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya path --satir n] -m text`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch), close, reopen |
 | `deltax surum`, `surum yayinla tag [commit] [-t title] [-m notes]`, `surum goster tag`, `surum arsiv tag [-o folder]`, `surum sil tag` | `release` (`list`, `create`, `show`, `download`, `delete`) | Releases: list, publish or edit (notes from the commits since the previous release when empty), show with the commits since the previous release, write the source code as a .zip, delete (the tag stays) |
 | `deltax arsiv [commit] [-o folder]` | `archive` | Write a commit's files as a .zip archive |
 | `deltax etkinlik` | `activity` | Contributors, commits per week and recent activity |

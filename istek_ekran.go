@@ -7,7 +7,9 @@ package main
 // Masaüstünde: İstekler sekmesi ve yeni istek diyaloğu.
 
 import (
+	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -156,6 +158,8 @@ func (m model) keyIstek(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.ekran = ekSorunYorum
 	case "o":
 		return m.konuyaOlayYaz(k, Olay{Tur: olayOnay})
+	case "l":
+		return m.satirYorumFormunuAc(k), nil
 	case "x":
 		tur := olayKapat
 		if k.Durum != durumAcik {
@@ -300,7 +304,11 @@ func (m model) istekFarkiniGoster(k Konu) model {
 		}
 		e, s := diffSay(satirlar)
 		eklenen, silinen = eklenen+e, silinen+s
-		sb.WriteString(diffMetni(satirlar) + "\n")
+		sb.WriteString(diffMetni(satirlar))
+		for _, y := range dosyaYorumlari(k, d.Yol) {
+			sb.WriteString(ui.S.Warning.Render("  "+dil.F("satır %d", y.Satir)) + " " + ui.S.Name.Render(safe(y.Yazar)) + ": " + safe(strings.ReplaceAll(strings.TrimSpace(y.Metin), "\n", " ")) + "\n")
+		}
+		sb.WriteString("\n")
 	}
 	if len(oz.dosyalar) == 0 {
 		sb.WriteString(ui.S.Muted.Render(dil.T("Bu istek dosya değiştirmiyor.")) + "\n")
@@ -404,7 +412,7 @@ func (m model) viewIstek(w int) (string, []ui.Hint) {
 	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("kaydır")), ui.H("f", dil.T("fark")), ui.H("y", dil.T("yorum yaz"))}
 	switch k.Durum {
 	case durumAcik:
-		ipuclari = append(ipuclari, ui.H("o", dil.T("onayla")), ui.H("b", dil.T("birleştir")), ui.H("x", dil.T("kapat")))
+		ipuclari = append(ipuclari, ui.H("o", dil.T("onayla")), ui.H("l", dil.T("satıra yorum")), ui.H("b", dil.T("birleştir")), ui.H("x", dil.T("kapat")))
 	case durumKapali:
 		ipuclari = append(ipuclari, ui.H("x", dil.T("yeniden aç")))
 	}
@@ -428,7 +436,7 @@ func (m model) viewIstekOlustur() (string, []ui.Hint) {
 // isteklerSekmesi, masaüstündeki İstekler sekmesidir.
 func (m model) isteklerSekmesi(arka ekran) arayuz.Oge {
 	k, ok := m.acikSorun()
-	acik := (arka == ekIstek || arka == ekSorunYorum || (arka == ekDiff && m.diffGeri == ekIstek)) && ok && k.Tur == olayIstek
+	acik := (arka == ekIstek || arka == ekSorunYorum || arka == ekIstekSatirYorum || (arka == ekDiff && m.diffGeri == ekIstek)) && ok && k.Tur == olayIstek
 	secili := ""
 	if acik {
 		secili = k.ID
@@ -521,11 +529,130 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 			arayuz.Liste("istekDosyalari", dosyalar, arayuz.IleSecili(m.sorun.dosya), arayuz.IleBos(dil.T("Bu istek dosya değiştirmiyor.")))))
 		if m.sorun.dosya != "" {
 			sag.Cocuklar = append(sag.Cocuklar, farkOgesi(m.diffSatirlar, m.sorun.dosya, durum))
+			sag.Cocuklar = append(sag.Cocuklar, m.satirYorumBolmesi(k, durum)...)
 		}
 	}
 	sag.Cocuklar = append(sag.Cocuklar, m.konuZamanCizelgesi(k, g)...)
 	sag.Cocuklar = append(sag.Cocuklar, m.yorumFormu())
 	return sag
+}
+
+// satirYorumBolmesi, masaüstünde açık dosyanın satır yorumları ve yeni satır
+// yorumu formudur.
+func (m model) satirYorumBolmesi(k Konu, durum string) []arayuz.Oge {
+	var out []arayuz.Oge
+	for _, e := range dosyaYorumlari(k, m.sorun.dosya) {
+		c := arayuz.Kart(arayuz.Zengin(arayuz.Parca{Metin: dil.F("satır %d", e.Satir), Stil: "kod"},
+			arayuz.Parca{Metin: safe(e.Yazar), Stil: "kalin"}, arayuz.Parca{Metin: e.TS.Local().Format(zamanBicimi), Stil: "soluk"}))
+		if e.Alinti != "" {
+			c.Cocuklar = append(c.Cocuklar, arayuz.Kod(safe(e.Alinti)))
+		}
+		c.Cocuklar = append(c.Cocuklar, arayuz.Metin(safe(strings.TrimSpace(e.Metin))))
+		out = append(out, c)
+	}
+	if durum == "D" || k.Durum != durumAcik {
+		return out
+	}
+	return append(out, arayuz.Form("satirYorumFormu",
+		arayuz.Girdi("satir", dil.T("Satır"), "", arayuz.IleEnUzun(7), arayuz.IleYerTutucu("1"), arayuz.Zorunlu),
+		arayuz.MetinAlani("metin", dil.T("Satıra yorum"), m.sorun.satirTaslak, arayuz.IleSatirSayisi(2), arayuz.IleEnUzun(maxMetin)),
+		arayuz.SatirOge(arayuz.Dugme("satirYorumYap", dil.T("Satıra yorum yaz"), arayuz.Gonderir, arayuz.IleIkon("sohbet"), arayuz.DevreDisiIse(m.pending)))))
+}
+
+// satirYorumFormunuAc, terminalde satır yorumu formunu açar.
+func (m model) satirYorumFormunuAc(k Konu) model {
+	dosya := ""
+	for _, d := range m.sorun.ozet.dosyalar {
+		if d.Tip != '-' {
+			dosya = d.Yol
+			break
+		}
+	}
+	m.sorun.satirDosyaIn.SetValue(dosya)
+	m.sorun.satirNoIn.SetValue("1")
+	m.sorun.yorumIn.SetValue("")
+	m.notice = ""
+	m = m.satirOdakla(2)
+	m.ekran = ekIstekSatirYorum
+	return m
+}
+
+func (m model) satirOdakla(alan int) model {
+	m.sorun.odak = (alan + 3) % 3
+	for i, g := range []*textinput.Model{&m.sorun.satirDosyaIn, &m.sorun.satirNoIn, &m.sorun.yorumIn} {
+		if i == m.sorun.odak {
+			g.Focus()
+		} else {
+			g.Blur()
+		}
+	}
+	return m
+}
+
+func (m model) keyIstekSatirYorum(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.ekran = ekIstek
+		return m, nil
+	case "tab", "down":
+		return m.satirOdakla(m.sorun.odak + 1), nil
+	case "shift+tab", "up":
+		return m.satirOdakla(m.sorun.odak - 1), nil
+	case "enter", "ctrl+s":
+		return m.satirYorumuYaz(m.sorun.satirDosyaIn.Value(), m.sorun.satirNoIn.Value(), m.sorun.yorumIn.Value())
+	}
+	return m.satirGirdisineIlet(msg)
+}
+
+func (m model) satirGirdisineIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
+	switch m.sorun.odak {
+	case 0:
+		m.sorun.satirDosyaIn, cmd = m.sorun.satirDosyaIn.Update(msg)
+	case 1:
+		m.sorun.satirNoIn, cmd = m.sorun.satirNoIn.Update(msg)
+	default:
+		m.sorun.yorumIn, cmd = m.sorun.yorumIn.Update(msg)
+	}
+	return m, cmd
+}
+
+// satirYorumuYaz, açık isteğe satır yorumu yazar (iki arayüzde ortak).
+func (m model) satirYorumuYaz(yol, satirMetni, metin string) (tea.Model, tea.Cmd) {
+	k, ok := m.acikSorun()
+	if !ok || k.Tur != olayIstek || m.aktifProje == nil {
+		return m, nil
+	}
+	satir, err := strconv.Atoi(strings.TrimSpace(satirMetni))
+	if err != nil {
+		m.notice, m.isErr = dil.T("Satır numarası geçersiz."), true
+		return m, nil
+	}
+	yol = strings.TrimSpace(yol)
+	if _, err := istekSatirYorumu(m.dataDir, m.aktifProje.ID, m.grup(), k, yol, satir, metin, m.kendiUye()); err != nil {
+		m.notice, m.isErr = describeErr(err), true
+		return m, nil
+	}
+	m = m.konulariYukle()
+	m.sorun.satirTaslak = ""
+	m.sorun.yorumIn.SetValue("")
+	m.ekran = ekIstek
+	m.notice, m.isErr = dil.F("%s satırına yorumun eklendi.", fmt.Sprintf("%s:%d", yol, satir)), false
+	return m, m.olaylariYayCmd()
+}
+
+func (m model) viewIstekSatirYorum() (string, []ui.Hint) {
+	k, _ := m.acikSorun()
+	alan := func(etiket, girdi string) string { return ui.S.Muted.Render(etiket) + "\n" + girdi }
+	girdi := strings.Join([]string{
+		alan(dil.T("Dosya"), m.sorun.satirDosyaIn.View()),
+		alan(dil.T("Satır"), m.sorun.satirNoIn.View()),
+		alan(dil.T("Yorum"), m.sorun.yorumIn.View()),
+	}, "\n\n")
+	return m.viewGirdi(dil.F("%s isteğinin değiştirdiği bir dosyanın satırına yorum yaz; satır, isteğin son hâlindeki dosyaya göredir.", konuNo(k.ID)),
+		girdi, ui.H("tab", dil.T("alan değiştir")), ui.H("enter", dil.T("gönder")), ui.H("esc", dil.T("vazgeç")))
 }
 
 // istekDiyalogu, masaüstündeki yeni istek diyaloğudur.
@@ -581,6 +708,11 @@ func (m model) istekOlayi(o arayuz.Olay) (tea.Model, tea.Cmd, bool) {
 			return m.dalDegistirmeyiSor(k.HedefDal), nil, true
 		}
 		return m, nil, true
+	case "satirYorumFormu":
+		m.ekran = ekIstek
+		m.sorun.satirTaslak = o.Degerler["metin"]
+		y, c := m.satirYorumuYaz(m.sorun.dosya, o.Degerler["satir"], o.Degerler["metin"])
+		return y, c, true
 	case "istekDosyalari":
 		k, ok := m.acikSorun()
 		if !ok || m.aktifProje == nil {

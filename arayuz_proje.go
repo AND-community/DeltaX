@@ -71,7 +71,7 @@ func (m model) sekmesi(e ekran) string {
 		return "sorunlar"
 	case ekSorunlar, ekSorun, ekSorunOlustur:
 		return "sorunlar"
-	case ekIstekler, ekIstek, ekIstekOlustur:
+	case ekIstekler, ekIstek, ekIstekOlustur, ekIstekSatirYorum:
 		return "istekler"
 	case ekGezgin, ekGezginDosya, ekGezginRef, ekGezginAra, ekGezginSonuc:
 		return "kod"

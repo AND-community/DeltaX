@@ -47,6 +47,7 @@ func TestGorunum_HerDilde(t *testing.T) {
 				"istek":         bas(t, m, "i", "enter"),
 				"istek-fark":    bas(t, m, "i", "enter", "f"),
 				"istek-yeni":    bas(t, m, "i", "n"),
+				"istek-satir":   bas(t, m, "i", "enter", "l"),
 				"istek-yardim":  bas(t, m, "i", "enter", "?"),
 				"kod":           bas(t, m, "g"),
 				"kod-dosya":     bas(t, m, "g", "enter"),

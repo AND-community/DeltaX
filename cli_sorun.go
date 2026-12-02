@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/lucian95511/and/dil"
@@ -74,7 +75,9 @@ func cliSorun(o *cliOturum, args []string) error {
 // (isteklerde) onay olayı ekler: <no> [-m metin] ya da <no> metin…
 func (o *cliOturum) cliKonuOlayi(tur, alt string, args []string) error {
 	metinSecenekleri := []string{"-m", "--metin", "--body"}
-	s, kalan, err := secenekleriAyir(args, metinSecenekleri, nil)
+	dosyaSec, satirSec := []string{"--dosya", "--file"}, []string{"--satir", "--line"}
+	degerli := append(append(append([]string{}, metinSecenekleri...), dosyaSec...), satirSec...)
+	s, kalan, err := secenekleriAyir(args, degerli, nil)
 	if err != nil {
 		return err
 	}
@@ -90,6 +93,24 @@ func (o *cliOturum) cliKonuOlayi(tur, alt string, args []string) error {
 		metin = strings.Join(kalan[1:], " ")
 	} else if len(kalan) > 1 {
 		return kullanimHatasi{}
+	}
+	if dosya, ok := ilkVar(s, dosyaSec...); ok {
+		satirMetni, _ := ilkVar(s, satirSec...)
+		satir, err := strconv.Atoi(satirMetni)
+		if err != nil || (alt != "yorum" && alt != "comment") {
+			return kullanimHatasi{dil.T("satır yorumu için: yorum <no> --dosya <yol> --satir <n> -m <metin>")}
+		}
+		ben, err := kimligiOku(o.dataDir)
+		if err != nil {
+			return err
+		}
+		h, err := istekSatirYorumu(o.dataDir, o.p.ID, o.g, k, dosya, satir, metin, ben)
+		if err != nil {
+			return err
+		}
+		o.yaz(dil.F("%s satırına yorumun eklendi.", fmt.Sprintf("%s:%d", dosya, satir)))
+		o.olayNotlari(h)
+		return nil
 	}
 	olay := Olay{Tur: olayYorum, Metin: metin}
 	switch alt {
@@ -242,6 +263,9 @@ func (o *cliOturum) konuGecmisiYaz(k Konu) {
 	for _, e := range k.Gecmis {
 		o.yaz("")
 		o.yaz(o.boya(renkMavi, "── ") + safe(girdiAciklamasi(e)) + " · " + e.TS.Local().Format("2006-01-02 15:04") + " · " + o.imzaIsareti(e.Imza))
+		if e.Alinti != "" {
+			o.yaz("    " + o.boya(renkSoluk, "› "+safe(strings.TrimSpace(e.Alinti))))
+		}
 		for satir := range strings.SplitSeq(strings.TrimSpace(e.Metin), "\n") {
 			if satir != "" {
 				o.yaz("    " + safe(satir))

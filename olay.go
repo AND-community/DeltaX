@@ -64,6 +64,8 @@ type Olay struct {
 	HedefDal  string    `json:"hedef_dal,omitempty"`
 	Kayit     string    `json:"kayit,omitempty"`  // isteğin ucu, birleştirme kaydı ya da sürümün kaydı
 	Etiket    string    `json:"etiket,omitempty"` // sürüm olaylarında etiket (bkz. surum.go)
+	Yol       string    `json:"yol,omitempty"`    // satır yorumunun dosyası (bkz. satir_yorum.go)
+	Satir     int       `json:"satir,omitempty"`  // satır yorumunun satırı (Kayit'teki dosyada)
 	Yazar     string    `json:"yazar"`
 	TS        time.Time `json:"ts"`
 	YazarPeer string    `json:"yazar_peer,omitempty"`
@@ -157,6 +159,8 @@ func olayEkle(dataDir, projeID string, o Olay) (string, error) {
 		return "", errors.New(dil.T("başlık boş olamaz"))
 	case !acanOlayMi(o.Tur) && !surumOlayiMi(o.Tur) && !reHex64.MatchString(o.Hedef):
 		return "", errors.New(dil.T("bilinmeyen sorun ya da istek"))
+	case (o.Yol != "" || o.Satir != 0) && (o.Tur != olayYorum || o.Satir < 1 || !gecerliGoreliYol(o.Yol)):
+		return "", errors.New(dil.T("geçersiz satır yorumu"))
 	case o.Tur == olayYorum && o.Metin == "":
 		return "", errors.New(dil.T("yorum boş olamaz"))
 	case len([]rune(o.Baslik)) > maxBaslik || len(o.Metin) > maxMetin:
@@ -198,6 +202,10 @@ type KonuGirdisi struct {
 	Metin     string
 	Kayit     string
 	TS        time.Time
+	// Satır yorumlarında: dosya, satır ve satırın yorumlandığı kayıttaki metni.
+	Yol    string
+	Satir  int
+	Alinti string
 }
 
 // Konu, bir sorunun ya da birleştirme isteğinin olaylarından çıkan hâlidir.
@@ -269,8 +277,13 @@ func konulariOku(dataDir, projeID string, g Grup) []Konu {
 		})
 		for _, ok := range olaylar {
 			if olayUygula(k, ok, g) {
-				k.Gecmis = append(k.Gecmis, KonuGirdisi{Hash: ok.hash, Tur: ok.o.Tur, Yazar: ok.o.Yazar, YazarPeer: ok.o.YazarPeer,
-					Imza: ok.imza, Metin: ok.o.Metin, Kayit: ok.o.Kayit, TS: ok.o.TS})
+				girdi := KonuGirdisi{Hash: ok.hash, Tur: ok.o.Tur, Yazar: ok.o.Yazar, YazarPeer: ok.o.YazarPeer,
+					Imza: ok.imza, Metin: ok.o.Metin, Kayit: ok.o.Kayit, TS: ok.o.TS}
+				if ok.o.Tur == olayYorum && ok.o.Yol != "" {
+					girdi.Yol, girdi.Satir = ok.o.Yol, ok.o.Satir
+					girdi.Alinti = satirAlintisi(dataDir, projeID, ok.o.Kayit, ok.o.Yol, ok.o.Satir)
+				}
+				k.Gecmis = append(k.Gecmis, girdi)
 				if ok.o.TS.After(k.Son) {
 					k.Son = ok.o.TS
 				}
@@ -447,6 +460,9 @@ func girdiAciklamasi(e KonuGirdisi) string {
 		return dil.F("%s yeni kayıtlar ekledi", e.Yazar)
 	case olayBirlesti:
 		return dil.F("%s birleştirdi", e.Yazar)
+	}
+	if e.Yol != "" {
+		return dil.F("%s, %s satırına yorum yaptı", e.Yazar, fmt.Sprintf("%s:%d", e.Yol, e.Satir))
 	}
 	return dil.F("%s yorum yaptı", e.Yazar)
 }

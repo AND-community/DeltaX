@@ -759,6 +759,8 @@ func (m model) girdiyeIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.gezgin.refIn, cmd = m.gezgin.refIn.Update(msg)
 	case ekGezginAra:
 		m.arama.in, cmd = m.arama.in.Update(msg)
+	case ekIstekSatirYorum:
+		return m.satirGirdisineIlet(msg)
 	case ekSurumOlustur:
 		return m.surumGirdisineIlet(msg)
 	case ekGezginDosya:

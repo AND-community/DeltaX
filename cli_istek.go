@@ -101,6 +101,9 @@ func cliIstek(o *cliOturum, args []string) error {
 				yeni = "/dev/null"
 			}
 			birlesikFarkYaz(o.cikti, eski, yeni, satirlar, o.renk)
+			for _, y := range dosyaYorumlari(k, d.Yol) {
+				o.yaz(o.boya(renkSari, "# "+dil.F("satır %d", y.Satir)) + " " + safe(y.Yazar) + ": " + safe(strings.ReplaceAll(strings.TrimSpace(y.Metin), "\n", " ")))
+			}
 		}
 		return nil
 

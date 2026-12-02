@@ -119,6 +119,8 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewGezginAra()
 	case ekGezginSonuc:
 		return m.viewGezginSonuc(w)
+	case ekIstekSatirYorum:
+		return m.viewIstekSatirYorum()
 	case ekProjePaneli:
 		return m.viewProjePaneli(w)
 	case ekDurum:
@@ -162,42 +164,43 @@ func (m model) govde(w int) (string, []ui.Hint) {
 // ─── Başlık ve alt bilgi ────────────────────────────────────────────────────
 
 var ekranAdlari = map[ekran][]string{
-	ekKimlik:         {dil.K("Kimlik")},
-	ekGrupListesi:    {dil.K("Gruplarım")},
-	ekGrupOlustur:    {dil.K("Yeni grup")},
-	ekDavetler:       {dil.K("Davetler")},
-	ekUyeDavet:       {dil.K("Üye davet et")},
-	ekProjeOlustur:   {dil.K("Yeni proje")},
-	ekYoneticiSecim:  {dil.K("Yöneticiler")},
-	ekDurum:          {dil.K("Değişiklikler")},
-	ekCommitMesaj:    {dil.K("Kaydet")},
-	ekGunluk:         {dil.K("Günlük")},
-	ekDallar:         {dil.K("Dallar")},
-	ekYeniDal:        {dil.K("Dallar"), dil.K("Yeni dal")},
-	ekGonderSecim:    {dil.K("Gönder")},
-	ekUzakDallar:     {dil.K("Uzak dallar")},
-	ekPullIste:       {dil.K("Çek iste")},
-	ekDosyaListesi:   {dil.K("Dosyalar")},
-	ekYeniDosya:      {dil.K("Dosyalar"), dil.K("Yeni dosya")},
-	ekDisaAktar:      {dil.K("Dışa aktar")},
-	ekKlasorDegistir: {dil.K("Çalışma klasörü")},
-	ekEtiketOlustur:  {dil.K("Günlük"), dil.K("Etiket")},
-	ekSorunlar:       {dil.K("Sorunlar")},
-	ekSorun:          {dil.K("Sorunlar"), dil.K("Sorun")},
-	ekSorunOlustur:   {dil.K("Sorunlar"), dil.K("Yeni sorun")},
-	ekSorunYorum:     {dil.K("Sorunlar"), dil.K("Yorum")},
-	ekIstekler:       {dil.K("İstekler")},
-	ekIstek:          {dil.K("İstekler"), dil.K("İstek")},
-	ekIstekOlustur:   {dil.K("İstekler"), dil.K("Yeni istek")},
-	ekGezgin:         {dil.K("Kod")},
-	ekGezginDosya:    {dil.K("Kod"), dil.K("Dosya")},
-	ekGezginRef:      {dil.K("Kod"), dil.K("Dal ya da kayıt")},
-	ekSurumler:       {dil.K("Sürümler")},
-	ekSurum:          {dil.K("Sürümler"), dil.K("Sürüm")},
-	ekSurumOlustur:   {dil.K("Sürümler"), dil.K("Yayınla")},
-	ekEtkinlik:       {dil.K("Etkinlik")},
-	ekGezginAra:      {dil.K("Kod"), dil.K("Ara")},
-	ekGezginSonuc:    {dil.K("Kod"), dil.K("Arama sonuçları")},
+	ekKimlik:          {dil.K("Kimlik")},
+	ekGrupListesi:     {dil.K("Gruplarım")},
+	ekGrupOlustur:     {dil.K("Yeni grup")},
+	ekDavetler:        {dil.K("Davetler")},
+	ekUyeDavet:        {dil.K("Üye davet et")},
+	ekProjeOlustur:    {dil.K("Yeni proje")},
+	ekYoneticiSecim:   {dil.K("Yöneticiler")},
+	ekDurum:           {dil.K("Değişiklikler")},
+	ekCommitMesaj:     {dil.K("Kaydet")},
+	ekGunluk:          {dil.K("Günlük")},
+	ekDallar:          {dil.K("Dallar")},
+	ekYeniDal:         {dil.K("Dallar"), dil.K("Yeni dal")},
+	ekGonderSecim:     {dil.K("Gönder")},
+	ekUzakDallar:      {dil.K("Uzak dallar")},
+	ekPullIste:        {dil.K("Çek iste")},
+	ekDosyaListesi:    {dil.K("Dosyalar")},
+	ekYeniDosya:       {dil.K("Dosyalar"), dil.K("Yeni dosya")},
+	ekDisaAktar:       {dil.K("Dışa aktar")},
+	ekKlasorDegistir:  {dil.K("Çalışma klasörü")},
+	ekEtiketOlustur:   {dil.K("Günlük"), dil.K("Etiket")},
+	ekSorunlar:        {dil.K("Sorunlar")},
+	ekSorun:           {dil.K("Sorunlar"), dil.K("Sorun")},
+	ekSorunOlustur:    {dil.K("Sorunlar"), dil.K("Yeni sorun")},
+	ekSorunYorum:      {dil.K("Sorunlar"), dil.K("Yorum")},
+	ekIstekler:        {dil.K("İstekler")},
+	ekIstek:           {dil.K("İstekler"), dil.K("İstek")},
+	ekIstekOlustur:    {dil.K("İstekler"), dil.K("Yeni istek")},
+	ekGezgin:          {dil.K("Kod")},
+	ekGezginDosya:     {dil.K("Kod"), dil.K("Dosya")},
+	ekGezginRef:       {dil.K("Kod"), dil.K("Dal ya da kayıt")},
+	ekSurumler:        {dil.K("Sürümler")},
+	ekSurum:           {dil.K("Sürümler"), dil.K("Sürüm")},
+	ekSurumOlustur:    {dil.K("Sürümler"), dil.K("Yayınla")},
+	ekEtkinlik:        {dil.K("Etkinlik")},
+	ekGezginAra:       {dil.K("Kod"), dil.K("Ara")},
+	ekGezginSonuc:     {dil.K("Kod"), dil.K("Arama sonuçları")},
+	ekIstekSatirYorum: {dil.K("İstekler"), dil.K("Satıra yorum")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -206,7 +209,7 @@ func projeEkraniMi(e ekran) bool {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
 		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
-		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc:
+		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum:
 		return true
 	}
 	return false

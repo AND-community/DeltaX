@@ -29,6 +29,8 @@ type sorunDurumu struct {
 
 	baslikIn, metinIn, yorumIn textinput.Model
 	kaynakIn, hedefIn          textinput.Model // yeni istek formunun dalları
+	satirDosyaIn, satirNoIn    textinput.Model // satır yorumu formunun dosyası ve satırı
+	satirTaslak                string          // masaüstündeki satır yorumu metni
 
 	// Birleştirme istekleri (bkz. istek_ekran.go):
 	istekIdx int
@@ -54,7 +56,12 @@ func yeniSorunDurumu() sorunDurumu {
 		ui.StyleInput(in)
 	}
 	kaynak, hedef := istekGirdileri()
-	return sorunDurumu{baslikIn: b, metinIn: t, yorumIn: y, kaynakIn: kaynak, hedefIn: hedef}
+	sd, sn := textinput.New(), textinput.New()
+	sd.Placeholder, sd.CharLimit = dil.T("Dosya yolu…"), 400
+	sn.Placeholder, sn.CharLimit = dil.T("Satır…"), 7
+	ui.StyleInput(&sd)
+	ui.StyleInput(&sn)
+	return sorunDurumu{baslikIn: b, metinIn: t, yorumIn: y, kaynakIn: kaynak, hedefIn: hedef, satirDosyaIn: sd, satirNoIn: sn}
 }
 
 func sorunEkraniMi(e ekran) bool {
@@ -412,6 +419,9 @@ func (m model) sorunSatirlari(k Konu, w int) []string {
 	for _, e := range k.Gecmis {
 		b.WriteString("\n" + ui.S.Accent.Render("── ") + ui.S.Name.Render(safe(girdiAciklamasi(e))) +
 			ui.S.Muted.Render(" · "+goreliZaman(e.TS, simdi())+" · ") + imzaIsaretiTUI(e.Imza) + "\n")
+		if e.Alinti != "" {
+			b.WriteString("    " + ui.S.Muted.Render(ui.Truncate("› "+safe(strings.TrimSpace(e.Alinti)), olcu-6)) + "\n")
+		}
 		if metin := strings.TrimSpace(e.Metin); metin != "" {
 			for satir := range strings.SplitSeq(ui.Wrap(safe(metin), olcu-6), "\n") {
 				b.WriteString("    " + satir + "\n")
@@ -532,6 +542,9 @@ func (m model) konuZamanCizelgesi(k Konu, g Grup) []arayuz.Oge {
 	for _, e := range k.Gecmis {
 		c := arayuz.Kart(arayuz.Zengin(arayuz.Parca{Metin: safe(girdiAciklamasi(e)), Stil: "kalin"},
 			arayuz.Parca{Metin: e.TS.Local().Format(zamanBicimi), Stil: "soluk"}, imzaParcasi(g, e.YazarPeer, e.Imza)))
+		if e.Alinti != "" {
+			c.Cocuklar = append(c.Cocuklar, arayuz.Kod(safe(e.Alinti)))
+		}
 		if metin := strings.TrimSpace(e.Metin); metin != "" {
 			c.Cocuklar = append(c.Cocuklar, arayuz.Metin(safe(metin)))
 		}
