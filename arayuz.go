@@ -295,6 +295,8 @@ func (m model) diyalogu() *arayuz.Diyalog {
 			Dugmeler: []arayuz.Oge{arayuz.Dugme("vazgec", dil.T("Kapat"))}}
 	case ekSorunOlustur:
 		return m.sorunDiyalogu()
+	case ekIstekOlustur:
+		return m.istekDiyalogu()
 	case ekEtiketOlustur:
 		return formDiyalogu("etiketD", dil.T("Etiket koy"),
 			dil.F("%s kaydına bir ad ver (ör. v1.0). Etiketler gönderimle grup üyelerine de gider.", kisaHash(m.kayit.hash)),

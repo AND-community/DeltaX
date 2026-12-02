@@ -65,50 +65,61 @@ func cliSorun(o *cliOturum, args []string) error {
 		return nil
 
 	case "yorum", "comment", "kapat", "close", "yeniden-ac", "reopen":
-		s, kalan, err := secenekleriAyir(args, metinSecenekleri, nil)
-		if err != nil {
-			return err
-		}
-		if len(kalan) == 0 {
-			return kullanimHatasi{}
-		}
-		k, err := o.konuSec(olaySorun, kalan[0])
-		if err != nil {
-			return err
-		}
-		metin, _ := ilkVar(s, metinSecenekleri...)
-		if metin == "" {
-			metin = strings.Join(kalan[1:], " ")
-		} else if len(kalan) > 1 {
-			return kullanimHatasi{}
-		}
-		olay := Olay{Tur: olayYorum, Metin: metin}
-		switch alt {
-		case "kapat", "close":
-			olay.Tur = olayKapat
-		case "yeniden-ac", "reopen":
-			olay.Tur = olayYenidenAc
-		default:
-			if strings.TrimSpace(metin) == "" {
-				return kullanimHatasi{dil.T("yorum boş olamaz")}
-			}
-		}
-		h, err := o.konuyaEkle(k, olay)
-		if err != nil {
-			return err
-		}
-		switch olay.Tur {
-		case olayKapat:
-			o.yaz(dil.F("%s kapatıldı.", konuNo(k.ID)))
-		case olayYenidenAc:
-			o.yaz(dil.F("%s yeniden açıldı.", konuNo(k.ID)))
-		default:
-			o.yaz(dil.F("%s konusuna yorum eklendi.", konuNo(k.ID)))
-		}
-		o.olayNotlari(h)
-		return nil
+		return o.cliKonuOlayi(olaySorun, alt, args)
 	}
 	return kullanimHatasi{dil.F("bilinmeyen seçenek: %s", alt)}
+}
+
+// cliKonuOlayi, bir soruna ya da isteğe yorum, kapatma, yeniden açma ya da
+// (isteklerde) onay olayı ekler: <no> [-m metin] ya da <no> metin…
+func (o *cliOturum) cliKonuOlayi(tur, alt string, args []string) error {
+	metinSecenekleri := []string{"-m", "--metin", "--body"}
+	s, kalan, err := secenekleriAyir(args, metinSecenekleri, nil)
+	if err != nil {
+		return err
+	}
+	if len(kalan) == 0 {
+		return kullanimHatasi{}
+	}
+	k, err := o.konuSec(tur, kalan[0])
+	if err != nil {
+		return err
+	}
+	metin, _ := ilkVar(s, metinSecenekleri...)
+	if metin == "" {
+		metin = strings.Join(kalan[1:], " ")
+	} else if len(kalan) > 1 {
+		return kullanimHatasi{}
+	}
+	olay := Olay{Tur: olayYorum, Metin: metin}
+	switch alt {
+	case "kapat", "close":
+		olay.Tur = olayKapat
+	case "yeniden-ac", "reopen":
+		olay.Tur = olayYenidenAc
+	case "onayla", "approve":
+		olay.Tur = olayOnay
+	default:
+		if strings.TrimSpace(metin) == "" {
+			return kullanimHatasi{dil.T("yorum boş olamaz")}
+		}
+	}
+	h, err := o.konuyaEkle(k, olay)
+	if err != nil {
+		return err
+	}
+	switch olay.Tur {
+	case olayKapat:
+		o.yaz(dil.F("%s kapatıldı.", konuNo(k.ID)))
+	case olayYenidenAc:
+		o.yaz(dil.F("%s yeniden açıldı.", konuNo(k.ID)))
+	case olayOnay:
+		o.yaz(dil.F("%s onaylandı.", konuNo(k.ID)))
+	default:
+		o.yaz(dil.F("%s konusuna yorum eklendi.", konuNo(k.ID)))
+	}
+	o.olayNotlari(h)
+	return nil
 }
 
 // konuSec, verilen türdeki konulardan numarası (kimliğinin başı) no olanı bulur.
@@ -157,9 +168,14 @@ func (o *cliOturum) konuListesiYaz(tur string, hepsi bool) {
 		satirlar = append(satirlar, satir{k, d})
 	}
 	if len(satirlar) == 0 {
-		if hepsi {
+		switch {
+		case tur == olayIstek && hepsi:
+			o.yaz(dil.T("Hiç birleştirme isteği yok."))
+		case tur == olayIstek:
+			o.yaz(dil.T("Açık birleştirme isteği yok (kapalılar ve birleşenler için: --hepsi)."))
+		case hepsi:
 			o.yaz(dil.T("Hiç sorun yok."))
-		} else {
+		default:
 			o.yaz(dil.T("Açık sorun yok (kapalılar için: --hepsi)."))
 		}
 		return
@@ -167,6 +183,12 @@ func (o *cliOturum) konuListesiYaz(tur string, hepsi bool) {
 	for _, s := range satirlar {
 		k := s.k
 		ek := safe(k.Yazar) + " · " + k.Acilis.Local().Format("2006-01-02")
+		if k.Tur == olayIstek {
+			ek = safe(k.KaynakDal) + " → " + safe(k.HedefDal) + " · " + ek
+			if n := len(k.Onaylayanlar); n > 0 {
+				ek += " · " + dil.F("%d onay", n)
+			}
+		}
 		if y := k.yorumSayisi(); y > 0 {
 			ek += " · " + dil.F("%d yorum", y)
 		}
@@ -198,6 +220,12 @@ func (o *cliOturum) imzaIsareti(d imzaDurumu) string {
 
 // konuYaz, bir konuyu açıklaması ve geçmişiyle yazar.
 func (o *cliOturum) konuYaz(k Konu) {
+	o.konuBasligiYaz(k)
+	o.konuGecmisiYaz(k)
+}
+
+// konuBasligiYaz, konunun başlığını, durumunu ve açıklamasını yazar.
+func (o *cliOturum) konuBasligiYaz(k Konu) {
 	o.yaz(o.boya(renkSari, konuNo(k.ID)) + " " + o.boya(renkKalin, safe(k.Baslik)))
 	o.yaz(o.boya(durumRengi(k.Durum), durumAdi(k.Durum)) + " · " + dil.F("%s açtı", safe(k.Yazar)) + " · " +
 		k.Acilis.Local().Format("2006-01-02 15:04") + " · " + o.boya(map[imzaDurumu]string{imzaGecerli: renkYesil, imzaGecersiz: renkKirmizi, imzaYok: renkSoluk}[k.Imza], safe(imzaDurumAciklamasi(o.g, k.YazarPeer, k.Imza))))
@@ -207,6 +235,10 @@ func (o *cliOturum) konuYaz(k Konu) {
 			o.yaz("    " + safe(satir))
 		}
 	}
+}
+
+// konuGecmisiYaz, konunun yorumlarını ve durum değişikliklerini yazar.
+func (o *cliOturum) konuGecmisiYaz(k Konu) {
 	for _, e := range k.Gecmis {
 		o.yaz("")
 		o.yaz(o.boya(renkMavi, "── ") + safe(girdiAciklamasi(e)) + " · " + e.TS.Local().Format("2006-01-02 15:04") + " · " + o.imzaIsareti(e.Imza))

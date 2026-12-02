@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -375,9 +376,17 @@ func konuOlayiDenetle(k Konu, g Grup, peer string, o Olay) error {
 	if olayUygula(&kopya, olayKaydi{o: o, imza: imzaGecerli}, g) {
 		return nil
 	}
-	switch o.Tur {
-	case olayKapat, olayYenidenAc:
+	switch {
+	case o.Tur == olayKapat || o.Tur == olayYenidenAc:
 		return errors.New(dil.T("bunu yalnızca konuyu açan, grubun kurucusu ya da bir yönetici yapabilir"))
+	case o.Tur == olayOnay && peer == k.YazarPeer:
+		return errors.New(dil.T("kendi isteğini onaylayamazsın"))
+	case o.Tur == olayOnay && slices.Contains(k.Onaylayanlar, peer):
+		return errors.New(dil.T("bu isteği zaten onayladın"))
+	case o.Tur == olayGuncelle:
+		return errors.New(dil.T("isteği yalnızca açan güncelleyebilir"))
+	case !g.uyeMi(peer):
+		return errors.New(dil.T("bunu yalnızca grup üyeleri yapabilir"))
 	}
 	return errors.New(dil.T("bu işlem için yetkin yok"))
 }

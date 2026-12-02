@@ -95,6 +95,12 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewSorunOlustur()
 	case ekSorunYorum:
 		return m.viewSorunYorum()
+	case ekIstekler:
+		return m.viewIstekler(w)
+	case ekIstek:
+		return m.viewIstek(w)
+	case ekIstekOlustur:
+		return m.viewIstekOlustur()
 	case ekProjePaneli:
 		return m.viewProjePaneli(w)
 	case ekDurum:
@@ -162,6 +168,9 @@ var ekranAdlari = map[ekran][]string{
 	ekSorun:          {dil.K("Sorunlar"), dil.K("Sorun")},
 	ekSorunOlustur:   {dil.K("Sorunlar"), dil.K("Yeni sorun")},
 	ekSorunYorum:     {dil.K("Sorunlar"), dil.K("Yorum")},
+	ekIstekler:       {dil.K("İstekler")},
+	ekIstek:          {dil.K("İstekler"), dil.K("İstek")},
+	ekIstekOlustur:   {dil.K("İstekler"), dil.K("Yeni istek")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -169,7 +178,7 @@ func projeEkraniMi(e ekran) bool {
 	switch e {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
-		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum:
+		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur:
 		return true
 	}
 	return false
@@ -855,9 +864,12 @@ func (m model) viewKayit(w int) (string, []ui.Hint) {
 
 func (m model) viewDiff() (string, []ui.Hint) {
 	ozet := ui.S.Success.Render(fmt.Sprintf("+%d", m.diffEklenen)) + " " + ui.S.Error.Render(fmt.Sprintf("−%d", m.diffSilinen)) + ui.S.Muted.Render(dil.T(" satır"))
-	if m.diffGeri == ekKayit {
+	switch m.diffGeri {
+	case ekKayit:
 		ozet += ui.S.Muted.Render(dil.F("  · %s kaydında, öncekine göre", kisa7(m.kayit.hash)))
-	} else {
+	case ekIstek:
+		ozet += ui.S.Muted.Render(dil.F("  · %s isteğinin değişiklikleri, hedef dala göre", m.diffBaslik))
+	default:
 		ozet += ui.S.Muted.Render(dil.T("  · çalışma klasöründe, son kayda göre"))
 	}
 	return ozet + "\n\n" + m.diffVP.View() + "\n", []ui.Hint{ui.H("↑↓", dil.T("kaydır")), ui.H("pgup/pgdn", dil.T("sayfa")), ui.H("esc", dil.T("geri"))}

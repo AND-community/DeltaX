@@ -122,6 +122,7 @@ func init() {
 		{adlar: []string{"dal", "branch"}, kullanim: dil.K("[<ad> [kayıt]] [-d <ad>]"), aciklama: dil.K("dalları listeler, oluşturur ya da siler"), calistir: cliDal},
 		{adlar: []string{"etiket", "tag"}, kullanim: dil.K("[<ad> [kayıt] [-m <mesaj>]] [-d <ad>]"), aciklama: dil.K("etiketleri listeler, bir kayda etiket koyar ya da siler"), calistir: cliEtiket},
 		{adlar: []string{"sorun", "issue"}, kullanim: dil.K("[liste [--hepsi]] ya da ac <başlık> [-m <açıklama>], goster <no>, yorum <no> -m <metin>, kapat <no> [-m <metin>], yeniden-ac <no>"), aciklama: dil.K("projenin sorun kayıtlarını (issue) listeler, açar, gösterir, yorumlar, kapatır"), calistir: cliSorun},
+		{adlar: []string{"istek", "pr"}, kullanim: dil.K("[liste [--hepsi]] ya da ac <başlık> [--kaynak <dal>] [--hedef <dal>] [-m <açıklama>], goster <no>, fark <no>, yorum <no> -m <metin>, onayla <no>, birlestir <no>, kapat <no>, yeniden-ac <no>"), aciklama: dil.K("birleştirme isteklerini (pull request) listeler, açar, gösterir, onaylar, birleştirir"), calistir: cliIstek},
 		{adlar: []string{"gec", "switch", "checkout"}, kullanim: dil.K("[-c] <dal>"), aciklama: dil.K("başka bir dala geçer (-c: yeni dal açıp geçer)"), calistir: cliGec},
 		{adlar: []string{"birlestir", "merge"}, kullanim: dil.K("<kaynak> ya da --iptal"), aciklama: dil.K("bir dalı, bir üyeden gelen ucu (üye/dal) ya da bir kaydı etkin dala birleştirir; --iptal (--abort) bekleyen birleştirmeden vazgeçer"), calistir: cliBirlestir},
 		{adlar: []string{"uygula", "cherry-pick"}, kullanim: dil.K("<kayıt> ya da --iptal"), aciklama: dil.K("başka bir daldaki bir kaydın değişikliğini etkin dala yeni bir kayıt olarak uygular"), calistir: cliUygula},
@@ -741,6 +742,7 @@ func cliKaydet(o *cliOturum, args []string) error {
 	if sonImzaHatasi != nil {
 		o.yaz(o.boya(renkSoluk, dil.T("not: kayıt imzasız — imza için AND açık ve Ayarlar'da harici bağlantı açık olmalı")))
 	}
+	o.istekleriIlerlet()
 	return nil
 }
 
@@ -966,6 +968,7 @@ func cliBirlestir(o *cliOturum, args []string) error {
 	default:
 		o.yaz(dil.T("Birleştirme tamamlandı: ") + o.boya(renkSari, kisaHash(b.yeniKayit)))
 	}
+	o.istekleriIlerlet()
 	return nil
 }
 

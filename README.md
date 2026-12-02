@@ -113,6 +113,7 @@ in the list.
 | `m` | Remote Branches (Merge) | Tips received from members, with **how many new commits** each has or whether it is "up to date"; `enter` merges three-way |
 | `u` | Request Pull from Member | Ask one member or (`a`) everyone online to send their changes |
 | `s` | Issues | The project's bug reports and requests: `n` opens one, `enter` shows it with its comments, `y` comments, `x` closes or reopens it (see Issues) |
+| `i` | Pull Requests | Get a branch reviewed and merged: `n` opens a request, `enter` shows its commits, changed files and comments, `f` the whole diff, `o` approves, `b` merges into the active branch, `x` closes or reopens (see Pull requests) |
 | `f` | Files (Edit) | Create/edit/delete files without leaving AND (built-in text editor) |
 | `o` | Open Working Folder | Open the folder with the project's files in the system file manager |
 | `w` | Change Working Folder | Link the project to a folder of your choice (see Working folder) |
@@ -164,6 +165,26 @@ status changes; the list shows the open ones first.
   push from DeltaX. Older DeltaX versions keep the events but don't show them.
 - An issue's state is computed from its events in time order, so members who receive them in a
   different order see the same result.
+
+### Pull requests
+
+To get a branch's work reviewed before it lands, open a pull request: press `i` in the project panel
+(the **Pull requests** tab on the desktop) or run `deltax istek ac "title"` on that branch. A request
+names a source and a target branch (by default the active branch into `ana`) and carries the source
+branch's tip.
+
+- The request and the source branch's commits go to the group members (to the online ones at once).
+  Reviewers see the commits that aren't in the target branch, the changed files and each file's diff
+  (`f` in the terminal shows the whole diff, `deltax istek fark` prints it in git's format); they can
+  comment and **approve** (nobody can approve their own request).
+- **Merging** happens on the target branch: switch to it and press `b` (**Merge** on the desktop,
+  `deltax istek birlestir` on the command line). Without conflicts the request is marked merged at once;
+  with conflicts, resolve them in Changes and commit, and the request is marked merged then. A request
+  also counts as merged when its commits reach the target branch another way (e.g. a regular merge).
+- When the author commits more on the source branch, the request moves to the new tip and earlier
+  approvals are dropped: they don't cover the new commits.
+- Like issues, every step is a signed event: approving and merging count only when validly signed by
+  a group member, updating only when signed by the author.
 
 ### Stashing
 
@@ -289,6 +310,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Compress old (uncompressed) objects; check the repository's integrity (corrupt or missing objects) |
 | `deltax sorun [--hepsi]`, `sorun ac title [-m description]`, `sorun goster no`, `sorun yorum no -m text`, `sorun kapat no [-m text]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | The project's issues: list the open ones (`--hepsi`: all), open one, show it with its comments, comment, close, reopen; `no` is the number in the list (`#a1b2c3`) or its start |
+| `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no -m text`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch), close, reopen |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
 | `deltax yardim [command]` | `help` | Help |
 
@@ -336,14 +358,14 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 | Channel | Use |
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Small control messages — invitation, member/admin list update, push notice, pull request, leaving a group, closing a group. They travel as base64 JSON prefixed with `AND-PROJEAG/1\|` (prefix: `protokol.DeltaXOnEki`); AND doesn't count messages with this prefix as unread, and Özel Chat doesn't show them. Messages that change the group state (invitation and its answer, member list, leaving, closing) go through the outbox; the push notice and the pull request go directly, because the file transfer needs both sides to be online. Incoming messages are read from AND's DM history (see Persistence). |
-| File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects and issue events named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. |
+| File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue and pull request events and the commits those requests point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. |
 
 ### Security model
 
 - **Group secret:** every group has a random 32-byte AES key that is sent by DM only to invited members. Packets are encrypted with this key — nobody outside the group (even if connected to the same AND network) can decrypt the content.
 - **Integrity:** the name of every object in a packet is its own sha256 hash; when unpacking, the hash is recomputed and checked, and entries that don't match are silently skipped.
 - **Signed commits:** every commit is signed with its author's AND identity (see Signed commits); you can see that a commit really came from that peer and was not changed afterwards, without trusting the "Author" name in it.
-- **Signed issues:** issue events are signed the same way; closing and reopening is applied only when validly signed by the issue's author, the founder or an admin (see Issues).
+- **Signed issues and pull requests:** their events are signed the same way; closing and reopening is applied only when validly signed by the author, the founder or an admin, approving and merging only when signed by a group member, updating a pull request only when signed by its author (see Issues, Pull requests).
 - **Automatic file consent only from group members:** AND's file-transfer consent flow is preserved. A file with the `projeag-` prefix is accepted automatically only if the sender's Peer ID as verified by libp2p (`FileConsentReq.SenderID` — it can't be spoofed) belongs to a member of a group known locally; otherwise manual consent is requested as usual.
 - **Target check on pull requests:** when a member's pull request is answered automatically, the Peer ID given in the request is compared with the group member list known locally at that moment — so nobody can redirect data outside the group by giving a fake target Peer ID.
 - **Founder and admin verification.** Invitation/roster/close messages are accepted only if the sender's peer ID matches the already known `KurucuPeer` (founder) or `Yoneticiler` (admins) list — someone who has never been a member of the group can't take over the roster with a fake message.
@@ -357,8 +379,8 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 ```
 DeltaX/
   gruplar/<groupID>.json
-  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips and issue events pushed to members, path of the linked working folder)
-  projeler/<projectID>/OLAYLAR.json    (hashes of the issue events, in the order they arrived; the events themselves are in the object store)
+  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips, pull request tips and issue events pushed to members, path of the linked working folder)
+  projeler/<projectID>/OLAYLAR.json    (hashes of the issue and pull request events, in the order they arrived; the events themselves are in the object store)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store, zlib-compressed)
   projeler/<projectID>/DURUM_ONBELLEK.json (file size/time → hash cache; rebuilt if deleted)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
@@ -450,7 +472,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
-| 2.1.0 | Issues, like GitHub: open, comment on, close and reopen issues on the desktop, in the terminal and with `deltax sorun`; signed events that travel in the encrypted packets and go at once to online members |
+| 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
 | 2.0.0 | Like git: a project works in your own folder (`.gitignore` is read, switching branches leaves untracked files alone); the `deltax` command line (status, diff, commit, log, branch, switch, merge, tag, stash, blame, cherry-pick, revert, gc, fsck); line-level three-way merge (diff3), abort and take-remote; Myers diff (2000-line limit gone, binary detection); staging, tags, amend, log graph; commits are signed with the author's AND identity (`sign` permission, AND API 3); objects are compressed, status doesn't re-read unchanged files |
 | 1.8.0 | UI mode: on AND's desktop DeltaX opens with AND's components |
 | 1.7.1 | State files and the working folder are written atomically: a crash or power cut while saving can't corrupt group, project and object files |

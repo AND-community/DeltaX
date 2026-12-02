@@ -2,7 +2,7 @@ package main
 
 // arayuz_proje.go — arayüz kipinde proje görünümü: araç çubuğu (dal, gönder,
 // çek, dışa aktar, klasör), özet satırı ve sekmeler (Değişiklikler, Geçmiş,
-// Dallar, Uzak, Sorunlar, Dosyalar). Sekmeler terminaldeki proje ekranlarının
+// Dallar, Uzak, Sorunlar, İstekler, Dosyalar). Sekmeler terminaldeki proje ekranlarının
 // karşılığıdır; hangisinin açık olduğu m.ekran'dan çıkar.
 
 import (
@@ -31,6 +31,7 @@ var projeSekmeleri = []struct {
 	{"dallar", ekDallar, "b"},
 	{"uzak", ekUzakDallar, "m"},
 	{"sorunlar", ekSorunlar, "s"},
+	{"istekler", ekIstekler, "i"},
 	{"dosyalar", ekDosyaListesi, "f"},
 }
 
@@ -42,8 +43,11 @@ func (m model) sekmesi(e ekran) string {
 	case ekGunluk, ekKayit, ekEtiketOlustur:
 		return "gecmis"
 	case ekDiff:
-		if m.diffGeri == ekKayit {
+		switch m.diffGeri {
+		case ekKayit:
 			return "gecmis"
+		case ekIstek:
+			return "istekler"
 		}
 		return "degisiklikler"
 	case ekYeniDal:
@@ -57,8 +61,15 @@ func (m model) sekmesi(e ekran) string {
 		return "uzak"
 	case ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle:
 		return "dosyalar"
-	case ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum:
+	case ekSorunYorum:
+		if k, ok := m.acikSorun(); ok && k.Tur == olayIstek {
+			return "istekler"
+		}
 		return "sorunlar"
+	case ekSorunlar, ekSorun, ekSorunOlustur:
+		return "sorunlar"
+	case ekIstekler, ekIstek, ekIstekOlustur:
+		return "istekler"
 	}
 	for _, s := range projeSekmeleri {
 		if s.ekran == m.sonSekme {
@@ -184,6 +195,7 @@ func (m model) projeGorunumu(arka ekran) arayuz.Oge {
 		{ID: "dallar", Etiket: dil.T("Dallar"), Ikon: "ag"},
 		{ID: "uzak", Etiket: dil.T("Uzak"), Ikon: "kure"},
 		{ID: "sorunlar", Etiket: dil.T("Sorunlar"), Ikon: "uyari", Sayac: m.acikSorunSayisi()},
+		{ID: "istekler", Etiket: dil.T("İstekler"), Ikon: "yanitla", Sayac: m.acikIstekSayisi()},
 		{ID: "dosyalar", Etiket: dil.T("Dosyalar"), Ikon: "belge"},
 	}
 	if m.ozet != nil && m.ozet.projeID == m.aktifProje.ID {
@@ -199,6 +211,8 @@ func (m model) projeGorunumu(arka ekran) arayuz.Oge {
 		icerik = m.uzakSekmesi()
 	case "sorunlar":
 		icerik = m.sorunlarSekmesi(arka)
+	case "istekler":
+		icerik = m.isteklerSekmesi(arka)
 	case "dosyalar":
 		icerik = m.dosyalarSekmesi(arka)
 	default:

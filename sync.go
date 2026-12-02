@@ -36,6 +36,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -274,10 +275,16 @@ const manifestGirdiAdi = "MANIFEST"
 // (bkz. olay.go) toplar ve manifest'le birlikte gzip'li bir tar arşivi
 // olarak döndürür.
 func paketOlustur(dataDir, projeID string, manifest paketManifest, bilinenNesneler map[string]bool, olaylar ...string) ([]byte, int, error) {
+	return paketOlusturKoklu(dataDir, projeID, manifest, bilinenNesneler, nil, olaylar)
+}
+
+// paketOlusturKoklu, paketOlustur gibidir; ek olarak ekKokler'den (ör.
+// birleştirme isteklerinin uçları) ulaşılabilen nesneleri de toplar.
+func paketOlusturKoklu(dataDir, projeID string, manifest paketManifest, bilinenNesneler map[string]bool, ekKokler, olaylar []string) ([]byte, int, error) {
 	kokCommit := manifest.HeadHash
 	toplanan := map[string]bool{}
 	var sirali []string
-	kuyruk := []string{kokCommit}
+	kuyruk := append([]string{kokCommit}, ekKokler...)
 	for len(kuyruk) > 0 {
 		h := kuyruk[0]
 		kuyruk = kuyruk[1:]
@@ -495,11 +502,29 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 		bilinen = atalariTopla(dataDir, p.ID, bilinenBaslangic)
 		bilinen[bilinenBaslangic] = true
 	}
+	if bilinenBaslangic != "" || !kayitlarla {
+		for h := range uyeninBildikleri(dataDir, p, hedefUye.PeerID) {
+			bilinen[h] = true
+		}
+	}
+	// Olayların işaret ettiği kayıtlar (isteklerin uçları) olayla birlikte
+	// gider; kayıtlarla gönderimde açık isteklerin uçları da (önceki bir
+	// paket kaybolduysa inceleyen yine alsın).
+	kokler := olayKayitlari(dataDir, p.ID, olaylar[olayBasi:])
+	if kayitlarla {
+		kokler = append(kokler, acikIstekUclari(dataDir, p.ID, g)...)
+	}
+	var yeniKokler []string
+	for _, k := range kokler {
+		if !bilinen[k] && !slices.Contains(yeniKokler, k) {
+			yeniKokler = append(yeniKokler, k)
+		}
+	}
 	manifest := paketManifest{Dal: p.AktifDal, HeadHash: head}
 	if head != "" {
 		manifest.Etiketler = gonderilecekEtiketler(dataDir, p, head)
 	}
-	paket, nesneSayisi, err := paketOlustur(dataDir, p.ID, manifest, bilinen, olaylar[olayBasi:]...)
+	paket, nesneSayisi, err := paketOlusturKoklu(dataDir, p.ID, manifest, bilinen, yeniKokler, olaylar[olayBasi:])
 	if err != nil {
 		return 0, err
 	}
@@ -550,6 +575,11 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 		}
 		if head != "" {
 			q.Gonderilen[hedefUye.PeerID+"/"+p.AktifDal] = head
+		}
+		// İsteklerin gönderilen uçları da kaydedilir: bir sonraki gönderimde
+		// yeniden gitmez, düzeltilmek istenirse paylaşılmış sayılır.
+		for _, k := range yeniKokler {
+			q.Gonderilen[hedefUye.PeerID+"/#"+k] = k
 		}
 		if q.GonderilenOlay == nil {
 			q.GonderilenOlay = map[string]int{}

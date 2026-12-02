@@ -101,6 +101,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `m` | Uzak Dallar (Birleştir) | Üyelerden gelen uçlar, her birinde **kaç yeni kayıt** olduğu ya da "güncel" olduğu; `enter` üç yönlü birleştirir |
 | `u` | Üyeden Çek İste (Pull) | Bir üyeden ya da (`a`) çevrimiçi herkesten değişikliklerini göndermesini iste |
 | `s` | Sorunlar | Projenin hata ve istek kayıtları: `n` yenisini açar, `enter` yorumlarıyla gösterir, `y` yorum yazar, `x` kapatır ya da yeniden açar (bkz. Sorunlar) |
+| `i` | Birleştirme İstekleri | Bir dalı incelet ve birleştir: `n` istek açar, `enter` kayıtlarını, değişen dosyalarını ve yorumlarını gösterir, `f` bütün farkı, `o` onaylar, `b` etkin dala birleştirir, `x` kapatır ya da yeniden açar (bkz. Birleştirme istekleri) |
 | `f` | Dosyalar (Düzenle) | AND'dan çıkmadan dosya oluştur/düzenle/sil (gömülü metin düzenleyici) |
 | `o` | Çalışma Klasörünü Aç | Projenin dosyalarının bulunduğu klasörü sistem dosya yöneticisinde aç |
 | `w` | Çalışma Klasörünü Değiştir | Projeyi kendi seçtiğin bir klasöre bağla (bkz. Çalışma klasörü) |
@@ -144,6 +145,25 @@ değişikliklerinden oluşan bir zaman çizelgesi vardır; listede önce açık 
   Eski DeltaX'ler olayları saklar ama göstermez.
 - Bir sorunun durumu olaylarının zaman sırasıyla hesaplanır: olayları farklı sırayla alan üyeler aynı
   sonucu görür.
+
+### Birleştirme istekleri
+
+Bir dalın işini asıl dala girmeden önce incelettirmek için birleştirme isteği aç: proje panelinde `i`'ye
+bas (masaüstünde **İstekler** sekmesi) ya da o dalda `deltax istek ac "başlık"` komutunu çalıştır. İstek
+bir kaynak ve bir hedef dal belirtir (varsayılan: etkin dal → `ana`) ve kaynak dalın ucunu taşır.
+
+- İstek ve kaynak dalın kayıtları grup üyelerine gider (çevrimiçi olanlara hemen). İnceleyenler hedef
+  dalda olmayan kayıtları, değişen dosyaları ve her dosyanın farkını görür (terminalde `f` bütün farkı
+  gösterir, `deltax istek fark` git biçiminde yazar); yorum yazabilir ve **onaylayabilir** (kimse kendi
+  isteğini onaylayamaz).
+- **Birleştirme** hedef dalda yapılır: o dala geç ve `b`'ye bas (masaüstünde **Birleştir**, komut
+  satırında `deltax istek birlestir`). Çakışma yoksa istek hemen birleşmiş olur; çakışma varsa
+  Değişiklikler'de çözüp kaydedince birleşmiş olur. İsteğin kayıtları hedef dala başka bir yoldan (ör.
+  sıradan bir birleştirmeyle) girerse istek yine birleşmiş sayılır.
+- İsteği açan kaynak dala yeni kayıtlar ekleyince istek yeni uca taşınır ve önceki onaylar düşer: yeni
+  kayıtları kapsamazlar.
+- Sorunlarda olduğu gibi her adım imzalı bir olaydır: onay ve birleştirme yalnızca bir grup üyesinin,
+  güncelleme yalnızca isteği açanın geçerli imzasıyla sayılır.
 
 ### Saklama
 
@@ -231,6 +251,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Eski (sıkıştırılmamış) nesneleri sıkıştır; deponun bütünlüğünü denetle (bozuk ya da eksik nesneler) |
 | `deltax sorun [--hepsi]`, `sorun ac başlık [-m açıklama]`, `sorun goster no`, `sorun yorum no -m metin`, `sorun kapat no [-m metin]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | Projenin sorunları: açık olanları listeler (`--hepsi`: hepsini), yenisini açar, yorumlarıyla gösterir, yorum yazar, kapatır, yeniden açar; `no`, listedeki numara (`#a1b2c3`) ya da başıdır |
+| `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no -m metin`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı) birleştirir, kapatır, yeniden açar |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
 | `deltax yardim [komut]` | `help` | Yardım |
 
@@ -258,14 +279,14 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 | Kanal | Kullanım |
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Küçük kontrol mesajları — davet, üye/yönetici listesi güncellemesi, push bildirimi, pull isteği, gruptan ayrılma, grup kapatma. `AND-PROJEAG/1\|`-önekli base64 JSON olarak taşınır (önek: `protokol.DeltaXOnEki`); AND bu önekli mesajları okunmamış sayısına katmaz, Özel Chat göstermez. Grup durumunu değiştirenler (davet ve yanıtı, üye listesi, ayrılma, kapatma) giden kutusuyla gönderilir; push bildirimi ve pull isteği doğrudan gider, çünkü dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir. Gelenler AND'ın DM geçmişinden okunur (bkz. Kalıcılık). |
-| Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin ve sorun olaylarının `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. |
+| Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin, sorun ve istek olaylarının ve isteklerin işaret ettiği kayıtların `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. |
 
 ### Güvenlik modeli
 
 - **Grup sırrı:** Her grubun 32 baytlık rastgele bir AES anahtarı vardır; yalnızca davet edilen üyelere DM ile iletilir. Paketler bu anahtarla şifrelenir — grubun dışındaki hiç kimse (aynı AND ağına bağlı olsa bile) içeriği çözemez.
 - **Bütünlük:** Paket içindeki her nesnenin adı kendi sha256 hash'idir; açılırken hash yeniden hesaplanıp doğrulanır, uyuşmayan girdiler sessizce atlanır.
 - **İmzalı kayıtlar:** Her kayıt, yazarın AND kimliğiyle imzalanır (bkz. İmzalı kayıtlar); kaydın gerçekten o eşten çıktığı ve sonradan değiştirilmediği, yalnızca kayıttaki "Yazar" adına güvenmeden görülür.
-- **İmzalı sorunlar:** Sorun olayları da aynı biçimde imzalanır; kapatma ve yeniden açma yalnızca sorunu açanın, kurucunun ya da bir yöneticinin geçerli imzasını taşıyorsa uygulanır (bkz. Sorunlar).
+- **İmzalı sorunlar ve istekler:** Olayları da aynı biçimde imzalanır; kapatma ve yeniden açma yalnızca açanın, kurucunun ya da bir yöneticinin, onay ve birleştirme yalnızca bir grup üyesinin, isteği güncelleme yalnızca isteği açanın geçerli imzasını taşıyorsa uygulanır (bkz. Sorunlar, Birleştirme istekleri).
 - **Otomatik dosya onayı yalnızca grup üyelerinden:** AND'ın dosya aktarım onay akışı korunur. `projeag-` önekli bir dosya yalnızca gönderenin libp2p tarafından doğrulanmış Peer ID'si (`FileConsentReq.SenderID` — sahtecilik yapılamaz) yerel olarak bilinen bir grubun üyesiyse otomatik kabul edilir; aksi halde her zamanki gibi elle onay istenir.
 - **Pull isteklerinde hedef doğrulama:** Bir üyenin pull isteğine otomatik yanıt verilirken istekte belirtilen Peer ID, o an yerelde bilinen grup üye listesiyle karşılaştırılır — böylece biri sahte bir hedef Peer ID vererek veriyi grup dışına yönlendiremez.
 - **Kurucu ve yönetici doğrulaması.** Davet/roster/kapatma mesajları yalnızca gönderenin peer ID'si zaten bilinen `KurucuPeer` ya da `Yoneticiler` listesiyle eşleşiyorsa kabul edilir — gruba hiç üye olmayan biri sahte bir mesajla rostere el koyamaz.
@@ -279,8 +300,8 @@ Tüm veriler `AND_DATA_DIR/DeltaX/` altında yerel olarak saklanır — hiçbir 
 ```
 DeltaX/
   gruplar/<grupID>.json
-  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar ve sorun olayları, bağlı çalışma klasörünün yolu)
-  projeler/<projeID>/OLAYLAR.json    (sorun olaylarının hash'leri, geliş sırasıyla; olayların kendisi nesne deposundadır)
+  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, istek uçları ve sorun olayları, bağlı çalışma klasörünün yolu)
+  projeler/<projeID>/OLAYLAR.json    (sorun ve istek olaylarının hash'leri, geliş sırasıyla; olayların kendisi nesne deposundadır)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu, zlib ile sıkıştırılmış)
   projeler/<projeID>/DURUM_ONBELLEK.json (dosya boyutu/zamanı → hash önbelleği; silinirse yeniden oluşur)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
@@ -366,7 +387,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
-| 2.1.0 | GitHub gibi sorunlar: masaüstünde, terminalde ve `deltax sorun` ile sorun açma, yorumlama, kapatma, yeniden açma; şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
+| 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
 | 2.0.0 | git gibi: proje kullanıcının kendi klasöründe çalışır (`.gitignore` okunur, dal geçişi izlenmeyen dosyalara dokunmaz); `deltax` komut satırı (durum, fark, kaydet, günlük, dal, geçiş, birleştirme, etiket, saklama, satır geçmişi, kayıt uygulama, tersine çevirme, sıkıştırma, doğrulama); satır düzeyinde üç yönlü birleştirme (diff3), iptal ve uzaktakini alma; Myers farkı (2000 satır sınırı kalktı, ikili dosya tespiti); seçerek kaydetme, etiketler, son kaydı düzeltme, günlük grafiği; kayıtlar yazarın AND kimliğiyle imzalanır (`sign` izni, AND API 3); nesneler sıkıştırılır, durum değişmeyen dosyaları yeniden okumaz |
 | 1.8.0 | Arayüz kipi: AND masaüstünde DeltaX AND'ın bileşenleriyle açılır |
 | 1.7.1 | Durum dosyaları ve çalışma klasörü atomik yazılır: kayıt sırasında çökme ya da elektrik kesilmesi grup, proje ve nesne dosyalarını bozmaz |

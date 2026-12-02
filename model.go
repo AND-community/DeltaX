@@ -56,6 +56,9 @@ const (
 	ekSorun
 	ekSorunOlustur
 	ekSorunYorum
+	ekIstekler
+	ekIstek
+	ekIstekOlustur
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -588,6 +591,10 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		return []kisayol{{"↑/↓", dil.T("sorun seç")}, {"enter", dil.T("sorunu aç")}, {"n", dil.T("yeni sorun")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekSorun:
 		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"y", dil.T("yorum yaz")}, {"x", dil.T("sorunu kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
+	case ekIstekler:
+		return []kisayol{{"↑/↓", dil.T("istek seç")}, {"enter", dil.T("isteği aç")}, {"n", dil.T("yeni istek")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+	case ekIstek:
+		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"f, enter", dil.T("isteğin bütün farkı")}, {"y", dil.T("yorum yaz")}, {"o", dil.T("onayla")}, {"b", dil.T("etkin dala birleştir")}, {"x", dil.T("isteği kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekDallar:
 		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"esc", dil.T("geri")}}
 	case ekDiff:
@@ -634,6 +641,7 @@ var projeIslemleri = []projeIslemi{
 	{"m", dil.K("Uzak Dallar (Birleştir)"), dil.K("üyelerden gelen değişiklikleri birleştir")},
 	{"u", dil.K("Üyeden Çek İste (Pull)"), dil.K("bir üyeden değişikliklerini iste")},
 	{"s", dil.K("Sorunlar"), dil.K("hata ve istek kayıtları: aç, yorumla, kapat")},
+	{"i", dil.K("Birleştirme İstekleri"), dil.K("bir dalın değişikliklerini incelet, onaylat, birleştir")},
 	{"f", dil.K("Dosyalar (Düzenle)"), dil.K("AND'dan çıkmadan dosya düzenle")},
 	{"o", dil.K("Çalışma Klasörünü Aç"), dil.K("dosya yöneticisinde aç")},
 	{"w", dil.K("Çalışma Klasörünü Değiştir"), dil.K("projeyi kendi klasörüne bağla")},

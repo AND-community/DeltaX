@@ -14,12 +14,13 @@ import (
 // (üye, grup ve kayıt adları) özel addır.
 func TestGorunum_HerDilde(t *testing.T) {
 	denetci := diltest.YeniDenetci(t,
-		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya"}, sorunOrnekIcerigi...),
+		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya"}, append(sorunOrnekIcerigi, istekOrnekIcerigi...)...),
 		diltest.Oku(t, "ceviri.json", ceviriVerisi))
 	diltest.HerDilde(t, func(kod string) {
 		for _, boyut := range [][2]int{{80, 24}, {140, 40}} {
 			m, _, _ := ornekProje(t, boyut[0], boyut[1])
 			ornekSorunEkle(t, m)
+			ornekIstekEkle(t, m)
 			grup := bas(t, m, "esc")
 			ana := bas(t, grup, "esc", "esc")
 			ekranlar := map[string]model{
@@ -41,6 +42,11 @@ func TestGorunum_HerDilde(t *testing.T) {
 				"sorun-yeni":    bas(t, m, "s", "n"),
 				"sorun-yorum":   bas(t, m, "s", "enter", "y"),
 				"sorun-yardim":  bas(t, m, "s", "?"),
+				"istekler":      bas(t, m, "i"),
+				"istek":         bas(t, m, "i", "enter"),
+				"istek-fark":    bas(t, m, "i", "enter", "f"),
+				"istek-yeni":    bas(t, m, "i", "n"),
+				"istek-yardim":  bas(t, m, "i", "enter", "?"),
 				"grup":          grup,
 				"davet":         bas(t, grup, "i"),
 				"yoneticiler":   bas(t, grup, "y"),

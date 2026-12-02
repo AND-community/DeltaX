@@ -28,6 +28,13 @@ type sorunDurumu struct {
 	odak    int    // yeni sorun ekranında odaklı alan (0 başlık, 1 açıklama)
 
 	baslikIn, metinIn, yorumIn textinput.Model
+	kaynakIn, hedefIn          textinput.Model // yeni istek formunun dalları
+
+	// Birleştirme istekleri (bkz. istek_ekran.go):
+	istekIdx int
+	ozet     istekOzeti // açık isteğin kayıtları ve dosyaları
+	dosya    string     // masaüstünde farkı açık dosya
+
 	// Masaüstündeki çok satırlı alanların ham değerleri (textinput satır
 	// sonlarını boşluğa çevirir).
 	metinTaslak, yorumTaslak string
@@ -46,7 +53,8 @@ func yeniSorunDurumu() sorunDurumu {
 	for _, in := range []*textinput.Model{&b, &t, &y} {
 		ui.StyleInput(in)
 	}
-	return sorunDurumu{baslikIn: b, metinIn: t, yorumIn: y}
+	kaynak, hedef := istekGirdileri()
+	return sorunDurumu{baslikIn: b, metinIn: t, yorumIn: y, kaynakIn: kaynak, hedefIn: hedef}
 }
 
 func sorunEkraniMi(e ekran) bool {
@@ -66,7 +74,7 @@ func (m model) konulariYukle() model {
 	if m.aktifProje != nil {
 		m.sorun.konular = konulariOku(m.dataDir, m.aktifProje.ID, m.grup())
 	}
-	return m
+	return m.istekOzetiniYenile()
 }
 
 // sorunlar, etkin projenin sorunlarıdır (önce açık olanlar).
@@ -218,6 +226,9 @@ func (m model) keySorunYorum(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "esc":
 		m.ekran = ekSorun
+		if k, ok := m.acikSorun(); ok {
+			m.ekran = konuEkrani(k)
+		}
 		return m, nil
 	case "enter", "ctrl+s":
 		return m.yorumYap(m.sorun.yorumIn.Value())
@@ -277,12 +288,14 @@ func (m model) konuyaOlayYaz(k Konu, o Olay) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m = m.konulariYukle()
-	m.ekran = ekSorun
+	m.ekran = konuEkrani(k)
 	switch o.Tur {
 	case olayKapat:
 		m.notice = dil.F("%s kapatıldı.", konuNo(k.ID))
 	case olayYenidenAc:
 		m.notice = dil.F("%s yeniden açıldı.", konuNo(k.ID))
+	case olayOnay:
+		m.notice = dil.F("%s onaylandı.", konuNo(k.ID))
 	default:
 		m.notice = dil.T("Yorumun eklendi.")
 		m.sorun.yorumIn.SetValue("")
@@ -489,37 +502,55 @@ func (m model) sorunlarSekmesi(arka ekran) arayuz.Oge {
 	if !acik || !ok {
 		return arayuz.Bolunmus(sol, arayuz.Bos("uyari", dil.T("Bir sorun seç"), dil.T("Seçtiğin sorunun ayrıntısı ve yorumları burada görünür.")))
 	}
-	g := m.grup()
+	sag := arayuz.Yigin(m.konuKarti(k))
+	sag.Cocuklar = append(sag.Cocuklar, m.konuZamanCizelgesi(k, m.grup())...)
+	var ek []arayuz.Oge
+	switch k.Durum {
+	case durumAcik:
+		ek = append(ek, arayuz.Dugme("sorunDurumu", dil.T("Sorunu kapat"), arayuz.Hayalet, arayuz.IleIkon("tamam")))
+	case durumKapali:
+		ek = append(ek, arayuz.Dugme("sorunDurumu", dil.T("Yeniden aç"), arayuz.Hayalet, arayuz.IleIkon("yenile")))
+	}
+	sag.Cocuklar = append(sag.Cocuklar, m.yorumFormu(ek...))
+	return arayuz.Bolunmus(sol, sag)
+}
+
+// konuKarti, bir konunun başlık kartıdır: başlık, durum, numara, açan, imza
+// ve açıklama.
+func (m model) konuKarti(k Konu) arayuz.Oge {
 	kart := arayuz.Kart(arayuz.Baslik(3, safe(k.Baslik)),
 		arayuz.Zengin(arayuz.Parca{Metin: durumAdi(k.Durum), Stil: map[string]string{durumAcik: "iyi", durumKapali: "hata", durumBirlesti: "vurgu"}[k.Durum]},
 			arayuz.Parca{Metin: konuNo(k.ID), Stil: "kod"},
 			arayuz.Parca{Metin: dil.F("%s açtı", safe(k.Yazar)) + " · " + k.Acilis.Local().Format(zamanBicimi), Stil: "soluk"},
-			imzaParcasi(g, k.YazarPeer, k.Imza)))
+			imzaParcasi(m.grup(), k.YazarPeer, k.Imza)))
 	if metin := strings.TrimSpace(k.Metin); metin != "" {
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(safe(metin)))
 	}
-	sag := arayuz.Yigin(kart)
+	return kart
+}
+
+// konuZamanCizelgesi, konunun yorumları ve durum değişiklikleridir.
+func (m model) konuZamanCizelgesi(k Konu, g Grup) []arayuz.Oge {
+	var out []arayuz.Oge
 	for _, e := range k.Gecmis {
 		c := arayuz.Kart(arayuz.Zengin(arayuz.Parca{Metin: safe(girdiAciklamasi(e)), Stil: "kalin"},
 			arayuz.Parca{Metin: e.TS.Local().Format(zamanBicimi), Stil: "soluk"}, imzaParcasi(g, e.YazarPeer, e.Imza)))
 		if metin := strings.TrimSpace(e.Metin); metin != "" {
 			c.Cocuklar = append(c.Cocuklar, arayuz.Metin(safe(metin)))
 		}
-		sag.Cocuklar = append(sag.Cocuklar, c)
+		out = append(out, c)
 	}
-	dugmeler := []arayuz.Oge{arayuz.Dugme("yorumYap", dil.T("Yorum yap"), arayuz.Birincil, arayuz.Gonderir, arayuz.IleIkon("sohbet"),
-		arayuz.IleKisayol("ctrl+enter"), arayuz.DevreDisiIse(m.pending))}
-	switch k.Durum {
-	case durumAcik:
-		dugmeler = append(dugmeler, arayuz.Dugme("sorunDurumu", dil.T("Sorunu kapat"), arayuz.Hayalet, arayuz.IleIkon("tamam")))
-	case durumKapali:
-		dugmeler = append(dugmeler, arayuz.Dugme("sorunDurumu", dil.T("Yeniden aç"), arayuz.Hayalet, arayuz.IleIkon("yenile")))
-	}
-	sag.Cocuklar = append(sag.Cocuklar, arayuz.Form("yorumFormu",
+	return out
+}
+
+// yorumFormu, açık konuya yorum formudur; ek, "Yorum yap"ın yanındaki düğmelerdir.
+func (m model) yorumFormu(ek ...arayuz.Oge) arayuz.Oge {
+	dugmeler := append([]arayuz.Oge{arayuz.Dugme("yorumYap", dil.T("Yorum yap"), arayuz.Birincil, arayuz.Gonderir, arayuz.IleIkon("sohbet"),
+		arayuz.IleKisayol("ctrl+enter"), arayuz.DevreDisiIse(m.pending))}, ek...)
+	return arayuz.Form("yorumFormu",
 		arayuz.MetinAlani("metin", dil.T("Yorum"), m.sorun.yorumTaslak, arayuz.IleSatirSayisi(3), arayuz.IleEnUzun(maxMetin),
 			arayuz.IleYerTutucu(dil.T("Yorumun…"))),
-		arayuz.SatirOge(dugmeler...)))
-	return arayuz.Bolunmus(sol, sag)
+		arayuz.SatirOge(dugmeler...))
 }
 
 // sorunDiyalogu, masaüstündeki yeni sorun diyaloğudur.
@@ -555,6 +586,9 @@ func (m model) sorunOlayi(o arayuz.Olay) (tea.Model, tea.Cmd, bool) {
 		return y, c, true
 	case "yorumFormu":
 		m.ekran = ekSorun
+		if k, ok := m.acikSorun(); ok {
+			m.ekran = konuEkrani(k)
+		}
 		m.sorun.yorumTaslak = o.Degerler["metin"]
 		y, c := m.yorumYap(o.Degerler["metin"])
 		return y, c, true

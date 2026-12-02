@@ -108,6 +108,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.pushBitti(msg)
 	case olayYayimSonucu:
 		return m.olaylarYayildi(msg)
+	case istekBirlestiSonucu:
+		return m.istekBirlesti(msg)
 	case birlestirSonucu:
 		return m.birlestirmeBitti(msg)
 	case grupCikKapatSonucu:
@@ -197,7 +199,7 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 		})
 		if m.aktifProje != nil && m.aktifProje.ID == projeID {
 			m = m.projeyiTazele()
-			if manifest.AlinanOlay > 0 {
+			if manifest.AlinanOlay > 0 || istekEkraniMi(m.ekran) {
 				m = m.konulariYukle()
 			}
 		}
@@ -503,7 +505,8 @@ func (m model) commitBitti(msg commitSonucu) (tea.Model, tea.Cmd) {
 	m.isErr = false
 	m.commitMsgIn.SetValue("")
 	m.ekran = ekProjePaneli
-	return m, nil
+	y, cmd := m.istekleriIlerlet()
+	return y, cmd
 }
 
 func (m model) gunlukGeldi(msg gunlukSonucu) (tea.Model, tea.Cmd) {
@@ -591,7 +594,8 @@ func (m model) birlestirmeBitti(msg birlestirSonucu) (tea.Model, tea.Cmd) {
 	default:
 		m.notice, m.isErr = dil.T("Birleştirme tamamlandı: ")+kisaHash(b.yeniKayit), false
 	}
-	return m, nil
+	y, cmd := m.istekleriIlerlet()
+	return y, cmd
 }
 
 func (m model) gruptanCikildi(msg grupCikKapatSonucu) (tea.Model, tea.Cmd) {
@@ -730,6 +734,8 @@ func (m model) girdiyeIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case ekSorunYorum:
 		m.sorun.yorumIn, cmd = m.sorun.yorumIn.Update(msg)
+	case ekIstekOlustur:
+		return m.istekGirdisineIlet(msg)
 	case ekCommitMesaj:
 		m.commitMsgIn, cmd = m.commitMsgIn.Update(msg)
 	case ekYeniDal:
