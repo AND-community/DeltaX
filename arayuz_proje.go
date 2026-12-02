@@ -2,7 +2,7 @@ package main
 
 // arayuz_proje.go — arayüz kipinde proje görünümü: araç çubuğu (dal, gönder,
 // çek, dışa aktar, klasör), özet satırı ve sekmeler (Değişiklikler, Geçmiş,
-// Dallar, Uzak, Sorunlar, İstekler, Dosyalar). Sekmeler terminaldeki proje ekranlarının
+// Kod, Dallar, Uzak, Sorunlar, İstekler, Dosyalar). Sekmeler terminaldeki proje ekranlarının
 // karşılığıdır; hangisinin açık olduğu m.ekran'dan çıkar.
 
 import (
@@ -28,6 +28,7 @@ var projeSekmeleri = []struct {
 }{
 	{"degisiklikler", ekDurum, "d"},
 	{"gecmis", ekGunluk, "l"},
+	{"kod", ekGezgin, "g"},
 	{"dallar", ekDallar, "b"},
 	{"uzak", ekUzakDallar, "m"},
 	{"sorunlar", ekSorunlar, "s"},
@@ -70,6 +71,8 @@ func (m model) sekmesi(e ekran) string {
 		return "sorunlar"
 	case ekIstekler, ekIstek, ekIstekOlustur:
 		return "istekler"
+	case ekGezgin, ekGezginDosya, ekGezginRef:
+		return "kod"
 	}
 	for _, s := range projeSekmeleri {
 		if s.ekran == m.sonSekme {
@@ -191,6 +194,7 @@ func (m model) projeGorunumu(arka ekran) arayuz.Oge {
 	kod := m.sekmesi(arka)
 	sekmeler := []arayuz.Sekme{
 		{ID: "degisiklikler", Etiket: dil.T("Değişiklikler"), Ikon: "belge"},
+		{ID: "kod", Etiket: dil.T("Kod"), Ikon: "ara"},
 		{ID: "gecmis", Etiket: dil.T("Geçmiş"), Ikon: "kod"},
 		{ID: "dallar", Etiket: dil.T("Dallar"), Ikon: "ag"},
 		{ID: "uzak", Etiket: dil.T("Uzak"), Ikon: "kure"},
@@ -209,6 +213,8 @@ func (m model) projeGorunumu(arka ekran) arayuz.Oge {
 		icerik = m.dallarSekmesi()
 	case "uzak":
 		icerik = m.uzakSekmesi()
+	case "kod":
+		icerik = m.kodSekmesi(arka)
 	case "sorunlar":
 		icerik = m.sorunlarSekmesi(arka)
 	case "istekler":
@@ -346,7 +352,8 @@ func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
 		[]arayuz.Oge{arayuz.Dugme("buradanDal", dil.T("Buradan dal oluştur"), arayuz.Hayalet, arayuz.IleIkon("arti")),
 			arayuz.Dugme("tersineCevir", dil.T("Tersine çevir"), arayuz.Hayalet, arayuz.IleIkon("geri"),
 				arayuz.DevreDisiIse(m.pending || len(k.commit.Ebeveynler) > 1)),
-			arayuz.Dugme("etiketle", dil.T("Etiketle"), arayuz.Hayalet, arayuz.IleIkon("yildiz"))},
+			arayuz.Dugme("etiketle", dil.T("Etiketle"), arayuz.Hayalet, arayuz.IleIkon("yildiz")),
+			arayuz.Dugme("kayittaGozat", dil.T("Bu kayıtta gözat"), arayuz.Hayalet, arayuz.IleIkon("ara"))},
 		arayuz.Liste("kayitDosyalari", dosyalar, arayuz.IleSecili(dosyaSecili))))
 	if dosyaSecili != "" {
 		sag.Cocuklar = append(sag.Cocuklar, farkOgesi(m.diffSatirlar, dosyaSecili, durum))

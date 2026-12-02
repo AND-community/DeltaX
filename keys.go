@@ -92,6 +92,12 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyIstek(msg)
 	case ekIstekOlustur:
 		return m.keyIstekOlustur(msg)
+	case ekGezgin:
+		return m.keyGezgin(msg)
+	case ekGezginDosya:
+		return m.keyGezginDosya(msg)
+	case ekGezginRef:
+		return m.keyGezginRef(msg)
 	}
 	return m, nil
 }
@@ -602,6 +608,9 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 		m = m.sorunlariAc()
 	case "i":
 		m = m.istekleriAc()
+	case "g":
+		mm, cmd := m.gezginiAc("")
+		return mm, cmd
 	case "w":
 		m.klasorIn.SetValue(p.CalismaYolu)
 		m.klasorIn.CursorEnd()
@@ -880,6 +889,9 @@ func (m model) keyKayit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.onayTip, m.onayGeriEkran = onayTersineCevir, ekKayit
 		m.ekran = ekOnay
+	case "g":
+		mm, cmd := m.gezginiAc(m.kayit.hash)
+		return mm, cmd
 	case "t":
 		m.etiketIn.SetValue("")
 		m.etiketMesajIn.SetValue("")

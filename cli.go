@@ -118,7 +118,8 @@ func init() {
 		{adlar: []string{"gunluk", "log"}, kullanim: dil.K("[-n <sayı>] [--tek-satir] [--grafik [--hepsi]] [kayıt]"), aciklama: dil.K("kayıt geçmişini gösterir; --grafik (--graph) dalları çizer, --hepsi (--all) bütün dalları, etiketleri ve uzak uçları katar"), calistir: cliGunluk},
 		{adlar: []string{"sakla", "stash"}, kullanim: dil.K("[-m <mesaj>] ya da liste, geri [n], uygula [n], sil [n]"), aciklama: dil.K("değişiklikleri saklayıp klasörü son kayda döndürür; geri (pop) saklananı geri getirip siler"), calistir: cliSakla},
 		{adlar: []string{"satir-gecmisi", "blame"}, kullanim: dil.K("<yol> [kayıt]"), aciklama: dil.K("dosyanın her satırını son değiştiren kaydı gösterir"), calistir: cliSatirGecmisi},
-		{adlar: []string{"goster", "show"}, kullanim: dil.K("[kayıt]"), aciklama: dil.K("bir kaydın ayrıntısını ve farkını gösterir"), calistir: cliGoster},
+		{adlar: []string{"goster", "show"}, kullanim: dil.K("[kayıt] ya da kayıt:yol"), aciklama: dil.K("bir kaydın ayrıntısını ve farkını gösterir; kayıt:yol bir dosyanın o kayıttaki içeriğini yazar"), calistir: cliGoster},
+		{adlar: []string{"agac", "ls-tree"}, kullanim: dil.K("[kayıt] [yol]"), aciklama: dil.K("bir klasörün kayıttaki içeriğini ve her girdiyi son değiştiren kaydı gösterir"), calistir: cliAgac},
 		{adlar: []string{"dal", "branch"}, kullanim: dil.K("[<ad> [kayıt]] [-d <ad>]"), aciklama: dil.K("dalları listeler, oluşturur ya da siler"), calistir: cliDal},
 		{adlar: []string{"etiket", "tag"}, kullanim: dil.K("[<ad> [kayıt] [-m <mesaj>]] [-d <ad>]"), aciklama: dil.K("etiketleri listeler, bir kayda etiket koyar ya da siler"), calistir: cliEtiket},
 		{adlar: []string{"sorun", "issue"}, kullanim: dil.K("[liste [--hepsi]] ya da ac <başlık> [-m <açıklama>], goster <no>, yorum <no> -m <metin>, kapat <no> [-m <metin>], yeniden-ac <no>"), aciklama: dil.K("projenin sorun kayıtlarını (issue) listeler, açar, gösterir, yorumlar, kapatır"), calistir: cliSorun},
@@ -817,6 +818,9 @@ func cliGoster(o *cliOturum, args []string) error {
 	ref := ""
 	if len(args) == 1 {
 		ref = args[0]
+	}
+	if strings.Contains(ref, ":") {
+		return cliDosyaGoster(o, ref)
 	}
 	hash, err := kayitCoz(o.dataDir, o.p, ref)
 	if err != nil {

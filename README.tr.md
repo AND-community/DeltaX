@@ -95,7 +95,8 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 |-----|-------|----------|
 | `d` | Değişiklikler | Kaydedilmemiş dosyalar; `enter` farkı gösterir, `g` değişikliği geri alır (dosya son kayıttaki hâline döner, yeni dosya silinir; onay ister), `boşluk` dosyayı kayda hazırlar ya da hazırlıktan çıkarır, `c` kaydeder, `s` değişiklikleri saklar, `p` en son saklananı geri getirir |
 | `c` | Kaydet (Commit) | Anlık görüntüyü al, mesaj yazıp yeni bir kayıt oluştur; ekranda neyin kaydedileceği görünür |
-| `l` | Günlük | Etkin daldaki kayıtlar; `/` ile mesaj/yazar/hash'e göre ara, `enter` ile **kaydın ayrıntısı** |
+| `l` | Günlük | Etkin daldaki kayıtlar; `/` ile mesaj/yazar/hash'e göre ara, `enter` ile **kaydın ayrıntısı** (`g` o kayıttaki dosyalara gözatar) |
+| `g` | Kod | Bir dalın, etiketin ya da kaydın kayıtlı dosyalarını gez (bkz. Kod gezgini) |
 | `b` | Dallar | Dalları son kayıtlarıyla listeler; `enter` dala geç, `n` yeni dal, `d` dalı sil (etkin dal silinemez; kayıtlar geçmişte kalır) |
 | `p` | Gönder (Push) | Yeni kayıtları bir üyeye ya da (`a`) çevrimiçi herkese şifreli paket olarak gönder; her üyenin bildiği son kayıt görünür |
 | `m` | Uzak Dallar (Birleştir) | Üyelerden gelen uçlar, her birinde **kaç yeni kayıt** olduğu ya da "güncel" olduğu; `enter` üç yönlü birleştirir |
@@ -164,6 +165,18 @@ bir kaynak ve bir hedef dal belirtir (varsayılan: etkin dal → `ana`) ve kayna
   kayıtları kapsamazlar.
 - Sorunlarda olduğu gibi her adım imzalı bir olaydır: onay ve birleştirme yalnızca bir grup üyesinin,
   güncelleme yalnızca isteği açanın geçerli imzasıyla sayılır.
+
+### Kod gezgini
+
+GitHub'daki **Code** sekmesi gibi kod gezgini, projeyi çalışma klasörüne dokunmadan kaydedildiği hâliyle
+gösterir: proje panelinde `g`'ye bas (masaüstünde **Kod** sekmesi). Önce klasörler gelir; her girdinin
+yanında onu son değiştiren kayıt (klasörde: altındaki herhangi bir dosyayı) ve zamanı görünür. `enter`
+bir klasöre girer ya da bir dosyayı (satır numaralarıyla; ikili ve çok büyük dosyalar gösterilmez) açar,
+`⌫` bir üst klasöre çıkar; klasörün README'si listenin altında (masaüstünde sağda) gösterilir. `t`
+(masaüstünde dal/etiket listesi ya da **Kayıt seç…**) başka bir dala, etikete ya da kayda geçer — ör.
+`v1.0`, `ana~3`, `a1b2c3d`; kaydın ayrıntısındaki **Bu kayıtta gözat** (`g`) gezgini o kayıtta açar.
+Komut satırında git'teki gibi `deltax agac [kayıt] [yol]` bir klasörü listeler, `deltax goster kayıt:yol`
+bir dosyayı yazar.
 
 ### Saklama
 
@@ -241,7 +254,8 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax gunluk [-n N] [--tek-satir] [--grafik [--hepsi]] [kayıt]` | `log` (`--oneline`, `--graph`, `--all`) | Kayıt geçmişi; dal ve etiket adları kaydın yanında, `--grafik` ile dallar ve birleştirmeler çizgilerle |
 | `deltax satir-gecmisi yol [kayıt]` | `blame` | Dosyanın her satırını son değiştiren kayıt, yazar ve tarih |
 | `deltax sakla [-m mesaj]`, `sakla liste`, `sakla geri [n]`, `sakla uygula [n]`, `sakla sil [n]` | `stash`, `stash list/pop/apply/drop` | Değişiklikleri sakla (klasör son kayda döner), listele, geri getir |
-| `deltax goster [kayıt]` | `show` | Bir kaydın ayrıntısı ve farkı |
+| `deltax goster [kayıt]`, `deltax goster kayıt:yol` | `show`, `show kayıt:yol` | Bir kaydın ayrıntısı ve farkı; `kayıt:yol` ile bir dosyanın o kayıttaki içeriği (klasörse listesi) |
+| `deltax agac [kayıt] [yol]` | `ls-tree` | Bir klasörün kayıttaki içeriği ve her girdiyi son değiştiren kayıt |
 | `deltax dal [ad [kayıt]]`, `deltax dal -d ad` | `branch` | Dalları listele, oluştur, sil |
 | `deltax gec [-c] dal` | `switch`, `checkout` | Dala geç (`-c`: yeni dal açıp geç) |
 | `deltax birlestir kaynak`, `deltax birlestir --iptal` | `merge`, `merge --abort` | Bir dalı, bir üyeden gelen ucu (`üye/dal`) ya da bir kaydı birleştir; `--iptal` bekleyen birleştirmeden vazgeçer |
@@ -387,7 +401,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
-| 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
+| 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`), kod gezgini (herhangi bir dal, etiket ya da kayıt, girdi başına son kayıt, README; `deltax agac`, `deltax goster kayıt:yol`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
 | 2.0.0 | git gibi: proje kullanıcının kendi klasöründe çalışır (`.gitignore` okunur, dal geçişi izlenmeyen dosyalara dokunmaz); `deltax` komut satırı (durum, fark, kaydet, günlük, dal, geçiş, birleştirme, etiket, saklama, satır geçmişi, kayıt uygulama, tersine çevirme, sıkıştırma, doğrulama); satır düzeyinde üç yönlü birleştirme (diff3), iptal ve uzaktakini alma; Myers farkı (2000 satır sınırı kalktı, ikili dosya tespiti); seçerek kaydetme, etiketler, son kaydı düzeltme, günlük grafiği; kayıtlar yazarın AND kimliğiyle imzalanır (`sign` izni, AND API 3); nesneler sıkıştırılır, durum değişmeyen dosyaları yeniden okumaz |
 | 1.8.0 | Arayüz kipi: AND masaüstünde DeltaX AND'ın bileşenleriyle açılır |
 | 1.7.1 | Durum dosyaları ve çalışma klasörü atomik yazılır: kayıt sırasında çökme ya da elektrik kesilmesi grup, proje ve nesne dosyalarını bozmaz |

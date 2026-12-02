@@ -101,6 +101,12 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewIstek(w)
 	case ekIstekOlustur:
 		return m.viewIstekOlustur()
+	case ekGezgin:
+		return m.viewGezgin(w)
+	case ekGezginDosya:
+		return m.viewGezginDosya()
+	case ekGezginRef:
+		return m.viewGezginRef()
 	case ekProjePaneli:
 		return m.viewProjePaneli(w)
 	case ekDurum:
@@ -171,6 +177,9 @@ var ekranAdlari = map[ekran][]string{
 	ekIstekler:       {dil.K("İstekler")},
 	ekIstek:          {dil.K("İstekler"), dil.K("İstek")},
 	ekIstekOlustur:   {dil.K("İstekler"), dil.K("Yeni istek")},
+	ekGezgin:         {dil.K("Kod")},
+	ekGezginDosya:    {dil.K("Kod"), dil.K("Dosya")},
+	ekGezginRef:      {dil.K("Kod"), dil.K("Dal ya da kayıt")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -178,7 +187,8 @@ func projeEkraniMi(e ekran) bool {
 	switch e {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
-		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur:
+		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
+		ekGezgin, ekGezginDosya, ekGezginRef:
 		return true
 	}
 	return false
@@ -859,7 +869,7 @@ func (m model) viewKayit(w int) (string, []ui.Hint) {
 	}
 	kullanilan := 7 + strings.Count(mesaj, "\n") + 3
 	b.WriteString(pencereli(satirlar, k.idx, m.govdeYuksekligi()-kullanilan) + "\n")
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("b", dil.T("bu kayıttan dal")), ui.H("r", dil.T("tersine çevir")), ui.H("t", dil.T("etiketle")), ui.H("esc", dil.T("günlük"))}
+	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("b", dil.T("bu kayıttan dal")), ui.H("r", dil.T("tersine çevir")), ui.H("t", dil.T("etiketle")), ui.H("g", dil.T("gözat")), ui.H("esc", dil.T("günlük"))}
 }
 
 func (m model) viewDiff() (string, []ui.Hint) {

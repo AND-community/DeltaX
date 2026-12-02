@@ -59,6 +59,9 @@ const (
 	ekIstekler
 	ekIstek
 	ekIstekOlustur
+	ekGezgin
+	ekGezginDosya
+	ekGezginRef
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -400,6 +403,8 @@ type model struct {
 
 	// sorun: sorunlar ekranlarının durumu (bkz. sorun_ekran.go).
 	sorun sorunDurumu
+	// gezgin: kod gezgininin durumu (bkz. gezgin_ekran.go).
+	gezgin gezginDurumu
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
@@ -487,6 +492,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		gonderilenDavetler: davetDefteriniOku(dataDir, time.Now()),
 		imlec:              imleciOku(dataDir),
 		sorun:              yeniSorunDurumu(),
+		gezgin:             yeniGezginDurumu(),
 	}
 }
 
@@ -586,11 +592,15 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		}
 		return []kisayol{{"↑/↓", dil.T("kayıt seç")}, {"enter", dil.T("kaydın ayrıntısı")}, {"/", dil.T("ara")}, {"esc", dil.T("geri")}}
 	case ekKayit:
-		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"r", dil.T("bu kaydı tersine çevir (revert)")}, {"t", dil.T("bu kayda etiket koy")}, {"esc", dil.T("günlüğe dön")}}
+		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"r", dil.T("bu kaydı tersine çevir (revert)")}, {"t", dil.T("bu kayda etiket koy")}, {"g", dil.T("bu kayıttaki dosyalara gözat")}, {"esc", dil.T("günlüğe dön")}}
 	case ekSorunlar:
 		return []kisayol{{"↑/↓", dil.T("sorun seç")}, {"enter", dil.T("sorunu aç")}, {"n", dil.T("yeni sorun")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekSorun:
 		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"y", dil.T("yorum yaz")}, {"x", dil.T("sorunu kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
+	case ekGezgin:
+		return []kisayol{{"↑/↓", dil.T("dosya ya da klasör seç")}, {"enter", dil.T("klasöre gir ya da dosyayı aç")}, {"⌫, ←", dil.T("üst klasöre çık")}, {"t", dil.T("başka bir dal, etiket ya da kayıt")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+	case ekGezginDosya:
+		return []kisayol{{"↑/↓, pgup/pgdn", dil.T("kaydır")}, {"esc", dil.T("klasöre dön")}}
 	case ekIstekler:
 		return []kisayol{{"↑/↓", dil.T("istek seç")}, {"enter", dil.T("isteği aç")}, {"n", dil.T("yeni istek")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekIstek:
@@ -636,6 +646,7 @@ var projeIslemleri = []projeIslemi{
 	{"d", dil.K("Değişiklikler"), dil.K("kaydedilmemiş değişiklikler, farklar, geri alma")},
 	{"c", dil.K("Kaydet (Commit)"), dil.K("çalışma klasörünün anlık görüntüsünü al")},
 	{"l", dil.K("Günlük"), dil.K("kayıt geçmişi ve her kaydın ayrıntısı")},
+	{"g", dil.K("Kod"), dil.K("kayıtlı dosyaları bir dalda, etikette ya da kayıtta gez")},
 	{"b", dil.K("Dallar"), dil.K("dal oluştur, geç, sil")},
 	{"p", dil.K("Gönder (Push)"), dil.K("yeni kayıtları üyelere gönder")},
 	{"m", dil.K("Uzak Dallar (Birleştir)"), dil.K("üyelerden gelen değişiklikleri birleştir")},

@@ -107,7 +107,8 @@ in the list.
 |-----|-------|----------|
 | `d` | Changes | Uncommitted files; `enter` shows the diff, `g` reverts the change (the file goes back to its state in the last commit, a new file is deleted; asks for confirmation), `space` stages or unstages the file, `c` commits, `s` stashes the changes, `p` brings back the latest stash |
 | `c` | Commit | Take a snapshot, write a message and create a new commit; the screen shows what will be committed |
-| `l` | Log | Commits on the active branch; `/` searches by message/author/hash, `enter` shows the **commit details** |
+| `l` | Log | Commits on the active branch; `/` searches by message/author/hash, `enter` shows the **commit details** (`g` browses the files at that commit) |
+| `g` | Code | Browse the committed files of a branch, tag or commit (see Code browser) |
 | `b` | Branches | Lists the branches with their last commits; `enter` switches to a branch, `n` creates a branch, `d` deletes a branch (the active branch can't be deleted; its commits stay in the history) |
 | `p` | Push | Send new commits as an encrypted packet to one member or (`a`) to everyone online; the last commit each member knows is shown |
 | `m` | Remote Branches (Merge) | Tips received from members, with **how many new commits** each has or whether it is "up to date"; `enter` merges three-way |
@@ -185,6 +186,18 @@ branch's tip.
   approvals are dropped: they don't cover the new commits.
 - Like issues, every step is a signed event: approving and merging count only when validly signed by
   a group member, updating only when signed by the author.
+
+### Code browser
+
+Like GitHub's **Code** tab, the code browser shows the project as it was committed, without touching
+the working folder: press `g` in the project panel (the **Code** tab on the desktop). Folders come
+first; next to every entry is the commit that last changed it (for a folder: any file under it) and
+when. `enter` opens a folder or a file (with line numbers; binary and very large files are not shown),
+`⌫` goes up, and the folder's README is shown below the list (on the desktop, on the right). `t` (the
+branch/tag list or **Pick a commit…** on the desktop) switches to another branch, tag or commit —
+e.g. `v1.0`, `ana~3`, `a1b2c3d`; **Browse at this commit** (`g`) in the commit details opens it at that
+commit. On the command line `deltax agac [commit] [path]` lists a folder and `deltax goster
+commit:path` prints a file, as with git.
 
 ### Stashing
 
@@ -300,7 +313,8 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax gunluk [-n N] [--tek-satir] [--grafik [--hepsi]] [commit]` | `log` (`--oneline`, `--graph`, `--all`) | Commit history; branch and tag names next to commits, `--grafik` draws branches and merges |
 | `deltax satir-gecmisi path [commit]` | `blame` | The commit, author and date that last changed each line of a file |
 | `deltax sakla [-m message]`, `sakla liste`, `sakla geri [n]`, `sakla uygula [n]`, `sakla sil [n]` | `stash`, `stash list/pop/apply/drop` | Stash changes (the folder returns to the latest commit), list, bring back |
-| `deltax goster [commit]` | `show` | A commit's details and diff |
+| `deltax goster [commit]`, `deltax goster commit:path` | `show`, `show commit:path` | A commit's details and diff; with `commit:path`, a file's contents at that commit (a folder is listed) |
+| `deltax agac [commit] [path]` | `ls-tree` | A folder's contents at a commit, with the commit that last changed each entry |
 | `deltax dal [name [commit]]`, `deltax dal -d name` | `branch` | List, create, delete branches |
 | `deltax gec [-c] branch` | `switch`, `checkout` | Switch branch (`-c`: create a new branch and switch to it) |
 | `deltax birlestir source`, `deltax birlestir --iptal` | `merge`, `merge --abort` | Merge a branch, a tip from a member (`member/branch`) or a commit; `--abort` gives up a pending merge |
@@ -472,7 +486,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
-| 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
+| 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`), a code browser (any branch, tag or commit, last commit per entry, README; `deltax agac`, `deltax goster commit:path`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
 | 2.0.0 | Like git: a project works in your own folder (`.gitignore` is read, switching branches leaves untracked files alone); the `deltax` command line (status, diff, commit, log, branch, switch, merge, tag, stash, blame, cherry-pick, revert, gc, fsck); line-level three-way merge (diff3), abort and take-remote; Myers diff (2000-line limit gone, binary detection); staging, tags, amend, log graph; commits are signed with the author's AND identity (`sign` permission, AND API 3); objects are compressed, status doesn't re-read unchanged files |
 | 1.8.0 | UI mode: on AND's desktop DeltaX opens with AND's components |
 | 1.7.1 | State files and the working folder are written atomically: a crash or power cut while saving can't corrupt group, project and object files |
