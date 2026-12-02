@@ -119,6 +119,7 @@ func init() {
 		{adlar: []string{"sakla", "stash"}, kullanim: dil.K("[-m <mesaj>] ya da liste, geri [n], uygula [n], sil [n]"), aciklama: dil.K("değişiklikleri saklayıp klasörü son kayda döndürür; geri (pop) saklananı geri getirip siler"), calistir: cliSakla},
 		{adlar: []string{"satir-gecmisi", "blame"}, kullanim: dil.K("<yol> [kayıt]"), aciklama: dil.K("dosyanın her satırını son değiştiren kaydı gösterir"), calistir: cliSatirGecmisi},
 		{adlar: []string{"goster", "show"}, kullanim: dil.K("[kayıt] ya da kayıt:yol"), aciklama: dil.K("bir kaydın ayrıntısını ve farkını gösterir; kayıt:yol bir dosyanın o kayıttaki içeriğini yazar"), calistir: cliGoster},
+		{adlar: []string{"ara", "grep"}, kullanim: dil.K("<metin> [kayıt] [-b] [-E]"), aciklama: dil.K("kayıttaki dosyalarda metin arar (dosya adları dahil); -b büyük/küçük harfe duyarlı, -E düzenli ifade"), calistir: cliAra},
 		{adlar: []string{"agac", "ls-tree"}, kullanim: dil.K("[kayıt] [yol]"), aciklama: dil.K("bir klasörün kayıttaki içeriğini ve her girdiyi son değiştiren kaydı gösterir"), calistir: cliAgac},
 		{adlar: []string{"dal", "branch"}, kullanim: dil.K("[<ad> [kayıt]] [-d <ad>]"), aciklama: dil.K("dalları listeler, oluşturur ya da siler"), calistir: cliDal},
 		{adlar: []string{"etiket", "tag"}, kullanim: dil.K("[<ad> [kayıt] [-m <mesaj>]] [-d <ad>]"), aciklama: dil.K("etiketleri listeler, bir kayda etiket koyar ya da siler"), calistir: cliEtiket},

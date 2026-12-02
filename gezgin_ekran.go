@@ -117,6 +117,7 @@ func (m model) gezginListesi() []gezginGirdisi {
 
 // gezginGirdisiniAc, bir klasöre girer ya da bir dosyayı açar.
 func (m model) gezginGirdisiniAc(g gezginGirdisi) (model, tea.Cmd) {
+	m.arama.sonuctan = false
 	if g.Klasor {
 		m.gezgin.klasor, m.gezgin.dosya, m.gezgin.idx = g.Yol, "", 0
 		m, cmd := m.gezginYukle()
@@ -204,6 +205,11 @@ func (m model) keyGezgin(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, cmd
 		}
+	case "/":
+		m.arama.in.SetValue("")
+		m.arama.in.Focus()
+		m.notice = ""
+		m.ekran = ekGezginAra
 	case "t":
 		m.gezgin.refIn.SetValue(m.gezgin.ref)
 		m.gezgin.refIn.CursorEnd()
@@ -222,6 +228,10 @@ func (m model) keyGezginDosya(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "esc", "q", "backspace":
 		m.ekran = ekGezgin
+		if m.arama.sonuctan {
+			m.ekran = ekGezginSonuc
+		}
+		m.arama.sonuctan = false
 		return m, nil
 	}
 	var cmd tea.Cmd
@@ -262,7 +272,7 @@ func (m model) gezginRefSec(ref string) (tea.Model, tea.Cmd) {
 
 func (m model) viewGezgin(w int) (string, []ui.Hint) {
 	gz := m.gezgin
-	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("aç")), ui.H("⌫", dil.T("üst klasör")), ui.H("t", dil.T("dal, etiket ya da kayıt")), ui.H("esc", dil.T("geri"))}
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("aç")), ui.H("⌫", dil.T("üst klasör")), ui.H("t", dil.T("dal, etiket ya da kayıt")), ui.H("/", dil.T("ara")), ui.H("esc", dil.T("geri"))}
 	if gz.hata != "" {
 		return ui.S.Muted.Render(gz.hata) + "\n", ipuclari
 	}
@@ -372,12 +382,14 @@ func (m model) kodSekmesi(arka ekran) arayuz.Oge {
 	if arka == ekGezginDosya {
 		secilenDosya = gz.dosya
 	}
-	sol := bolum(dil.T("Kod"), araclar,
+	sol := bolum(dil.T("Kod"), araclar, m.aramaFormu(),
 		arayuz.Zengin(arayuz.Parca{Metin: "/" + safe(gz.klasor), Stil: "kod"},
 			arayuz.Parca{Metin: kisa7(gz.kayit) + " " + ilkSatirSafe(gz.commit.Mesaj), Stil: "soluk"}),
 		arayuz.Liste("gezgin", ogeler, arayuz.IleSecili(secilenDosya), arayuz.Aranabilir, arayuz.IleBos(dil.T("Bu klasör boş."))))
 	var sag arayuz.Oge
 	switch {
+	case arka == ekGezginSonuc || arka == ekGezginAra:
+		sag = m.aramaSonucBolmesi()
 	case secilenDosya != "":
 		kart := arayuz.Kart(arayuz.Baslik(3, safe(gz.dosya)))
 		if g, ok := gz.agac[gz.dosya]; ok {

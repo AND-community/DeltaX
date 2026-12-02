@@ -213,6 +213,12 @@ bir klasöre girer ya da bir dosyayı (satır numaralarıyla; ikili ve çok büy
 Komut satırında git'teki gibi `deltax agac [kayıt] [yol]` bir klasörü listeler, `deltax goster kayıt:yol`
 bir dosyayı yazar.
 
+**Arama:** kod gezgininde `/` (masaüstünde **Kod** sekmesindeki arama kutusu) gezilen kaydın dosyalarında
+arar — büyük/küçük harf fark etmez, dosya adları da aranır; ikili dosyalar ve 1 MB'tan büyükler atlanır.
+Bir sonuç seçilince dosya eşleşen satırda açılır. Komut satırında `deltax ara <metin> [kayıt]`, `git grep
+-n` gibi `yol:satır:metin` yazar; `-b` büyük/küçük harfe duyarlı yapar, `-E` düzenli ifade alır; eşleşme
+yoksa çıkış kodu 1'dir.
+
 ### Saklama
 
 Yarım kalmış değişiklikleri kaydetmeden kenara koymak için Değişiklikler'de `s` (masaüstünde **Sakla**) ya da `deltax sakla`: değişiklikler (izlenmeyen yeni dosyalar dahil, yok sayılanlar hariç) saklanır ve klasör son kayda döner — git'in `stash`'i. `p` (**Saklananı geri getir**) ya da `deltax sakla geri` en son saklananı şimdiki son kayda üç yönlü birleştirmeyle uygular ve listeden siler; çakışma olursa işaretler yazılır, saklanan silinmez. Saklananlar dala bağlı değildir ve gönderilmez.
@@ -290,6 +296,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax satir-gecmisi yol [kayıt]` | `blame` | Dosyanın her satırını son değiştiren kayıt, yazar ve tarih |
 | `deltax sakla [-m mesaj]`, `sakla liste`, `sakla geri [n]`, `sakla uygula [n]`, `sakla sil [n]` | `stash`, `stash list/pop/apply/drop` | Değişiklikleri sakla (klasör son kayda döner), listele, geri getir |
 | `deltax goster [kayıt]`, `deltax goster kayıt:yol` | `show`, `show kayıt:yol` | Bir kaydın ayrıntısı ve farkı; `kayıt:yol` ile bir dosyanın o kayıttaki içeriği (klasörse listesi) |
+| `deltax ara metin [kayıt] [-b] [-E]` | `grep` | Bir kaydın dosyalarında arar (`-b` yoksa büyük/küçük harf fark etmez; `-E` düzenli ifade); `yol:satır:metin` yazar |
 | `deltax agac [kayıt] [yol]` | `ls-tree` | Bir klasörün kayıttaki içeriği ve her girdiyi son değiştiren kayıt |
 | `deltax dal [ad [kayıt]]`, `deltax dal -d ad` | `branch` | Dalları listele, oluştur, sil |
 | `deltax gec [-c] dal` | `switch`, `checkout` | Dala geç (`-c`: yeni dal açıp geç) |

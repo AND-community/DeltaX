@@ -68,6 +68,42 @@ func cliAgac(o *cliOturum, args []string) error {
 	return nil
 }
 
+// cliAra: deltax ara <metin> [kayıt] [-b] [-E] — git grep -n gibi "yol:satır:metin"
+// yazar; eşleşme yoksa çıkış kodu 1'dir.
+func cliAra(o *cliOturum, args []string) error {
+	s, kalan, err := secenekleriAyir(args, nil, []string{"-b", "--harf-duyarli", "--case-sensitive", "-E", "--duzenli", "--extended-regexp"})
+	if err != nil {
+		return err
+	}
+	if len(kalan) < 1 || len(kalan) > 2 {
+		return kullanimHatasi{}
+	}
+	ref := ""
+	if len(kalan) == 2 {
+		ref = kalan[1]
+	}
+	_, duyarli := ilkVar(s, "-b", "--harf-duyarli", "--case-sensitive")
+	_, duzenli := ilkVar(s, "-E", "--duzenli", "--extended-regexp")
+	r, err := kodAra(o.dataDir, o.p, ref, kalan[0], aramaSecenekleri{harfDuyarli: duyarli, duzenli: duzenli})
+	if err != nil {
+		return err
+	}
+	for _, e := range r.Sonuclar {
+		if e.Satir == 0 {
+			o.yaz(o.boya(renkMavi, safe(e.Yol)))
+			continue
+		}
+		o.yaz(o.boya(renkMavi, safe(e.Yol)) + ":" + o.boya(renkYesil, fmt.Sprint(e.Satir)) + ":" + safe(e.Metin))
+	}
+	if r.Sinirli {
+		o.yaz(o.boya(renkSoluk, dil.F("(ilk %d gösteriliyor)", aramaSiniri)))
+	}
+	if len(r.Sonuclar) == 0 {
+		return errSessiz
+	}
+	return nil
+}
+
 // cliDosyaGoster, deltax goster kayıt:yol — dosyanın o kayıttaki içeriğini
 // yazar (klasörse içeriğini listeler).
 func cliDosyaGoster(o *cliOturum, arg string) error {

@@ -66,6 +66,8 @@ const (
 	ekSurum
 	ekSurumOlustur
 	ekEtkinlik
+	ekGezginAra
+	ekGezginSonuc
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -417,6 +419,8 @@ type model struct {
 	// grup panelinde projelerin yeni etkinlik sayıları (bkz. gorulen.go).
 	gorulen   gorulenKayit
 	projeYeni map[string]int
+	// arama: kod gezginindeki arama (bkz. arama_ekran.go).
+	arama aramaDurumu
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
@@ -506,6 +510,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		sorun:              yeniSorunDurumu(),
 		gezgin:             yeniGezginDurumu(),
 		surum:              yeniSurumDurumu(),
+		arama:              yeniAramaDurumu(),
 	}
 }
 
@@ -611,7 +616,9 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 	case ekSorun:
 		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"y", dil.T("yorum yaz")}, {"x", dil.T("sorunu kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekGezgin:
-		return []kisayol{{"↑/↓", dil.T("dosya ya da klasör seç")}, {"enter", dil.T("klasöre gir ya da dosyayı aç")}, {"⌫, ←", dil.T("üst klasöre çık")}, {"t", dil.T("başka bir dal, etiket ya da kayıt")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+		return []kisayol{{"↑/↓", dil.T("dosya ya da klasör seç")}, {"enter", dil.T("klasöre gir ya da dosyayı aç")}, {"⌫, ←", dil.T("üst klasöre çık")}, {"t", dil.T("başka bir dal, etiket ya da kayıt")}, {"/", dil.T("bu kayıttaki dosyalarda ara")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+	case ekGezginSonuc:
+		return []kisayol{{"↑/↓", dil.T("sonuç seç")}, {"enter", dil.T("dosyayı eşleşen satırda aç")}, {"/", dil.T("yeni arama")}, {"esc", dil.T("gezgine dön")}}
 	case ekGezginDosya:
 		return []kisayol{{"↑/↓, pgup/pgdn", dil.T("kaydır")}, {"esc", dil.T("klasöre dön")}}
 	case ekEtkinlik:

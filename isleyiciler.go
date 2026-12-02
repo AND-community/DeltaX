@@ -115,6 +115,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.gezginSonGeldi(msg)
 	case etkinlikSonucu:
 		return m.etkinlikGeldi(msg)
+	case aramaSonucuMsg:
+		return m.aramaGeldi(msg)
 	case birlestirSonucu:
 		return m.birlestirmeBitti(msg)
 	case grupCikKapatSonucu:
@@ -755,6 +757,8 @@ func (m model) girdiyeIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.istekGirdisineIlet(msg)
 	case ekGezginRef:
 		m.gezgin.refIn, cmd = m.gezgin.refIn.Update(msg)
+	case ekGezginAra:
+		m.arama.in, cmd = m.arama.in.Update(msg)
 	case ekSurumOlustur:
 		return m.surumGirdisineIlet(msg)
 	case ekGezginDosya:

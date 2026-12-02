@@ -236,6 +236,12 @@ e.g. `v1.0`, `ana~3`, `a1b2c3d`; **Browse at this commit** (`g`) in the commit d
 commit. On the command line `deltax agac [commit] [path]` lists a folder and `deltax goster
 commit:path` prints a file, as with git.
 
+**Search:** `/` in the code browser (the search box in the **Code** tab on the desktop) searches the
+files of the commit being browsed — case-insensitive, file names included; binary files and files over
+1 MB are skipped. Picking a result opens the file at the matching line. On the command line, `deltax ara
+<text> [commit]` prints `path:line:text` like `git grep -n`; `-b` makes it case-sensitive, `-E` takes a
+regular expression, and the exit code is 1 when nothing matches.
+
 ### Stashing
 
 To put unfinished changes aside without committing them, press `s` under Changes (**Stash** on the
@@ -351,6 +357,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax satir-gecmisi path [commit]` | `blame` | The commit, author and date that last changed each line of a file |
 | `deltax sakla [-m message]`, `sakla liste`, `sakla geri [n]`, `sakla uygula [n]`, `sakla sil [n]` | `stash`, `stash list/pop/apply/drop` | Stash changes (the folder returns to the latest commit), list, bring back |
 | `deltax goster [commit]`, `deltax goster commit:path` | `show`, `show commit:path` | A commit's details and diff; with `commit:path`, a file's contents at that commit (a folder is listed) |
+| `deltax ara text [commit] [-b] [-E]` | `grep` | Search the files of a commit (case-insensitive unless `-b`; `-E` regular expression); prints `path:line:text` |
 | `deltax agac [commit] [path]` | `ls-tree` | A folder's contents at a commit, with the commit that last changed each entry |
 | `deltax dal [name [commit]]`, `deltax dal -d name` | `branch` | List, create, delete branches |
 | `deltax gec [-c] branch` | `switch`, `checkout` | Switch branch (`-c`: create a new branch and switch to it) |

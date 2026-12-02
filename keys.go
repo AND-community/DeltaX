@@ -106,6 +106,10 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keySurumOlustur(msg)
 	case ekEtkinlik:
 		return m.keyEtkinlik(msg)
+	case ekGezginAra:
+		return m.keyGezginAra(msg)
+	case ekGezginSonuc:
+		return m.keyGezginSonuc(msg)
 	}
 	return m, nil
 }
