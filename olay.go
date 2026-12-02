@@ -343,7 +343,9 @@ func olayUygula(k *Konu, ok olayKaydi, g Grup) bool {
 		}
 		return true
 	case olayOnay:
-		if k.Tur != olayIstek || k.Durum != durumAcik || !imzali || !g.uyeMi(o.YazarPeer) || o.YazarPeer == k.YazarPeer {
+		// İmzasız isteğin açanı doğrulanamaz: onay sayılsaydı açan kendi
+		// isteğini onaylayabilirdi.
+		if k.Tur != olayIstek || k.Durum != durumAcik || !imzali || k.Imza != imzaGecerli || !g.uyeMi(o.YazarPeer) || o.YazarPeer == k.YazarPeer {
 			return false
 		}
 		for _, p := range k.Onaylayanlar {
@@ -446,6 +448,8 @@ func konuOlayiDenetle(k Konu, g Grup, peer string, o Olay) error {
 	switch {
 	case o.Tur == olayKapat || o.Tur == olayYenidenAc:
 		return errors.New(dil.T("bunu yalnızca konuyu açan, grubun kurucusu ya da bir yönetici yapabilir"))
+	case o.Tur == olayOnay && k.Imza != imzaGecerli:
+		return errors.New(dil.T("imzasız bir istek onaylanamaz: açanı doğrulanamıyor"))
 	case o.Tur == olayOnay && peer == k.YazarPeer:
 		return errors.New(dil.T("kendi isteğini onaylayamazsın"))
 	case o.Tur == olayOnay && slices.Contains(k.Onaylayanlar, peer):

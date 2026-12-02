@@ -425,7 +425,10 @@ func (m model) viewIstek(w int) (string, []ui.Hint) {
 	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("kaydır")), ui.H("f", dil.T("fark")), ui.H("y", dil.T("yorum yaz"))}
 	switch k.Durum {
 	case durumAcik:
-		ipuclari = append(ipuclari, ui.H("o", dil.T("onayla")), ui.H("l", dil.T("satıra yorum")), ui.H("b", dil.T("birleştir")), ui.H("x", dil.T("kapat")))
+		if m.onaylayabilirMi(k) {
+			ipuclari = append(ipuclari, ui.H("o", dil.T("onayla")))
+		}
+		ipuclari = append(ipuclari, ui.H("l", dil.T("satıra yorum")), ui.H("b", dil.T("birleştir")), ui.H("x", dil.T("kapat")))
 	case durumKapali:
 		ipuclari = append(ipuclari, ui.H("x", dil.T("yeniden aç")))
 	}
@@ -478,6 +481,12 @@ func (m model) isteklerSekmesi(arka ekran) arayuz.Oge {
 	return arayuz.Bolunmus(sol, m.istekAyrintisi(k))
 }
 
+// onaylayabilirMi, bu kullanıcının k isteğini şimdi onaylayabilmesidir (bkz.
+// konuOlayiDenetle): açık, imzalı, başkasının ve henüz onaylamadığı bir istek.
+func (m model) onaylayabilirMi(k Konu) bool {
+	return konuOlayiDenetle(k, m.grup(), m.identity.PeerID, Olay{Tur: olayOnay}) == nil
+}
+
 // istekAyrintisi, masaüstünde bir isteğin sağ bölmesidir.
 func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 	g := m.grup()
@@ -497,14 +506,12 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 	if kapanacak := kapatacagiSorunlar(m.sorun.konular, oz.kayitlar); len(kapanacak) > 0 && k.Durum == durumAcik {
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(dil.F("Birleşince kapanacak sorunlar: %s", safe(konuListesiMetni(kapanacak))), arayuz.IleStil("iyi")))
 	}
-	benimMi := k.YazarPeer == m.identity.PeerID
-	onayladim := slices.Contains(k.Onaylayanlar, m.identity.PeerID)
 	acik := k.Durum == durumAcik
 	hedefte := p.AktifDal == k.HedefDal
 	dugmeler := []arayuz.Oge{
 		arayuz.Dugme("istekBirlestir", dil.T("Birleştir"), arayuz.Birincil, arayuz.IleIkon("tamam"),
 			arayuz.DevreDisiIse(!acik || oz.eksik || !hedefte || m.pending)),
-		arayuz.Dugme("istekOnayla", dil.T("Onayla"), arayuz.Hayalet, arayuz.IleIkon("imza"), arayuz.DevreDisiIse(!acik || benimMi || onayladim)),
+		arayuz.Dugme("istekOnayla", dil.T("Onayla"), arayuz.Hayalet, arayuz.IleIkon("imza"), arayuz.DevreDisiIse(!m.onaylayabilirMi(k))),
 	}
 	switch k.Durum {
 	case durumAcik:

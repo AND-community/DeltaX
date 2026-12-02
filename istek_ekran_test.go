@@ -38,7 +38,9 @@ func ornekIstekEkle(t *testing.T, m model) string {
 // onay ve birleştirme; yeni istek formu ve çevrimiçi üyeye gönderim.
 func TestIstekEkrani(t *testing.T) {
 	m, _, _ := ornekProje(t, 120, 40)
-	ornekIstekEkle(t, m) // ayşe'nin isteği (imzalayıcı kurulmadan: imzasız)
+	// ayşe'nin isteği ayşe'nin imzasıyla: imzasız istek onaylanamaz.
+	testImzalayicisi(t)
+	ornekIstekEkle(t, m)
 	peerID := testImzalayicisi(t)
 	m.identity.PeerID = peerID
 	g := *m.aktifGrup

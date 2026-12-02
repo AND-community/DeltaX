@@ -200,3 +200,29 @@ func TestIstekKayitlariPaketleGider(t *testing.T) {
 		t.Errorf("ikinci gönderim %d nesne, %v", n, err)
 	}
 }
+
+// TestImzasizIstekOnaylanamaz: imzasız isteğin açanı doğrulanamaz; onay
+// sayılsaydı açan kendi isteğini onaylayabilirdi.
+func TestImzasizIstekOnaylanamaz(t *testing.T) {
+	dataDir, p, kurucu, _, _ := istekKur(t)
+	g, _ := grupOku(dataDir, p.GrupID)
+	if _, err := istekAc(dataDir, p.ID, g, "İmzasız", "", "ozellik", "ana", "kurucu"); err != nil {
+		t.Fatal(err)
+	}
+	k := tekKonu(t, dataDir, p.ID, g)
+	if k.Imza == imzaGecerli || k.YazarPeer != "" {
+		t.Fatalf("istek imzasız olmalı: %+v", k)
+	}
+	kurucu.olarak(t, func() {
+		if _, err := konuyaOlayEkle(dataDir, p.ID, g, k, kurucu.peerID, Olay{Tur: olayOnay, Yazar: "kurucu"}); err == nil || !strings.Contains(err.Error(), "imzasız") {
+			t.Errorf("imzasız istek onaylandı: %v", err)
+		}
+		// Ön denetimi atlayan (eski sürümden gelen) imzalı onay da sayılmaz.
+		if _, err := olayEkle(dataDir, p.ID, Olay{Tur: olayOnay, Hedef: k.ID, Yazar: "kurucu"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if k := tekKonu(t, dataDir, p.ID, g); len(k.Onaylayanlar) != 0 {
+		t.Errorf("onaylar %v", k.Onaylayanlar)
+	}
+}
