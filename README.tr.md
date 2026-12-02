@@ -104,6 +104,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `s` | Sorunlar | Projenin hata ve istek kayıtları: `n` yenisini açar, `enter` yorumlarıyla gösterir, `y` yorum yazar, `x` kapatır ya da yeniden açar (bkz. Sorunlar) |
 | `i` | Birleştirme İstekleri | Bir dalı incelet ve birleştir: `n` istek açar, `enter` kayıtlarını, değişen dosyalarını ve yorumlarını gösterir, `f` bütün farkı, `o` onaylar, `b` etkin dala birleştirir, `x` kapatır ya da yeniden açar (bkz. Birleştirme istekleri) |
 | `v` | Sürümler | Bir etikete notlu sürüm yayınla; `enter` notlarını ve önceki sürümden bu yana kayıtları gösterir, `a` kaynak kodunu .zip olarak yazar, `g` gözatar, `e` düzenler, `x` siler (bkz. Sürümler) |
+| `a` | Etkinlik | Katkıda bulunanlar, son 12 haftanın haftalık kayıtları ve son kayıt, sorun, istek ve sürümlerden oluşan akış (bkz. Etkinlik) |
 | `f` | Dosyalar (Düzenle) | AND'dan çıkmadan dosya oluştur/düzenle/sil (gömülü metin düzenleyici) |
 | `o` | Çalışma Klasörünü Aç | Projenin dosyalarının bulunduğu klasörü sistem dosya yöneticisinde aç |
 | `w` | Çalışma Klasörünü Değiştir | Projeyi kendi seçtiğin bir klasöre bağla (bkz. Çalışma klasörü) |
@@ -180,6 +181,15 @@ açar. `deltax arsiv [kayıt]` herhangi bir kaydı aynı biçimde yazar (git'tek
 Sürümler sorunlar gibi imzalı olaylardır ve kayıtlarıyla birlikte paketlerle gider. Yalnızca grup üyeleri
 yayınlayabilir; sürümü yayınlayan, kurucu ve yöneticiler düzenleyebilir (aynı etiketi yeniden yayınlar)
 ya da silebilir — sürümü silmek etiketi ve kayıtları silmez.
+
+### Etkinlik
+
+GitHub'daki **Insights** gibi etkinlik sayfası (proje panelinde `a`, masaüstünde **Etkinlik** sekmesi, komut
+satırında `deltax etkinlik`) projeyi yerel depodan özetler: kayıt, katkıda bulunan, dal, etiket, sürüm ve
+açık sorun/istek sayıları; her katkıda bulunanın kayıtları, değiştirdiği dosyalar ve ilk/son kaydı (imzalı
+kayıtlar yazarın Peer ID'sine göre sayılır ve ✓ ile işaretlenir, imzasızlar ada göre); son 12 haftanın
+haftalık kayıt sayıları çubuk grafik olarak; ve son kayıtlar, sorun ve istek adımları ile sürümlerden
+oluşan bir akış. Akışta yalnızca imza ve yetki denetiminden geçen sorun/istek adımları görünür.
 
 ### Kod gezgini
 
@@ -283,6 +293,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no -m metin`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı) birleştirir, kapatır, yeniden açar |
 | `deltax surum`, `surum yayinla etiket [kayıt] [-t başlık] [-m notlar]`, `surum goster etiket`, `surum arsiv etiket [-o klasör]`, `surum sil etiket` | `release` (`list`, `create`, `show`, `download`, `delete`) | Sürümler: listeler, yayınlar ya da düzenler (notlar boşsa önceki sürümden bu yana kayıtlardan), önceki sürümden bu yana kayıtlarla gösterir, kaynak kodunu .zip olarak yazar, siler (etiket kalır) |
 | `deltax arsiv [kayıt] [-o klasör]` | `archive` | Bir kaydın dosyalarını .zip arşivi olarak yazar |
+| `deltax etkinlik` | `activity` | Katkıda bulunanlar, haftalık kayıtlar ve son etkinlik |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
 | `deltax yardim [komut]` | `help` | Yardım |
 
@@ -418,7 +429,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
-| 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`), kod gezgini (herhangi bir dal, etiket ya da kayıt, girdi başına son kayıt, README; `deltax agac`, `deltax goster kayıt:yol`) ve sürümler (etiket + önceki sürümden bu yana kayıtlardan oluşan notlar, kaynak kodu .zip; `deltax surum`, `deltax arsiv`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
+| 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`), kod gezgini (herhangi bir dal, etiket ya da kayıt, girdi başına son kayıt, README; `deltax agac`, `deltax goster kayıt:yol`), sürümler (etiket + önceki sürümden bu yana kayıtlardan oluşan notlar, kaynak kodu .zip; `deltax surum`, `deltax arsiv`) ve etkinlik sayfası (katkıda bulunanlar, haftalık kayıtlar, son etkinlik; `deltax etkinlik`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
 | 2.0.0 | git gibi: proje kullanıcının kendi klasöründe çalışır (`.gitignore` okunur, dal geçişi izlenmeyen dosyalara dokunmaz); `deltax` komut satırı (durum, fark, kaydet, günlük, dal, geçiş, birleştirme, etiket, saklama, satır geçmişi, kayıt uygulama, tersine çevirme, sıkıştırma, doğrulama); satır düzeyinde üç yönlü birleştirme (diff3), iptal ve uzaktakini alma; Myers farkı (2000 satır sınırı kalktı, ikili dosya tespiti); seçerek kaydetme, etiketler, son kaydı düzeltme, günlük grafiği; kayıtlar yazarın AND kimliğiyle imzalanır (`sign` izni, AND API 3); nesneler sıkıştırılır, durum değişmeyen dosyaları yeniden okumaz |
 | 1.8.0 | Arayüz kipi: AND masaüstünde DeltaX AND'ın bileşenleriyle açılır |
 | 1.7.1 | Durum dosyaları ve çalışma klasörü atomik yazılır: kayıt sırasında çökme ya da elektrik kesilmesi grup, proje ve nesne dosyalarını bozmaz |

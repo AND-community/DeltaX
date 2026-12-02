@@ -65,6 +65,7 @@ const (
 	ekSurumler
 	ekSurum
 	ekSurumOlustur
+	ekEtkinlik
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -410,6 +411,8 @@ type model struct {
 	gezgin gezginDurumu
 	// surum: sürüm ekranlarının durumu (bkz. surum_ekran.go).
 	surum surumDurumu
+	// etkinlik: etkinlik sayfasının durumu (bkz. etkinlik_ekran.go).
+	etkinlik etkinlikDurumu
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
@@ -607,6 +610,8 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		return []kisayol{{"↑/↓", dil.T("dosya ya da klasör seç")}, {"enter", dil.T("klasöre gir ya da dosyayı aç")}, {"⌫, ←", dil.T("üst klasöre çık")}, {"t", dil.T("başka bir dal, etiket ya da kayıt")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekGezginDosya:
 		return []kisayol{{"↑/↓, pgup/pgdn", dil.T("kaydır")}, {"esc", dil.T("klasöre dön")}}
+	case ekEtkinlik:
+		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekSurumler:
 		return []kisayol{{"↑/↓", dil.T("sürüm seç")}, {"enter", dil.T("sürümü aç")}, {"n", dil.T("yeni sürüm")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekSurum:
@@ -668,6 +673,7 @@ var projeIslemleri = []projeIslemi{
 	{"s", dil.K("Sorunlar"), dil.K("hata ve istek kayıtları: aç, yorumla, kapat")},
 	{"i", dil.K("Birleştirme İstekleri"), dil.K("bir dalın değişikliklerini incelet, onaylat, birleştir")},
 	{"v", dil.K("Sürümler"), dil.K("etiketlere notlu sürüm yayınla, kaynak kodunu arşivle")},
+	{"a", dil.K("Etkinlik"), dil.K("katkıda bulunanlar, haftalık kayıtlar, son etkinlik")},
 	{"f", dil.K("Dosyalar (Düzenle)"), dil.K("AND'dan çıkmadan dosya düzenle")},
 	{"o", dil.K("Çalışma Klasörünü Aç"), dil.K("dosya yöneticisinde aç")},
 	{"w", dil.K("Çalışma Klasörünü Değiştir"), dil.K("projeyi kendi klasörüne bağla")},

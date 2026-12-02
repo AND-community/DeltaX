@@ -153,6 +153,9 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	if y, c, islendi := m.surumOlayi(o); islendi {
 		return y, c
 	}
+	if y, c, islendi := m.etkinlikOlayi(o); islendi {
+		return y, c
+	}
 	switch o.ID {
 	case "yolGrup":
 		m.notice, m.ekran = "", ekGrupPaneli

@@ -116,6 +116,7 @@ in the list.
 | `s` | Issues | The project's bug reports and requests: `n` opens one, `enter` shows it with its comments, `y` comments, `x` closes or reopens it (see Issues) |
 | `i` | Pull Requests | Get a branch reviewed and merged: `n` opens a request, `enter` shows its commits, changed files and comments, `f` the whole diff, `o` approves, `b` merges into the active branch, `x` closes or reopens (see Pull requests) |
 | `v` | Releases | Publish a release for a tag with notes; `enter` shows its notes and commits since the previous release, `a` writes the source code as a .zip, `g` browses it, `e` edits, `x` deletes (see Releases) |
+| `a` | Activity | Contributors, commits per week over the last 12 weeks and a feed of recent commits, issues, pull requests and releases (see Activity) |
 | `f` | Files (Edit) | Create/edit/delete files without leaving AND (built-in text editor) |
 | `o` | Open Working Folder | Open the folder with the project's files in the system file manager |
 | `w` | Change Working Folder | Link the project to a folder of your choice (see Working folder) |
@@ -202,6 +203,16 @@ way (git's `archive`).
 Releases are signed events like issues and travel with the packets together with their commits. Only
 group members can publish; whoever published a release, the founder and the admins can edit (publish
 the same tag again) or delete it — deleting a release keeps the tag and the commits.
+
+### Activity
+
+Like GitHub's **Insights**, the activity page (`a` in the project panel, the **Activity** tab on the desktop,
+`deltax etkinlik` on the command line) sums up the project from the local repository: commits,
+contributors, branches, tags, releases and open issues/pull requests; every contributor with their
+commits, changed files and first/last commit (signed commits are counted by the author's Peer ID and
+marked ✓, unsigned ones by name); commits per week over the last 12 weeks as a bar chart; and a feed of
+recent commits, issue and pull request steps and releases. Only issue and pull request steps that
+passed the signature/permission checks appear in the feed.
 
 ### Code browser
 
@@ -343,6 +354,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no -m text`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch), close, reopen |
 | `deltax surum`, `surum yayinla tag [commit] [-t title] [-m notes]`, `surum goster tag`, `surum arsiv tag [-o folder]`, `surum sil tag` | `release` (`list`, `create`, `show`, `download`, `delete`) | Releases: list, publish or edit (notes from the commits since the previous release when empty), show with the commits since the previous release, write the source code as a .zip, delete (the tag stays) |
 | `deltax arsiv [commit] [-o folder]` | `archive` | Write a commit's files as a .zip archive |
+| `deltax etkinlik` | `activity` | Contributors, commits per week and recent activity |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
 | `deltax yardim [command]` | `help` | Help |
 
@@ -504,7 +516,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
-| 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`), a code browser (any branch, tag or commit, last commit per entry, README; `deltax agac`, `deltax goster commit:path`) and releases (tag + notes generated from the commits since the previous release, source code .zip; `deltax surum`, `deltax arsiv`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
+| 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`), a code browser (any branch, tag or commit, last commit per entry, README; `deltax agac`, `deltax goster commit:path`), releases (tag + notes generated from the commits since the previous release, source code .zip; `deltax surum`, `deltax arsiv`) and an activity page (contributors, weekly commits, recent activity; `deltax etkinlik`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
 | 2.0.0 | Like git: a project works in your own folder (`.gitignore` is read, switching branches leaves untracked files alone); the `deltax` command line (status, diff, commit, log, branch, switch, merge, tag, stash, blame, cherry-pick, revert, gc, fsck); line-level three-way merge (diff3), abort and take-remote; Myers diff (2000-line limit gone, binary detection); staging, tags, amend, log graph; commits are signed with the author's AND identity (`sign` permission, AND API 3); objects are compressed, status doesn't re-read unchanged files |
 | 1.8.0 | UI mode: on AND's desktop DeltaX opens with AND's components |
 | 1.7.1 | State files and the working folder are written atomically: a crash or power cut while saving can't corrupt group, project and object files |

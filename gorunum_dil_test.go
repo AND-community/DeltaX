@@ -56,6 +56,7 @@ func TestGorunum_HerDilde(t *testing.T) {
 				"surum":         bas(t, m, "v", "enter"),
 				"surum-yeni":    bas(t, m, "v", "n"),
 				"surum-yardim":  bas(t, m, "v", "enter", "?"),
+				"etkinlik":      bas(t, m, "a"),
 				"grup":          grup,
 				"davet":         bas(t, grup, "i"),
 				"yoneticiler":   bas(t, grup, "y"),

@@ -104,6 +104,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keySurum(msg)
 	case ekSurumOlustur:
 		return m.keySurumOlustur(msg)
+	case ekEtkinlik:
+		return m.keyEtkinlik(msg)
 	}
 	return m, nil
 }
@@ -619,6 +621,9 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 		return mm, cmd
 	case "v":
 		m = m.surumleriAc()
+	case "a":
+		mm, cmd := m.etkinligiAc()
+		return mm, cmd
 	case "w":
 		m.klasorIn.SetValue(p.CalismaYolu)
 		m.klasorIn.CursorEnd()

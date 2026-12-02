@@ -113,6 +113,8 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewSurum(w)
 	case ekSurumOlustur:
 		return m.viewSurumOlustur()
+	case ekEtkinlik:
+		return m.viewEtkinlik(w)
 	case ekProjePaneli:
 		return m.viewProjePaneli(w)
 	case ekDurum:
@@ -189,6 +191,7 @@ var ekranAdlari = map[ekran][]string{
 	ekSurumler:       {dil.K("Sürümler")},
 	ekSurum:          {dil.K("Sürümler"), dil.K("Sürüm")},
 	ekSurumOlustur:   {dil.K("Sürümler"), dil.K("Yayınla")},
+	ekEtkinlik:       {dil.K("Etkinlik")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -197,7 +200,7 @@ func projeEkraniMi(e ekran) bool {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
 		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
-		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur:
+		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik:
 		return true
 	}
 	return false

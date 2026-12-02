@@ -449,6 +449,7 @@ func TestArayuz_HerDilde(t *testing.T) {
 			"surumler":      bas(t, m, "v"),
 			"surum":         bas(t, m, "v", "enter"),
 			"surum-yeni":    bas(t, m, "v", "n"),
+			"etkinlik":      bas(t, m, "a"),
 			"grup":          grup,
 			"davet":         bas(t, grup, "i"),
 			"yoneticiler":   bas(t, grup, "y"),

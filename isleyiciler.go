@@ -112,6 +112,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.istekBirlesti(msg)
 	case gezginSonSonucu:
 		return m.gezginSonGeldi(msg)
+	case etkinlikSonucu:
+		return m.etkinlikGeldi(msg)
 	case birlestirSonucu:
 		return m.birlestirmeBitti(msg)
 	case grupCikKapatSonucu:
