@@ -153,6 +153,11 @@ değişikliklerinden oluşan bir zaman çizelgesi vardır; listede önce açık 
   (`ana`) girince sorun bir sonraki kayıt ya da birleştirmeden sonra kapanır; zaman çizelgesi kaydı
   gösterir. Bunu her grup üyesi yapabilir: her üye kaydın gerçekten o sorunu andığını kendi deposunda
   denetler. Bir istek, birleşince kapatacağı sorunları da gösterir.
+- **Bildirimler:** bir üyenin sorunu, isteği, yorumu, onayı ya da sürümü gelince DeltaX kimin ne yaptığını
+  söyler (masaüstünde AND'ın köşe bildirimi olarak da). Görmediğin etkinliği olan sorun, istek ve sürümler
+  **yeni** işareti alır; Sorunlar, İstekler ve Sürümler sekmeleri bunları sayar, grup panelindeki proje
+  listesi "N yeni" gösterir. Açtığında görülmüş sayılır; kendi etkinliğin hiçbir zaman yeni sayılmaz.
+  Neyi gördüğün proje başına `GORULEN.json`'da tutulur.
 
 ### Birleştirme istekleri
 
@@ -348,6 +353,7 @@ Tüm veriler `AND_DATA_DIR/DeltaX/` altında yerel olarak saklanır — hiçbir 
 DeltaX/
   gruplar/<grupID>.json
   projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, istek uçları ve sorun olayları, bağlı çalışma klasörünün yolu)
+  projeler/<projeID>/GORULEN.json    (her sorun, istek ve sürümü en son ne zaman gördüğün; "yeni" işaretleri için)
   projeler/<projeID>/OLAYLAR.json    (sorun, istek ve sürüm olaylarının hash'leri, geliş sırasıyla; olayların kendisi nesne deposundadır)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu, zlib ile sıkıştırılmış)
   projeler/<projeID>/DURUM_ONBELLEK.json (dosya boyutu/zamanı → hash önbelleği; silinirse yeniden oluşur)

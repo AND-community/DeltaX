@@ -182,6 +182,9 @@ func (m model) grupGorunumu() (sol, sag []arayuz.Oge) {
 			o.Alt = ilkSatirSafe(k.Commit.Mesaj)
 			o.Sag = k.Commit.TS.Format(zamanBicimi)
 		}
+		if n := m.projeYeni[p.ID]; n > 0 {
+			o.Rozetler = []arayuz.Rozet{{Metin: dil.F("%d yeni", n), Renk: "uyari"}}
+		}
 		projeler = append(projeler, o)
 	}
 	yeni := arayuz.Dugme("yeniProje", dil.T("Yeni proje"), arayuz.Hayalet, arayuz.IleIkon("arti"))

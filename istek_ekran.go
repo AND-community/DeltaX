@@ -50,16 +50,6 @@ func (m model) istekler() []Konu {
 	return out
 }
 
-func (m model) acikIstekSayisi() int {
-	n := 0
-	for _, k := range m.istekler() {
-		if k.Durum == durumAcik {
-			n++
-		}
-	}
-	return n
-}
-
 // istekleriAc, İstekler ekranını açar (proje panelindeki i).
 func (m model) istekleriAc() model {
 	m = m.konulariYukle()
@@ -74,7 +64,7 @@ func (m model) istegiAc(id string) model {
 	m = m.istekOzetiniYenile()
 	m.notice = ""
 	m.ekran = ekIstek
-	return m
+	return m.acikOgeyiGorulduSay()
 }
 
 // istekOzetiniYenile, açık isteğin özetini (kayıtlar, dosyalar) yeniden çıkarır.
@@ -343,11 +333,13 @@ func (m model) viewIstekler(w int) (string, []ui.Hint) {
 		if n := len(k.Onaylayanlar); n > 0 {
 			ek += " · " + dil.F("%d onay", n)
 		}
-		satirlar[i] = ui.Row(w, i == m.sorun.istekIdx,
-			ui.Seg{Text: konuNo(k.ID) + "  ", Color: ui.P.Accent, Fixed: true},
-			ui.Seg{Text: sutun(durumAdi(k.Durum), durumW) + "  ", Color: durumRengiP(k.Durum), Fixed: true},
-			ui.Seg{Text: safe(k.Baslik), Bold: true},
-			ui.M(ek))
+		segs := []ui.Seg{{Text: konuNo(k.ID) + "  ", Color: ui.P.Accent, Fixed: true},
+			{Text: sutun(durumAdi(k.Durum), durumW) + "  ", Color: durumRengiP(k.Durum), Fixed: true},
+			{Text: safe(k.Baslik), Bold: true}}
+		if konuYeniMi(k, m.gorulen, m.kendiUye()) {
+			segs = append(segs, ui.Seg{Text: "  ● " + dil.T("yeni"), Color: ui.P.Warning, Fixed: true})
+		}
+		satirlar[i] = ui.Row(w, i == m.sorun.istekIdx, append(segs, ui.M(ek))...)
 	}
 	return pencereli(satirlar, m.sorun.istekIdx, m.govdeYuksekligi()) + "\n", ipuclari
 }
@@ -447,8 +439,12 @@ func (m model) isteklerSekmesi(arka ekran) arayuz.Oge {
 		if n := len(i.Onaylayanlar); n > 0 {
 			alt += " · " + dil.F("%d onay", n)
 		}
-		ogeler = append(ogeler, arayuz.ListeOgesi{ID: i.ID, Baslik: safe(i.Baslik), Ikon: "yanitla", Alt: alt,
-			Sag: i.Son.Local().Format(zamanBicimi), Rozetler: []arayuz.Rozet{durumRozeti(i.Durum)}})
+		o := arayuz.ListeOgesi{ID: i.ID, Baslik: safe(i.Baslik), Ikon: "yanitla", Alt: alt,
+			Sag: i.Son.Local().Format(zamanBicimi), Rozetler: []arayuz.Rozet{durumRozeti(i.Durum)}}
+		if konuYeniMi(i, m.gorulen, m.kendiUye()) {
+			o.Rozetler = append(o.Rozetler, arayuz.Rozet{Metin: dil.T("yeni"), Renk: "uyari"})
+		}
+		ogeler = append(ogeler, o)
 	}
 	sol := bolum(dil.T("Birleştirme istekleri"), []arayuz.Oge{arayuz.Dugme("yeniIstek", dil.T("Yeni istek"), arayuz.Hayalet, arayuz.IleIkon("arti"))},
 		arayuz.Liste("istekler", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir,

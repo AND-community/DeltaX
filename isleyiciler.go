@@ -33,7 +33,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch yeni.ekran {
 	case ekProjePaneli:
 		if yeni.aktifProje != nil {
-			yeni = yeni.projeyiTazele()
+			yeni = yeni.projeyiTazele().konulariYukle().surumleriYukle()
 			ozet := projeOzetiCmd(yeni.dataDir, *yeni.aktifProje, yeni.calismaDir())
 			if yeni.arayuzKipi && !yeni.pending && !yeni.isErr {
 				// Arayüzde proje paneli ayrı bir ekran değildir: son sekme açılır.
@@ -44,6 +44,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case ekGrupPaneli:
 		yeni.projeSonKayit = sonKayitlari(yeni.dataDir, yeni.projeler)
+		yeni = yeni.projeYenileriHesapla()
 	case ekAnaMenu:
 		yeni.gruplar = gruplariListele(yeni.dataDir)
 		return yeni, tea.Batch(cmd, sonKayitlarCmd(yeni.dataDir))
@@ -187,6 +188,7 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		return m, filePollCmdAfter(m.client)
 	}
+	var bildirimler []tea.Cmd
 	for _, fm := range msg.msgs {
 		if !strings.HasPrefix(filepath.Base(fm.Filename), "projeag-") {
 			continue
@@ -206,21 +208,29 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			if manifest.AlinanOlay > 0 || istekEkraniMi(m.ekran) {
 				m = m.konulariYukle()
 			}
-			if manifest.AlinanOlay > 0 && surumEkraniMi(m.ekran) {
-				m = m.surumleriYukle()
+			if manifest.AlinanOlay > 0 {
+				m = m.surumleriYukle().acikOgeyiGorulduSay()
 			}
 		}
-		if manifest.AlinanOlay > 0 && manifest.AlinanOlay == sayisi {
-			m = m.bildirGuncelle(dil.F("%d yeni sorun/istek etkinliği alındı.", sayisi), false)
-		} else {
+		if manifest.AlinanOlay < sayisi {
 			m = m.bildirGuncelle(dil.F("%d yeni nesne alındı (%s) — Uzak Dallar'dan birleştirebilirsin.", sayisi, safe(manifest.Dal)), false)
+		}
+		if manifest.AlinanOlay > 0 {
+			var bcmd tea.Cmd
+			m, bcmd, _ = m.olayBildir(projeID, manifest.AlinanOlaylar)
+			if bcmd != nil {
+				bildirimler = append(bildirimler, bcmd)
+			}
+			if m.ekran == ekGrupPaneli {
+				m = m.projeYenileriHesapla()
+			}
 		}
 		if m.ekran == ekProjePaneli && m.aktifProje != nil && m.aktifProje.ID == projeID {
 			// Üst karttaki "yeni kayıt" sayıları güncellensin.
-			return m, tea.Batch(filePollCmd(m.client), projeOzetiCmd(m.dataDir, *m.aktifProje, m.calismaDir()))
+			bildirimler = append(bildirimler, projeOzetiCmd(m.dataDir, *m.aktifProje, m.calismaDir()))
 		}
 	}
-	return m, filePollCmd(m.client)
+	return m, tea.Batch(append(bildirimler, filePollCmd(m.client))...)
 }
 
 func (m model) dosyaOnayiIstendi(msg consentPollResultMsg) (tea.Model, tea.Cmd) {

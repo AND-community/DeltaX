@@ -74,7 +74,7 @@ func (m model) konulariYukle() model {
 	if m.aktifProje != nil {
 		m.sorun.konular = konulariOku(m.dataDir, m.aktifProje.ID, m.grup())
 	}
-	return m.istekOzetiniYenile()
+	return m.gorulenleriYukle().istekOzetiniYenile()
 }
 
 // sorunlar, etkin projenin sorunlarıdır (önce açık olanlar).
@@ -86,16 +86,6 @@ func (m model) sorunlar() []Konu {
 		}
 	}
 	return out
-}
-
-func (m model) acikSorunSayisi() int {
-	n := 0
-	for _, k := range m.sorunlar() {
-		if k.Durum == durumAcik {
-			n++
-		}
-	}
-	return n
 }
 
 // acikSorun, ayrıntısı açık olan sorundur.
@@ -150,6 +140,7 @@ func (m model) keySorunlar(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.sorun.acik, m.sorun.kaydir = liste[m.sorun.idx].ID, 0
 			m.notice = ""
 			m.ekran = ekSorun
+			m = m.acikOgeyiGorulduSay()
 		}
 	case "n":
 		m.sorun.baslikIn.SetValue("")
@@ -376,11 +367,13 @@ func (m model) viewSorunlar(w int) (string, []ui.Hint) {
 		if y := k.yorumSayisi(); y > 0 {
 			ek += " · " + dil.F("%d yorum", y)
 		}
-		satirlar[i] = ui.Row(w, i == m.sorun.idx,
-			ui.Seg{Text: konuNo(k.ID) + "  ", Color: ui.P.Accent, Fixed: true},
-			ui.Seg{Text: sutun(durumAdi(k.Durum), durumW) + "  ", Color: durumRengiP(k.Durum), Fixed: true},
-			ui.Seg{Text: safe(k.Baslik), Bold: true},
-			ui.M(ek))
+		segs := []ui.Seg{{Text: konuNo(k.ID) + "  ", Color: ui.P.Accent, Fixed: true},
+			{Text: sutun(durumAdi(k.Durum), durumW) + "  ", Color: durumRengiP(k.Durum), Fixed: true},
+			{Text: safe(k.Baslik), Bold: true}}
+		if konuYeniMi(k, m.gorulen, m.kendiUye()) {
+			segs = append(segs, ui.Seg{Text: "  ● " + dil.T("yeni"), Color: ui.P.Warning, Fixed: true})
+		}
+		satirlar[i] = ui.Row(w, i == m.sorun.idx, append(segs, ui.M(ek))...)
 	}
 	return pencereli(satirlar, m.sorun.idx, m.govdeYuksekligi()) + "\n", ipuclari
 }
@@ -492,8 +485,12 @@ func (m model) sorunlarSekmesi(arka ekran) arayuz.Oge {
 		if y := k.yorumSayisi(); y > 0 {
 			alt += " · " + dil.F("%d yorum", y)
 		}
-		ogeler = append(ogeler, arayuz.ListeOgesi{ID: k.ID, Baslik: safe(k.Baslik), Ikon: "uyari", Alt: alt,
-			Sag: k.Son.Local().Format(zamanBicimi), Rozetler: []arayuz.Rozet{durumRozeti(k.Durum)}})
+		o := arayuz.ListeOgesi{ID: k.ID, Baslik: safe(k.Baslik), Ikon: "uyari", Alt: alt,
+			Sag: k.Son.Local().Format(zamanBicimi), Rozetler: []arayuz.Rozet{durumRozeti(k.Durum)}}
+		if konuYeniMi(k, m.gorulen, m.kendiUye()) {
+			o.Rozetler = append(o.Rozetler, arayuz.Rozet{Metin: dil.T("yeni"), Renk: "uyari"})
+		}
+		ogeler = append(ogeler, o)
 	}
 	sol := bolum(dil.T("Sorunlar"), []arayuz.Oge{arayuz.Dugme("yeniSorun", dil.T("Yeni sorun"), arayuz.Hayalet, arayuz.IleIkon("arti"))},
 		arayuz.Liste("sorunlar", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir,

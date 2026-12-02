@@ -413,6 +413,10 @@ type model struct {
 	surum surumDurumu
 	// etkinlik: etkinlik sayfasının durumu (bkz. etkinlik_ekran.go).
 	etkinlik etkinlikDurumu
+	// gorulen: etkin projede görülen konu/sürüm etkinlikleri; projeYeni:
+	// grup panelinde projelerin yeni etkinlik sayıları (bkz. gorulen.go).
+	gorulen   gorulenKayit
+	projeYeni map[string]int
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {

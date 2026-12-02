@@ -565,6 +565,9 @@ func (m model) viewGrupPaneli(w int) (string, []ui.Hint) {
 		} else {
 			segs = append(segs, ui.M(dil.T("  · henüz kayıt yok")))
 		}
+		if n := m.projeYeni[p.ID]; n > 0 {
+			segs = append(segs, ui.Seg{Text: "  ● " + dil.F("%d yeni", n), Color: ui.P.Warning, Fixed: true})
+		}
 		satirlar = append(satirlar, ui.Row(solW, i == m.projeIdx, segs...))
 	}
 	sol.WriteString(pencereli(satirlar, m.projeIdx, m.govdeYuksekligi()-2) + "\n")
@@ -731,11 +734,19 @@ func (m model) viewProjePaneli(w int) (string, []ui.Hint) {
 			if n := toplamYeni(oz.uzakYeni); n > 0 {
 				segs = append(segs, ui.C(dil.F("%d yeni kayıt  ", n), ui.P.Warning))
 			}
+		case is.tus == "s" || is.tus == "i" || is.tus == "v":
+			n := m.yeniSurumSayisi()
+			if is.tus != "v" {
+				n = m.yeniKonuSayisi(map[string]string{"s": olaySorun, "i": olayIstek}[is.tus])
+			}
+			if n > 0 {
+				segs = append(segs, ui.C(dil.F("%d yeni  ", n), ui.P.Warning))
+			}
 		}
 		segs = append(segs, ui.M(dil.T(is.aciklama)))
 		b.WriteString(ui.Row(w, i == m.projePanelIdx, segs...) + "\n")
 	}
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("çalıştır")), ui.H("d c l b p m u f", dil.T("doğrudan")), ui.H("esc", dil.T("geri"))}
+	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("çalıştır")), ui.H("d c l g b p m u s i v a f", dil.T("doğrudan")), ui.H("esc", dil.T("geri"))}
 }
 
 func toplamYeni(uzakYeni map[string]int) int {

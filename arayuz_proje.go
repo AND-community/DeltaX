@@ -204,9 +204,9 @@ func (m model) projeGorunumu(arka ekran) arayuz.Oge {
 		{ID: "gecmis", Etiket: dil.T("Geçmiş"), Ikon: "kod"},
 		{ID: "dallar", Etiket: dil.T("Dallar"), Ikon: "ag"},
 		{ID: "uzak", Etiket: dil.T("Uzak"), Ikon: "kure"},
-		{ID: "sorunlar", Etiket: dil.T("Sorunlar"), Ikon: "uyari", Sayac: m.acikSorunSayisi()},
-		{ID: "istekler", Etiket: dil.T("İstekler"), Ikon: "yanitla", Sayac: m.acikIstekSayisi()},
-		{ID: "surumler", Etiket: dil.T("Sürümler"), Ikon: "yildiz"},
+		{ID: "sorunlar", Etiket: dil.T("Sorunlar"), Ikon: "uyari", Sayac: m.yeniKonuSayisi(olaySorun)},
+		{ID: "istekler", Etiket: dil.T("İstekler"), Ikon: "yanitla", Sayac: m.yeniKonuSayisi(olayIstek)},
+		{ID: "surumler", Etiket: dil.T("Sürümler"), Ikon: "yildiz", Sayac: m.yeniSurumSayisi()},
 		{ID: "etkinlik", Etiket: dil.T("Etkinlik"), Ikon: "bilgi"},
 		{ID: "dosyalar", Etiket: dil.T("Dosyalar"), Ikon: "belge"},
 	}

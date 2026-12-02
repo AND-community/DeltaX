@@ -264,8 +264,10 @@ type paketManifest struct {
 	HeadHash string `json:"head"`
 	// Etiketler, gönderilen geçmişteki etiketlerdir (eski sürümler yok sayar).
 	Etiketler map[string]Etiket `json:"etiketler,omitempty"`
-	// AlinanOlay, alan tarafta paketten çıkan olay sayısıdır (gönderilmez).
-	AlinanOlay int `json:"-"`
+	// AlinanOlay, alan tarafta paketten çıkan olay sayısıdır; AlinanOlaylar
+	// onların hash'leri (gönderilmez).
+	AlinanOlay    int      `json:"-"`
+	AlinanOlaylar []string `json:"-"`
 }
 
 const manifestGirdiAdi = "MANIFEST"
@@ -439,7 +441,7 @@ func paketUygula(dataDir, projeID string, veriler []byte) (paketManifest, int, e
 		}
 		sayac++
 	}
-	manifest.AlinanOlay = len(olaylar)
+	manifest.AlinanOlay, manifest.AlinanOlaylar = len(olaylar), olaylar
 	return manifest, sayac, nil
 }
 

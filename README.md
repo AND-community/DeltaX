@@ -173,6 +173,11 @@ status changes; the list shows the open ones first.
   branch (`ana`), the issue is closed after the next commit or merge, and its timeline names the commit.
   Any group member can close an issue this way: every member checks in their own repository that the
   commit really mentions the issue. A pull request lists the issues it will close when merged.
+- **Notifications:** when a member's issue, pull request, comment, approval or release arrives, DeltaX says
+  who did what (on the desktop also as AND's corner notification). Issues, pull requests and releases with
+  activity you haven't seen get a **new** mark; the Issues, Pull requests and Releases tabs count them, and
+  the project list in the group panel shows "N new". Opening one marks it seen; your own activity never
+  counts as new. What you have seen is kept per project in `GORULEN.json`.
 
 ### Pull requests
 
@@ -429,6 +434,7 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 DeltaX/
   gruplar/<groupID>.json
   projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips, pull request tips and issue events pushed to members, path of the linked working folder)
+  projeler/<projectID>/GORULEN.json    (when you last saw each issue, pull request and release; for the "new" marks)
   projeler/<projectID>/OLAYLAR.json    (hashes of the issue, pull request and release events, in the order they arrived; the events themselves are in the object store)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store, zlib-compressed)
   projeler/<projectID>/DURUM_ONBELLEK.json (file size/time → hash cache; rebuilt if deleted)

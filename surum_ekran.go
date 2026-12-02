@@ -56,6 +56,7 @@ func (m model) surumleriYukle() model {
 		return m
 	}
 	m.surum.surumler = surumleriOku(m.dataDir, m.aktifProje.ID, m.grup())
+	m = m.gorulenleriYukle()
 	m.surum.idx = min(m.surum.idx, max(len(m.surum.surumler)-1, 0))
 	if s, ok := m.acikSurum(); ok {
 		m.surum.onceki, m.surum.oncekiVar, m.surum.kayitlar = surumDegisiklikleri(m.dataDir, m.aktifProje.ID, m.surum.surumler, s)
@@ -84,7 +85,7 @@ func (m model) surumuAc(etiket string) model {
 	m = m.surumleriYukle()
 	m.notice = ""
 	m.ekran = ekSurum
-	return m
+	return m.acikOgeyiGorulduSay()
 }
 
 func (m model) surumOdakla(alan int) model {
@@ -304,6 +305,9 @@ func (m model) viewSurumler(w int) (string, []ui.Hint) {
 		if i == 0 {
 			segs = append(segs, ui.Seg{Text: "  " + dil.T("en son"), Color: ui.P.Success, Fixed: true})
 		}
+		if surumYeniMi(s, m.gorulen, m.kendiUye()) {
+			segs = append(segs, ui.Seg{Text: "  ● " + dil.T("yeni"), Color: ui.P.Warning, Fixed: true})
+		}
 		satirlar[i] = ui.Row(w, i == m.surum.idx, segs...)
 	}
 	return pencereli(satirlar, m.surum.idx, m.govdeYuksekligi()) + "\n", ipuclari
@@ -375,6 +379,9 @@ func (m model) surumlerSekmesi(arka ekran) arayuz.Oge {
 			Alt: "◆ " + safe(x.Etiket) + " · " + kisa7(x.Kayit) + " · " + safe(x.Yazar), Sag: x.KayitTS.Local().Format(zamanBicimi)}
 		if i == 0 {
 			o.Rozetler = []arayuz.Rozet{{Metin: dil.T("en son"), Renk: "iyi"}}
+		}
+		if surumYeniMi(x, m.gorulen, m.kendiUye()) {
+			o.Rozetler = append(o.Rozetler, arayuz.Rozet{Metin: dil.T("yeni"), Renk: "uyari"})
 		}
 		ogeler = append(ogeler, o)
 	}
