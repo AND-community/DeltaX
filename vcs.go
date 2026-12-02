@@ -172,7 +172,7 @@ func commitOlusturKural(dataDir, projeID, agacHash string, ebeveynler []string, 
 // ─── Çalışma dizini ↔ ağaç ──────────────────────────────────────────────────
 
 func agacOlustur(dataDir, projeID, calismaDir string) (hash string, girdiler []AgacGirdi, atlanan []string, err error) {
-	dosyalar, atlanan, err := calismaTara(calismaDir)
+	dosyalar, atlanan, err := calismaTaraIzlenen(calismaDir, izlenenYollar(dataDir, projeID))
 	if err != nil {
 		return "", nil, atlanan, err
 	}
@@ -218,9 +218,10 @@ func calismaSnapshotHesapla(calismaDir string) (map[string]workDosya, error) {
 }
 
 // calismaOzeti, çalışma klasöründeki her izlenen dosyanın hash'idir; dataDir
-// verilmişse projenin durum önbelleğini kullanır (bkz. bakim.go).
+// verilmişse projenin durum önbelleğini kullanır (bkz. bakim.go) ve son
+// kayıttaki dosyalar yok sayma kuralına uysalar da izlenir.
 func calismaOzeti(dataDir, projeID, calismaDir string) (map[string]workDosya, error) {
-	dosyalar, _, err := calismaTara(calismaDir)
+	dosyalar, _, err := calismaTaraIzlenen(calismaDir, izlenenYollar(dataDir, projeID))
 	if err != nil {
 		return nil, err
 	}

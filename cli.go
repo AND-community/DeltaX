@@ -115,6 +115,7 @@ func init() {
 		{adlar: []string{"fark", "diff"}, kullanim: dil.K("[--hazir] [yol…]"), aciklama: dil.K("kaydedilmemiş değişikliklerin farkını gösterir; --hazir (--staged) kayda hazırlananlarınkini"), calistir: cliFark},
 		{adlar: []string{"ekle", "add"}, kullanim: dil.K("<yol…>"), aciklama: dil.K("değişiklikleri kayda hazırlar: kaydet artık yalnız hazırlananları kaydeder"), calistir: cliEkle},
 		{adlar: []string{"cikar", "unstage"}, kullanim: dil.K("<yol…>"), aciklama: dil.K("yolları hazırlıktan çıkarır (dosyalara dokunmaz)"), calistir: cliCikar},
+		{adlar: []string{"izlemeyi-birak", "untrack"}, kullanim: dil.K("<yol…>"), aciklama: dil.K("kayıtlı dosyaları bir sonraki kayıtta depodan çıkarır, klasörde bırakır (git rm --cached); yok sayılan bir dosyayı izlemeyi böyle bırakırsın"), calistir: cliIzlemeyiBirak},
 		{adlar: []string{"kaydet", "commit"}, kullanim: dil.K("-m <mesaj> [-a] [--duzelt [--zorla]]"), aciklama: dil.K("değişiklikleri (hazırlık varsa yalnız hazırlananları; -a hepsini) etkin dala yeni bir kayıt olarak ekler; --duzelt (--amend) son kaydı yeniden yapar"), calistir: cliKaydet},
 		{adlar: []string{"gunluk", "log"}, kullanim: dil.K("[-n <sayı>] [--tek-satir] [--grafik [--hepsi]] [kayıt]"), aciklama: dil.K("kayıt geçmişini gösterir; --grafik (--graph) dalları çizer, --hepsi (--all) bütün dalları, etiketleri ve uzak uçları katar"), calistir: cliGunluk},
 		{adlar: []string{"sakla", "stash"}, kullanim: dil.K("[-m <mesaj>] ya da liste, geri [n], uygula [n], sil [n]"), aciklama: dil.K("değişiklikleri saklayıp klasörü son kayda döndürür; geri (pop) saklananı geri getirip siler"), calistir: cliSakla},
@@ -1266,6 +1267,25 @@ func cliCikar(o *cliOturum, args []string) error {
 	for _, y := range cikan {
 		o.yaz(dil.F("hazırlıktan çıkarıldı: %s", safe(y)))
 	}
+	return nil
+}
+
+func cliIzlemeyiBirak(o *cliOturum, args []string) error {
+	if len(args) == 0 {
+		return kullanimHatasi{}
+	}
+	yollar, err := o.projeYollari(args)
+	if err != nil {
+		return err
+	}
+	birakilan, err := izlemeyiBirak(o.dataDir, o.p.ID, yollar)
+	if err != nil {
+		return err
+	}
+	for _, y := range birakilan {
+		o.yaz(dil.F("izlenmeyecek: %s", safe(y)))
+	}
+	o.yaz(dil.T("Dosyalar klasörde kalır; bir sonraki kayıtla depodan çıkarlar."))
 	return nil
 }
 

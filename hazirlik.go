@@ -151,6 +151,43 @@ func hazirliktanCikar(dataDir, projeID string, yollar []string) ([]string, error
 	return cikan, hazirlikYaz(dataDir, projeID, m)
 }
 
+// izlemeyiBirak, verilen yollardaki (klasörse içindeki) kayıtlı dosyaları bir
+// sonraki kayıtta depodan çıkarmak üzere hazırlar; dosyalar klasörde kalır
+// (git rm --cached). Yok sayma kuralına uyan kayıtlı bir dosya ancak böyle
+// izlenmez olur (bkz. izlenenYollar).
+func izlemeyiBirak(dataDir, projeID string, yollar []string) ([]string, error) {
+	birak, err := projeKilitle(dataDir, projeID)
+	if err != nil {
+		return nil, err
+	}
+	defer birak()
+	p, err := projeOku(dataDir, projeID)
+	if err != nil {
+		return nil, err
+	}
+	headAgac, err := headTreeOf(dataDir, projeID, p.Dallar[p.AktifDal])
+	if err != nil {
+		return nil, err
+	}
+	girdiler, err := agacHaritala(dataDir, projeID, headAgac)
+	if err != nil {
+		return nil, err
+	}
+	m := hazirlikOku(dataDir, projeID)
+	var birakilan []string
+	for yol := range girdiler {
+		if yolSecilir(yollar, yol) && !m[yol].Silindi {
+			m[yol] = hazirGirdi{Silindi: true}
+			birakilan = append(birakilan, yol)
+		}
+	}
+	if len(birakilan) == 0 {
+		return nil, fmt.Errorf(dil.T("bu yollarda izlenen (kayıtlı) dosya yok: %s"), strings.Join(yollar, ", "))
+	}
+	sort.Strings(birakilan)
+	return birakilan, hazirlikYaz(dataDir, projeID, m)
+}
+
 // hazirlikAgaci, son kaydın ağacına hazırlanan değişiklikleri uygulayıp yeni
 // ağacı yazar.
 func hazirlikAgaci(dataDir, projeID, headAgac string, m map[string]hazirGirdi) (string, error) {

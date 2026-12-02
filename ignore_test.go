@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/lucian95511/and/internal/dosya"
@@ -163,5 +164,86 @@ func TestCalismaTara_KlasorYok(t *testing.T) {
 	_, _, err := calismaTara(filepath.Join(t.TempDir(), "yok"))
 	if err == nil {
 		t.Fatal("olmayan klasör hata vermeli")
+	}
+}
+
+// TestCalismaTara_AltKlasorKurallari: alt klasördeki kural dosyası o klasöre
+// görelidir ve üst klasörünkini ezer; kural dosyası, adı sözlükte ondan önce
+// gelen alt klasörlere de uygulanır.
+func TestCalismaTara_AltKlasorKurallari(t *testing.T) {
+	dir := t.TempDir()
+	yazDosya(t, dir, ".gitignore", "*.log\n")
+	yazDosya(t, dir, "alt/.gitignore", "gizli.txt\n/yerel/\n!onemli.log\n")
+	for _, ad := range []string{"a.log", "gizli.txt", "alt/gizli.txt", "alt/-ilk/gizli.txt", "alt/yerel/a.txt", "alt/x/yerel/b.txt",
+		"alt/onemli.log", "alt/baska.log", "diger/yerel/c.txt"} {
+		yazDosya(t, dir, ad, "x")
+	}
+	dosyalar, _, err := calismaTara(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var yollar []string
+	for _, d := range dosyalar {
+		yollar = append(yollar, d.rel)
+	}
+	sort.Strings(yollar)
+	beklenen := []string{".gitignore", "alt/.gitignore", "alt/onemli.log", "alt/x/yerel/b.txt", "diger/yerel/c.txt", "gizli.txt"}
+	if strings.Join(yollar, ",") != strings.Join(beklenen, ",") {
+		t.Errorf("taranan %v\nbeklenen %v", yollar, beklenen)
+	}
+}
+
+// TestYokSayma_IzlenenDosya: kayıtlı bir dosya sonradan bir kurala uysa da
+// izlenmeye devam eder (git'teki gibi; yoksa bir sonraki kayıt onu depodan,
+// çeken üyelerin klasöründen de silerdi); izlemeyi-birak ile bırakılır.
+func TestYokSayma_IzlenenDosya(t *testing.T) {
+	dataDir, klasor, p := cliKur(t)
+	yazDosya(t, klasor, "ayar.json", "{}\n")
+	yazDosya(t, klasor, "build/tut.txt", "1\n")
+	yazDosya(t, klasor, "kod.go", "package x\n")
+	mustKayit(t, dataDir, p.ID, "ilk")
+	yazDosya(t, klasor, ".gitignore", "ayar.json\nbuild/\n")
+	yazDosya(t, klasor, "build/yeni.o", "ikili\n")
+
+	durum := func() DurumSonucu {
+		t.Helper()
+		q, _ := projeOku(dataDir, p.ID)
+		agac, _ := headTreeOf(dataDir, p.ID, q.Dallar[q.AktifDal])
+		d, err := durumHesapla(dataDir, p.ID, klasor, agac)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	if d := durum(); strings.Join(d.Eklenen, ",") != ".gitignore" || len(d.Silinen)+len(d.Degisen) != 0 {
+		t.Fatalf("kural eklenince durum %+v", d)
+	}
+	yazDosya(t, klasor, "ayar.json", "{\"a\":1}\n")
+	yazDosya(t, klasor, "build/tut.txt", "2\n")
+	if d := durum(); strings.Join(d.Degisen, ",") != "ayar.json,build/tut.txt" {
+		t.Fatalf("izlenen dosyaların değişikliği görünmeli: %+v", d)
+	}
+	k := mustKayit(t, dataDir, p.ID, "değişiklik")
+	c, _ := commitOku(dataDir, p.ID, k)
+	girdiler, _ := agacHaritala(dataDir, p.ID, c.Agac)
+	if _, ok := girdiler["ayar.json"]; !ok || girdiler["build/yeni.o"].Hash != "" {
+		t.Fatalf("kayıt: %v", girdiler)
+	}
+
+	icerir(t, cliTamam(t, dataDir, klasor, "izlemeyi-birak", "ayar.json"), "ayar.json")
+	if _, _, kod := cli(t, dataDir, klasor, "izlemeyi-birak", "yok.txt"); kod == 0 {
+		t.Error("kayıtlı olmayan yol için hata beklenirdi")
+	}
+	mustKayit(t, dataDir, p.ID, "ayar izlenmesin")
+	q, _ := projeOku(dataDir, p.ID)
+	c, _ = commitOku(dataDir, p.ID, q.Dallar[q.AktifDal])
+	if girdiler, _ := agacHaritala(dataDir, p.ID, c.Agac); girdiler["ayar.json"].Hash != "" || girdiler["kod.go"].Hash == "" {
+		t.Fatalf("izlemesi bırakılan dosya kayıtta kaldı: %v", girdiler)
+	}
+	if _, err := os.Stat(filepath.Join(klasor, "ayar.json")); err != nil {
+		t.Fatalf("dosya klasörde kalmalı: %v", err)
+	}
+	if d := durum(); !d.temizMi() {
+		t.Errorf("artık yok sayılan dosya görünmemeli: %+v", d)
 	}
 }

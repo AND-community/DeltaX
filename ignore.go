@@ -3,11 +3,16 @@ package main
 // ignore.go — çalışma klasöründe sürüm kontrolünün dışında tutulacak
 // dosyalar (yok sayma) ve klasörün taranması.
 //
-// Kurallar kökteki üç dosyadan bu sırayla okunur; sonra gelen kural öncekini
-// ezer:
+// Kurallar her klasördeki üç dosyadan bu sırayla okunur; sonra gelen kural
+// öncekini, alt klasördeki dosyanın kuralı üst klasörünkini ezer:
 //   - .gitignore     — klasör aynı zamanda bir git deposuysa aynı kurallar geçerli olsun diye
 //   - .deltaxignore  — DeltaX'e özgü kurallar
 //   - .projeagignore — eski adı; hâlâ okunur
+//
+// Alt klasördeki bir kural dosyasının desenleri o klasöre görelidir (git'teki
+// gibi). Yok sayma yalnızca izlenmeyen dosyalara uygulanır: son kayıtta olan
+// bir dosya sonradan bir kurala uysa da izlenmeye devam eder; bırakmak için
+// "deltax izlemeyi-birak" (git rm --cached) kullanılır.
 //
 // Sözdizimi .gitignore'unkidir:
 //   - "#" ile başlayan satır yorumdur; "\#" ve "\!" baştaki karakteri kaçırır.
@@ -31,6 +36,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,6 +53,7 @@ const (
 var yokSayKuraliDosyalari = []string{".gitignore", deltaxIgnoreDosyasi, projeAgIgnoreDosyasi}
 
 type yokSayKurali struct {
+	taban       []string // kural dosyasının bulunduğu klasör (kökte boş)
 	parcalar    []string // "/" ile bölünmüş desen
 	olumsuz     bool     // "!" ile başlıyor: yeniden dahil eder
 	yalnizDizin bool     // sonda "/" vardı
@@ -54,26 +61,47 @@ type yokSayKurali struct {
 }
 
 // yokSayici, bir çalışma klasörünün yok sayma kurallarıdır. Sıfır değeri
-// yalnızca her zaman yok sayılanları (.git, geçici dosyalar) uygular.
+// yalnızca her zaman yok sayılanları (.git, geçici dosyalar) uygular. Kurallar
+// üst klasörden alta doğru sıralıdır: sonra gelen (daha derindeki) kazanır.
 type yokSayici struct {
 	kurallar []yokSayKurali
 }
 
 // yokSayiciOku, calismaDir kökündeki kural dosyalarını okur. Olmayan ya da
-// okunamayan dosya kuralsız sayılır.
+// okunamayan dosya kuralsız sayılır. (Alt klasörlerinkini tarama okur.)
 func yokSayiciOku(calismaDir string) yokSayici {
-	var satirlar []string
+	var y yokSayici
+	y.klasorKurallariniOku(calismaDir, "", nil)
+	return y
+}
+
+// klasorKurallariniOku, dizin klasöründeki (rel: köke göre yolu) kural
+// dosyalarını okuyup kurallara ekler. girdiler verilmişse yalnızca orada
+// bulunan kural dosyaları okunur (her klasörde boşuna dosya açılmaz).
+func (y *yokSayici) klasorKurallariniOku(dizin, rel string, girdiler []fs.DirEntry) {
+	var taban []string
+	if rel != "" {
+		taban = strings.Split(rel, "/")
+	}
 	for _, ad := range yokSayKuraliDosyalari {
-		data, err := os.ReadFile(filepath.Join(calismaDir, ad))
+		if girdiler != nil && !slices.ContainsFunc(girdiler, func(d fs.DirEntry) bool { return d.Name() == ad && d.Type().IsRegular() }) {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dizin, ad))
 		if err != nil {
 			continue
 		}
-		satirlar = append(satirlar, strings.Split(string(data), "\n")...)
+		for _, s := range strings.Split(string(data), "\n") {
+			if k, ok := kuralAyristir(s); ok {
+				k.taban = taban
+				y.kurallar = append(y.kurallar, k)
+			}
+		}
 	}
-	return yokSayiciKur(satirlar...)
 }
 
-// yokSayiciKur, kural satırlarından bir yokSayici kurar.
+// yokSayiciKur, kural satırlarından (kökteki bir kural dosyası gibi) bir
+// yokSayici kurar.
 func yokSayiciKur(satirlar ...string) yokSayici {
 	var y yokSayici
 	for _, s := range satirlar {
@@ -123,18 +151,13 @@ func kuralAyristir(satir string) (yokSayKurali, bool) {
 // kontrolünün dışında kalıp kalmadığını söyler. Yolun bir üst klasörü yok
 // sayılıyorsa yolun kendisi de yok sayılır.
 func (y yokSayici) yokSayilsinMi(rel string, dizin bool) bool {
-	if strings.HasSuffix(rel, dosya.GeciciEk) {
+	if herZamanYokSayilir(rel) {
 		return true
-	}
-	parcalar := strings.Split(rel, "/")
-	for _, p := range parcalar {
-		if p == ".git" {
-			return true
-		}
 	}
 	if len(y.kurallar) == 0 {
 		return false
 	}
+	parcalar := strings.Split(rel, "/")
 	for i := 1; i < len(parcalar); i++ {
 		if y.eslesir(parcalar[:i], true) {
 			return true
@@ -143,19 +166,35 @@ func (y yokSayici) yokSayilsinMi(rel string, dizin bool) bool {
 	return y.eslesir(parcalar, dizin)
 }
 
+// herZamanYokSayilir, kurallardan ve izlenmekten bağımsız olarak hiç
+// taranmayan yollardır: .git klasörü ve AND'ın atomik yazmalarının geçici
+// dosyaları.
+func herZamanYokSayilir(rel string) bool {
+	if strings.HasSuffix(rel, dosya.GeciciEk) {
+		return true
+	}
+	return slices.Contains(strings.Split(rel, "/"), ".git")
+}
+
 // eslesir, yola uyan son kuralın sonucunu verir: "!" ile başlayan kural
-// yeniden dahil eder, diğerleri yok sayar. Hiçbiri uymazsa yok sayılmaz.
+// yeniden dahil eder, diğerleri yok sayar. Hiçbiri uymazsa yok sayılmaz. Bir
+// alt klasörün kuralı yalnızca o klasörün içindeki yollara, o klasöre göre
+// uygulanır.
 func (y yokSayici) eslesir(parcalar []string, dizin bool) bool {
 	sonuc := false
 	for _, k := range y.kurallar {
 		if k.yalnizDizin && !dizin {
 			continue
 		}
+		if len(k.taban) >= len(parcalar) || !slices.Equal(k.taban, parcalar[:len(k.taban)]) {
+			continue
+		}
+		kalan := parcalar[len(k.taban):]
 		var uyar bool
 		if k.kokeBagli {
-			uyar = parcalarEslesir(k.parcalar, parcalar)
+			uyar = parcalarEslesir(k.parcalar, kalan)
 		} else {
-			uyar = globEslesir(k.parcalar[0], parcalar[len(parcalar)-1])
+			uyar = globEslesir(k.parcalar[0], kalan[len(kalan)-1])
 		}
 		if uyar {
 			sonuc = !k.olumsuz
@@ -202,11 +241,20 @@ type taranan struct {
 	zaman time.Time
 }
 
-// calismaTara, çalışma klasöründeki izlenecek dosyaları listeler. Yok sayılan
-// klasörlere (ve .git'e) hiç girilmez; sembolik bağlantılar ve sıradan dosya
-// olmayan girdiler izlenmez. maxDosyaBoyutu'ndan büyük dosyalar atlanan
-// listesine yazılır.
+// calismaTara, çalışma klasöründeki izlenecek dosyaları listeler (bkz.
+// calismaTaraIzlenen); izlenen yolları bilmeyen yerler (dosya düzenleyicisi,
+// dışa aktarma, klasör denetimi) içindir.
 func calismaTara(calismaDir string) (dosyalar []taranan, atlanan []string, err error) {
+	return calismaTaraIzlenen(calismaDir, nil)
+}
+
+// calismaTaraIzlenen, çalışma klasöründeki izlenecek dosyaları listeler. Her
+// klasörün kural dosyaları, içine bakılmadan önce okunur. Yok sayılan
+// klasörlere (ve .git'e) girilmez — içinde izlenen bir dosya yoksa; izlenen
+// (izlenen'deki) dosyalar kurala uysa da listelenir. Sembolik bağlantılar ve
+// sıradan dosya olmayan girdiler izlenmez. maxDosyaBoyutu'ndan büyük dosyalar
+// atlanan listesine yazılır.
+func calismaTaraIzlenen(calismaDir string, izlenen map[string]bool) (dosyalar []taranan, atlanan []string, err error) {
 	info, err := os.Stat(calismaDir)
 	if err != nil {
 		return nil, nil, fmt.Errorf(dil.T("çalışma klasörüne erişilemiyor (taşınmış ya da silinmiş olabilir): %s: %w"), calismaDir, err)
@@ -214,41 +262,96 @@ func calismaTara(calismaDir string) (dosyalar []taranan, atlanan []string, err e
 	if !info.IsDir() {
 		return nil, nil, fmt.Errorf(dil.T("çalışma klasörü bir klasör değil: %s"), calismaDir)
 	}
-	y := yokSayiciOku(calismaDir)
-	err = filepath.WalkDir(calismaDir, func(yol string, d fs.DirEntry, werr error) error {
-		if werr != nil {
-			return werr
+	// izlenenKlasor: izlenen bir dosyanın üst klasörleri; yok sayılsalar da
+	// içlerine girilir.
+	izlenenKlasor := map[string]bool{}
+	for yol := range izlenen {
+		for i := strings.LastIndex(yol, "/"); i > 0; i = strings.LastIndex(yol[:i], "/") {
+			izlenenKlasor[yol[:i]] = true
 		}
-		if yol == calismaDir {
-			return nil
-		}
-		rel, rerr := filepath.Rel(calismaDir, yol)
-		if rerr != nil {
-			return rerr
-		}
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			if y.yokSayilsinMi(rel, true) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() || y.yokSayilsinMi(rel, false) {
-			return nil
-		}
-		fi, ierr := d.Info()
-		if ierr != nil {
-			if errors.Is(ierr, fs.ErrNotExist) {
+	}
+	var y yokSayici
+	var gez func(dizin, rel string, yokSayilan bool) error
+	gez = func(dizin, rel string, yokSayilan bool) error {
+		girdiler, err := os.ReadDir(dizin)
+		if err != nil {
+			if rel != "" && errors.Is(err, fs.ErrNotExist) {
 				return nil // tarama sürerken silindi
 			}
-			return ierr
+			return err
 		}
-		if fi.Size() > maxDosyaBoyutu {
-			atlanan = append(atlanan, rel)
-			return nil
+		if !yokSayilan {
+			y.klasorKurallariniOku(dizin, rel, girdiler)
 		}
-		dosyalar = append(dosyalar, taranan{rel: rel, tam: yol, boyut: fi.Size(), zaman: fi.ModTime()})
+		for _, d := range girdiler {
+			r := d.Name()
+			if rel != "" {
+				r = rel + "/" + r
+			}
+			if herZamanYokSayilir(r) {
+				continue
+			}
+			tam := filepath.Join(dizin, d.Name())
+			if d.IsDir() {
+				ys := yokSayilan || y.eslesir(strings.Split(r, "/"), true)
+				if ys && !izlenenKlasor[r] {
+					continue
+				}
+				if err := gez(tam, r, ys); err != nil {
+					return err
+				}
+				continue
+			}
+			if !d.Type().IsRegular() {
+				continue
+			}
+			if (yokSayilan || y.eslesir(strings.Split(r, "/"), false)) && !izlenen[r] {
+				continue
+			}
+			fi, ierr := d.Info()
+			if ierr != nil {
+				if errors.Is(ierr, fs.ErrNotExist) {
+					continue // tarama sürerken silindi
+				}
+				return ierr
+			}
+			if fi.Size() > maxDosyaBoyutu {
+				atlanan = append(atlanan, r)
+				continue
+			}
+			dosyalar = append(dosyalar, taranan{rel: r, tam: tam, boyut: fi.Size(), zaman: fi.ModTime()})
+		}
 		return nil
-	})
-	return dosyalar, atlanan, err
+	}
+	return dosyalar, atlanan, gez(calismaDir, "", false)
+}
+
+// izlenenYollar, projenin izlenen yollarıdır: etkin dalın son kaydındaki
+// dosyalar ile hazırlanmış (kayda alınacak) yollar, hazırlıkta silinmek üzere
+// işaretlenenler hariç. Yok sayma kuralları bunlara uygulanmaz. dataDir boşsa
+// (proje yoksa) ya da henüz kayıt yoksa nil döner.
+func izlenenYollar(dataDir, projeID string) map[string]bool {
+	if dataDir == "" {
+		return nil
+	}
+	p, err := projeOku(dataDir, projeID)
+	if err != nil {
+		return nil
+	}
+	izlenen := map[string]bool{}
+	if agac, err := headTreeOf(dataDir, projeID, p.Dallar[p.AktifDal]); err == nil && agac != "" {
+		if girdiler, err := agacHaritala(dataDir, projeID, agac); err == nil {
+			for yol := range girdiler {
+				izlenen[yol] = true
+			}
+		}
+	}
+	for yol, h := range hazirlikOku(dataDir, projeID) {
+		if h.Silindi {
+			delete(izlenen, yol)
+		} else {
+			izlenen[yol] = true
+		}
+	}
+	return izlenen
 }
