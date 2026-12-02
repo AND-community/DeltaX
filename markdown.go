@@ -285,7 +285,7 @@ func mdTablo(satirlar []string, i int, kimlik string, out *[]arayuz.Oge) int {
 			if j < len(hucreler) {
 				h = hucreler[j]
 			}
-			r.Hucreler = append(r.Hucreler, mdSatirIci(h, ""))
+			r.Hucreler = append(r.Hucreler, mdHucre(h))
 		}
 		satirlarOut = append(satirlarOut, r)
 	}
@@ -332,6 +332,25 @@ func mdSatirIci(metin, temel string) []arayuz.Parca {
 	var parcalar []arayuz.Parca
 	mdAyristir(metin, temel, &parcalar)
 	return mdParcalariDuzenle(parcalar)
+}
+
+// mdHucre, bir tablo hücresinin parçalarıdır. Tablo hücresinde parçalar
+// arasında ara olmadığından boşluklar olduğu gibi kalır; yalnızca aynı
+// stildeki komşular birleşir.
+func mdHucre(metin string) []arayuz.Parca {
+	var parcalar, out []arayuz.Parca
+	mdAyristir(metin, "", &parcalar)
+	for _, x := range parcalar {
+		if n := len(out); n > 0 && out[n-1].Stil == x.Stil {
+			out[n-1].Metin += x.Metin
+		} else if x.Metin != "" {
+			out = append(out, x)
+		}
+	}
+	if len(out) == 0 {
+		return []arayuz.Parca{{Metin: ""}}
+	}
+	return out
 }
 
 // mdAyristir, metni stil ile parçalara ayırır (iç içe biçimler için özyinelemeli).
