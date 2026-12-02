@@ -115,6 +115,7 @@ in the list.
 | `u` | Request Pull from Member | Ask one member or (`a`) everyone online to send their changes |
 | `s` | Issues | The project's bug reports and requests: `n` opens one, `enter` shows it with its comments, `y` comments, `x` closes or reopens it (see Issues) |
 | `i` | Pull Requests | Get a branch reviewed and merged: `n` opens a request, `enter` shows its commits, changed files and comments, `f` the whole diff, `o` approves, `b` merges into the active branch, `x` closes or reopens (see Pull requests) |
+| `v` | Releases | Publish a release for a tag with notes; `enter` shows its notes and commits since the previous release, `a` writes the source code as a .zip, `g` browses it, `e` edits, `x` deletes (see Releases) |
 | `f` | Files (Edit) | Create/edit/delete files without leaving AND (built-in text editor) |
 | `o` | Open Working Folder | Open the folder with the project's files in the system file manager |
 | `w` | Change Working Folder | Link the project to a folder of your choice (see Working folder) |
@@ -186,6 +187,21 @@ branch's tip.
   approvals are dropped: they don't cover the new commits.
 - Like issues, every step is a signed event: approving and merging count only when validly signed by
   a group member, updating only when signed by the author.
+
+### Releases
+
+Like GitHub's **Releases**, a release gives a tag a title and release notes: press `v` in the project
+panel (the **Releases** tab on the desktop) or run `deltax surum yayinla v1.0`. If the tag doesn't exist
+it is put on the chosen commit (by default the active branch's latest one). Leave the notes empty and
+they are built from the commit messages since the previous release (the newest release that is an
+ancestor). A release shows its notes and the commits since the previous release; **Source code (.zip)**
+(`a`, `deltax surum arsiv`) writes the files of that commit as a zip archive to the export folder, and
+**Browse this release** opens the code browser at it. `deltax arsiv [commit]` writes any commit the same
+way (git's `archive`).
+
+Releases are signed events like issues and travel with the packets together with their commits. Only
+group members can publish; whoever published a release, the founder and the admins can edit (publish
+the same tag again) or delete it — deleting a release keeps the tag and the commits.
 
 ### Code browser
 
@@ -325,6 +341,8 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Compress old (uncompressed) objects; check the repository's integrity (corrupt or missing objects) |
 | `deltax sorun [--hepsi]`, `sorun ac title [-m description]`, `sorun goster no`, `sorun yorum no -m text`, `sorun kapat no [-m text]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | The project's issues: list the open ones (`--hepsi`: all), open one, show it with its comments, comment, close, reopen; `no` is the number in the list (`#a1b2c3`) or its start |
 | `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no -m text`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch), close, reopen |
+| `deltax surum`, `surum yayinla tag [commit] [-t title] [-m notes]`, `surum goster tag`, `surum arsiv tag [-o folder]`, `surum sil tag` | `release` (`list`, `create`, `show`, `download`, `delete`) | Releases: list, publish or edit (notes from the commits since the previous release when empty), show with the commits since the previous release, write the source code as a .zip, delete (the tag stays) |
+| `deltax arsiv [commit] [-o folder]` | `archive` | Write a commit's files as a .zip archive |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
 | `deltax yardim [command]` | `help` | Help |
 
@@ -372,7 +390,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 | Channel | Use |
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Small control messages — invitation, member/admin list update, push notice, pull request, leaving a group, closing a group. They travel as base64 JSON prefixed with `AND-PROJEAG/1\|` (prefix: `protokol.DeltaXOnEki`); AND doesn't count messages with this prefix as unread, and Özel Chat doesn't show them. Messages that change the group state (invitation and its answer, member list, leaving, closing) go through the outbox; the push notice and the pull request go directly, because the file transfer needs both sides to be online. Incoming messages are read from AND's DM history (see Persistence). |
-| File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue and pull request events and the commits those requests point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. |
+| File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue, pull request and release events and the commits they point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. |
 
 ### Security model
 
@@ -394,7 +412,7 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 DeltaX/
   gruplar/<groupID>.json
   projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips, pull request tips and issue events pushed to members, path of the linked working folder)
-  projeler/<projectID>/OLAYLAR.json    (hashes of the issue and pull request events, in the order they arrived; the events themselves are in the object store)
+  projeler/<projectID>/OLAYLAR.json    (hashes of the issue, pull request and release events, in the order they arrived; the events themselves are in the object store)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store, zlib-compressed)
   projeler/<projectID>/DURUM_ONBELLEK.json (file size/time → hash cache; rebuilt if deleted)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
@@ -486,7 +504,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
-| 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`), a code browser (any branch, tag or commit, last commit per entry, README; `deltax agac`, `deltax goster commit:path`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
+| 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`), a code browser (any branch, tag or commit, last commit per entry, README; `deltax agac`, `deltax goster commit:path`) and releases (tag + notes generated from the commits since the previous release, source code .zip; `deltax surum`, `deltax arsiv`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
 | 2.0.0 | Like git: a project works in your own folder (`.gitignore` is read, switching branches leaves untracked files alone); the `deltax` command line (status, diff, commit, log, branch, switch, merge, tag, stash, blame, cherry-pick, revert, gc, fsck); line-level three-way merge (diff3), abort and take-remote; Myers diff (2000-line limit gone, binary detection); staging, tags, amend, log graph; commits are signed with the author's AND identity (`sign` permission, AND API 3); objects are compressed, status doesn't re-read unchanged files |
 | 1.8.0 | UI mode: on AND's desktop DeltaX opens with AND's components |
 | 1.7.1 | State files and the working folder are written atomically: a crash or power cut while saving can't corrupt group, project and object files |

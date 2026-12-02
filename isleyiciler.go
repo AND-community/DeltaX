@@ -204,6 +204,9 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			if manifest.AlinanOlay > 0 || istekEkraniMi(m.ekran) {
 				m = m.konulariYukle()
 			}
+			if manifest.AlinanOlay > 0 && surumEkraniMi(m.ekran) {
+				m = m.surumleriYukle()
+			}
 		}
 		if manifest.AlinanOlay > 0 && manifest.AlinanOlay == sayisi {
 			m = m.bildirGuncelle(dil.F("%d yeni sorun/istek etkinliği alındı.", sayisi), false)
@@ -740,6 +743,8 @@ func (m model) girdiyeIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.istekGirdisineIlet(msg)
 	case ekGezginRef:
 		m.gezgin.refIn, cmd = m.gezgin.refIn.Update(msg)
+	case ekSurumOlustur:
+		return m.surumGirdisineIlet(msg)
 	case ekGezginDosya:
 		m.diffVP, cmd = m.diffVP.Update(msg)
 	case ekCommitMesaj:

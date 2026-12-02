@@ -138,7 +138,7 @@ func depoyuDogrula(dataDir, projeID string) (dogrulamaSonucu, error) {
 	}
 	for _, h := range olayDizini(dataDir, projeID) {
 		kuyruk = append(kuyruk, is{h, dil.T("sorun ve istek olayları")})
-		if o, err := olayOku(dataDir, projeID, h); err == nil && (o.Tur == olayIstek || o.Tur == olayGuncelle) && reHex64.MatchString(o.Kayit) {
+		if o, err := olayOku(dataDir, projeID, h); err == nil && (o.Tur == olayIstek || o.Tur == olayGuncelle || o.Tur == olaySurum) && reHex64.MatchString(o.Kayit) {
 			kuyruk = append(kuyruk, is{o.Kayit, dil.T("birleştirme isteği") + " " + konuNo(cmp.Or(o.Hedef, h))})
 		}
 	}

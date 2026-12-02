@@ -62,6 +62,9 @@ const (
 	ekGezgin
 	ekGezginDosya
 	ekGezginRef
+	ekSurumler
+	ekSurum
+	ekSurumOlustur
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -405,6 +408,8 @@ type model struct {
 	sorun sorunDurumu
 	// gezgin: kod gezgininin durumu (bkz. gezgin_ekran.go).
 	gezgin gezginDurumu
+	// surum: sürüm ekranlarının durumu (bkz. surum_ekran.go).
+	surum surumDurumu
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
@@ -493,6 +498,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		imlec:              imleciOku(dataDir),
 		sorun:              yeniSorunDurumu(),
 		gezgin:             yeniGezginDurumu(),
+		surum:              yeniSurumDurumu(),
 	}
 }
 
@@ -601,6 +607,14 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		return []kisayol{{"↑/↓", dil.T("dosya ya da klasör seç")}, {"enter", dil.T("klasöre gir ya da dosyayı aç")}, {"⌫, ←", dil.T("üst klasöre çık")}, {"t", dil.T("başka bir dal, etiket ya da kayıt")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekGezginDosya:
 		return []kisayol{{"↑/↓, pgup/pgdn", dil.T("kaydır")}, {"esc", dil.T("klasöre dön")}}
+	case ekSurumler:
+		return []kisayol{{"↑/↓", dil.T("sürüm seç")}, {"enter", dil.T("sürümü aç")}, {"n", dil.T("yeni sürüm")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+	case ekSurum:
+		ks := []kisayol{{"↑/↓", dil.T("kaydır")}, {"a", dil.T("kaynak kodunu .zip olarak dışa aktar")}, {"g", dil.T("bu sürümün dosyalarına gözat")}}
+		if s, ok := m.acikSurum(); ok && m.surumDuzenleyebilirMi(s) {
+			ks = append(ks, kisayol{"e", dil.T("sürümü düzenle")}, kisayol{"x", dil.T("sürümü sil (iki kez)")})
+		}
+		return append(ks, kisayol{"esc", dil.T("listeye dön")})
 	case ekIstekler:
 		return []kisayol{{"↑/↓", dil.T("istek seç")}, {"enter", dil.T("isteği aç")}, {"n", dil.T("yeni istek")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekIstek:
@@ -653,6 +667,7 @@ var projeIslemleri = []projeIslemi{
 	{"u", dil.K("Üyeden Çek İste (Pull)"), dil.K("bir üyeden değişikliklerini iste")},
 	{"s", dil.K("Sorunlar"), dil.K("hata ve istek kayıtları: aç, yorumla, kapat")},
 	{"i", dil.K("Birleştirme İstekleri"), dil.K("bir dalın değişikliklerini incelet, onaylat, birleştir")},
+	{"v", dil.K("Sürümler"), dil.K("etiketlere notlu sürüm yayınla, kaynak kodunu arşivle")},
 	{"f", dil.K("Dosyalar (Düzenle)"), dil.K("AND'dan çıkmadan dosya düzenle")},
 	{"o", dil.K("Çalışma Klasörünü Aç"), dil.K("dosya yöneticisinde aç")},
 	{"w", dil.K("Çalışma Klasörünü Değiştir"), dil.K("projeyi kendi klasörüne bağla")},

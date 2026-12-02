@@ -103,6 +103,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `u` | Üyeden Çek İste (Pull) | Bir üyeden ya da (`a`) çevrimiçi herkesten değişikliklerini göndermesini iste |
 | `s` | Sorunlar | Projenin hata ve istek kayıtları: `n` yenisini açar, `enter` yorumlarıyla gösterir, `y` yorum yazar, `x` kapatır ya da yeniden açar (bkz. Sorunlar) |
 | `i` | Birleştirme İstekleri | Bir dalı incelet ve birleştir: `n` istek açar, `enter` kayıtlarını, değişen dosyalarını ve yorumlarını gösterir, `f` bütün farkı, `o` onaylar, `b` etkin dala birleştirir, `x` kapatır ya da yeniden açar (bkz. Birleştirme istekleri) |
+| `v` | Sürümler | Bir etikete notlu sürüm yayınla; `enter` notlarını ve önceki sürümden bu yana kayıtları gösterir, `a` kaynak kodunu .zip olarak yazar, `g` gözatar, `e` düzenler, `x` siler (bkz. Sürümler) |
 | `f` | Dosyalar (Düzenle) | AND'dan çıkmadan dosya oluştur/düzenle/sil (gömülü metin düzenleyici) |
 | `o` | Çalışma Klasörünü Aç | Projenin dosyalarının bulunduğu klasörü sistem dosya yöneticisinde aç |
 | `w` | Çalışma Klasörünü Değiştir | Projeyi kendi seçtiğin bir klasöre bağla (bkz. Çalışma klasörü) |
@@ -165,6 +166,20 @@ bir kaynak ve bir hedef dal belirtir (varsayılan: etkin dal → `ana`) ve kayna
   kayıtları kapsamazlar.
 - Sorunlarda olduğu gibi her adım imzalı bir olaydır: onay ve birleştirme yalnızca bir grup üyesinin,
   güncelleme yalnızca isteği açanın geçerli imzasıyla sayılır.
+
+### Sürümler
+
+GitHub'daki **Releases** gibi bir sürüm, bir etikete başlık ve sürüm notları verir: proje panelinde `v`'ye
+bas (masaüstünde **Sürümler** sekmesi) ya da `deltax surum yayinla v1.0` komutunu çalıştır. Etiket yoksa
+seçilen kayda (varsayılan: etkin dalın son kaydı) konur. Notları boş bırakırsan önceki sürümden (kaydın
+atası olan en yeni sürüm) bu yana kayıtların mesajlarından oluşturulur. Sürüm, notlarını ve önceki
+sürümden bu yana kayıtları gösterir; **Kaynak kodu (.zip)** (`a`, `deltax surum arsiv`) o kaydın
+dosyalarını dışa aktarma klasörüne zip arşivi olarak yazar, **Bu sürümde gözat** kod gezginini o kayıtta
+açar. `deltax arsiv [kayıt]` herhangi bir kaydı aynı biçimde yazar (git'teki `archive`).
+
+Sürümler sorunlar gibi imzalı olaylardır ve kayıtlarıyla birlikte paketlerle gider. Yalnızca grup üyeleri
+yayınlayabilir; sürümü yayınlayan, kurucu ve yöneticiler düzenleyebilir (aynı etiketi yeniden yayınlar)
+ya da silebilir — sürümü silmek etiketi ve kayıtları silmez.
 
 ### Kod gezgini
 
@@ -266,6 +281,8 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Eski (sıkıştırılmamış) nesneleri sıkıştır; deponun bütünlüğünü denetle (bozuk ya da eksik nesneler) |
 | `deltax sorun [--hepsi]`, `sorun ac başlık [-m açıklama]`, `sorun goster no`, `sorun yorum no -m metin`, `sorun kapat no [-m metin]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | Projenin sorunları: açık olanları listeler (`--hepsi`: hepsini), yenisini açar, yorumlarıyla gösterir, yorum yazar, kapatır, yeniden açar; `no`, listedeki numara (`#a1b2c3`) ya da başıdır |
 | `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no -m metin`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı) birleştirir, kapatır, yeniden açar |
+| `deltax surum`, `surum yayinla etiket [kayıt] [-t başlık] [-m notlar]`, `surum goster etiket`, `surum arsiv etiket [-o klasör]`, `surum sil etiket` | `release` (`list`, `create`, `show`, `download`, `delete`) | Sürümler: listeler, yayınlar ya da düzenler (notlar boşsa önceki sürümden bu yana kayıtlardan), önceki sürümden bu yana kayıtlarla gösterir, kaynak kodunu .zip olarak yazar, siler (etiket kalır) |
+| `deltax arsiv [kayıt] [-o klasör]` | `archive` | Bir kaydın dosyalarını .zip arşivi olarak yazar |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
 | `deltax yardim [komut]` | `help` | Yardım |
 
@@ -293,7 +310,7 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 | Kanal | Kullanım |
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Küçük kontrol mesajları — davet, üye/yönetici listesi güncellemesi, push bildirimi, pull isteği, gruptan ayrılma, grup kapatma. `AND-PROJEAG/1\|`-önekli base64 JSON olarak taşınır (önek: `protokol.DeltaXOnEki`); AND bu önekli mesajları okunmamış sayısına katmaz, Özel Chat göstermez. Grup durumunu değiştirenler (davet ve yanıtı, üye listesi, ayrılma, kapatma) giden kutusuyla gönderilir; push bildirimi ve pull isteği doğrudan gider, çünkü dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir. Gelenler AND'ın DM geçmişinden okunur (bkz. Kalıcılık). |
-| Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin, sorun ve istek olaylarının ve isteklerin işaret ettiği kayıtların `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. |
+| Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin, sorun, istek ve sürüm olaylarının ve bunların işaret ettiği kayıtların `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. |
 
 ### Güvenlik modeli
 
@@ -315,7 +332,7 @@ Tüm veriler `AND_DATA_DIR/DeltaX/` altında yerel olarak saklanır — hiçbir 
 DeltaX/
   gruplar/<grupID>.json
   projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, istek uçları ve sorun olayları, bağlı çalışma klasörünün yolu)
-  projeler/<projeID>/OLAYLAR.json    (sorun ve istek olaylarının hash'leri, geliş sırasıyla; olayların kendisi nesne deposundadır)
+  projeler/<projeID>/OLAYLAR.json    (sorun, istek ve sürüm olaylarının hash'leri, geliş sırasıyla; olayların kendisi nesne deposundadır)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu, zlib ile sıkıştırılmış)
   projeler/<projeID>/DURUM_ONBELLEK.json (dosya boyutu/zamanı → hash önbelleği; silinirse yeniden oluşur)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
@@ -401,7 +418,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
-| 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`), kod gezgini (herhangi bir dal, etiket ya da kayıt, girdi başına son kayıt, README; `deltax agac`, `deltax goster kayıt:yol`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
+| 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`), kod gezgini (herhangi bir dal, etiket ya da kayıt, girdi başına son kayıt, README; `deltax agac`, `deltax goster kayıt:yol`) ve sürümler (etiket + önceki sürümden bu yana kayıtlardan oluşan notlar, kaynak kodu .zip; `deltax surum`, `deltax arsiv`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
 | 2.0.0 | git gibi: proje kullanıcının kendi klasöründe çalışır (`.gitignore` okunur, dal geçişi izlenmeyen dosyalara dokunmaz); `deltax` komut satırı (durum, fark, kaydet, günlük, dal, geçiş, birleştirme, etiket, saklama, satır geçmişi, kayıt uygulama, tersine çevirme, sıkıştırma, doğrulama); satır düzeyinde üç yönlü birleştirme (diff3), iptal ve uzaktakini alma; Myers farkı (2000 satır sınırı kalktı, ikili dosya tespiti); seçerek kaydetme, etiketler, son kaydı düzeltme, günlük grafiği; kayıtlar yazarın AND kimliğiyle imzalanır (`sign` izni, AND API 3); nesneler sıkıştırılır, durum değişmeyen dosyaları yeniden okumaz |
 | 1.8.0 | Arayüz kipi: AND masaüstünde DeltaX AND'ın bileşenleriyle açılır |
 | 1.7.1 | Durum dosyaları ve çalışma klasörü atomik yazılır: kayıt sırasında çökme ya da elektrik kesilmesi grup, proje ve nesne dosyalarını bozmaz |

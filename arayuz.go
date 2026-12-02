@@ -298,6 +298,8 @@ func (m model) diyalogu() *arayuz.Diyalog {
 			dil.T("Gezilecek dalı, etiketi ya da kaydı yaz: dal adı, etiket adı, üye/dal, kaydın başı (en az 4 karakter); sonuna ~N (N kayıt önce) eklenebilir. Boş: etkin dal."),
 			arayuz.Form("gezginRefFormu", arayuz.Girdi("ref", dil.T("Gösterim"), m.gezgin.refIn.Value(), arayuz.Odakli, arayuz.IleEnUzun(120))),
 			dil.T("Göster"))
+	case ekSurumOlustur:
+		return m.surumDiyalogu()
 	case ekSorunOlustur:
 		return m.sorunDiyalogu()
 	case ekIstekOlustur:

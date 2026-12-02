@@ -412,12 +412,13 @@ func TestArayuz_ProjeDiyaloglari(t *testing.T) {
 // terminal ekran testindekilerle aynıdır (aynı model, aynı tuşlar).
 func TestArayuz_HerDilde(t *testing.T) {
 	denetci := diltest.YeniDenetci(t,
-		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Web Sitesi"}, append(sorunOrnekIcerigi, istekOrnekIcerigi...)...),
+		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Web Sitesi"}, append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...)...),
 		diltest.Oku(t, "ceviri.json", ceviriVerisi))
 	diltest.HerDilde(t, func(kod string) {
 		m, _, _ := ornekProje(t, 140, 40)
 		ornekSorunEkle(t, m)
 		ornekIstekEkle(t, m)
+		m = ornekSurumEkle(t, m)
 		m.arayuzKipi = true
 		grup := bas(t, m, "esc")
 		ana := bas(t, grup, "esc", "esc")
@@ -445,6 +446,9 @@ func TestArayuz_HerDilde(t *testing.T) {
 			"kod":           bas(t, m, "g"),
 			"kod-dosya":     bas(t, m, "g", "enter"),
 			"kod-ref":       bas(t, m, "g", "t"),
+			"surumler":      bas(t, m, "v"),
+			"surum":         bas(t, m, "v", "enter"),
+			"surum-yeni":    bas(t, m, "v", "n"),
 			"grup":          grup,
 			"davet":         bas(t, grup, "i"),
 			"yoneticiler":   bas(t, grup, "y"),

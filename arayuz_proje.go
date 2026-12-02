@@ -2,7 +2,7 @@ package main
 
 // arayuz_proje.go — arayüz kipinde proje görünümü: araç çubuğu (dal, gönder,
 // çek, dışa aktar, klasör), özet satırı ve sekmeler (Değişiklikler, Geçmiş,
-// Kod, Dallar, Uzak, Sorunlar, İstekler, Dosyalar). Sekmeler terminaldeki proje ekranlarının
+// Kod, Dallar, Uzak, Sorunlar, İstekler, Sürümler, Dosyalar). Sekmeler terminaldeki proje ekranlarının
 // karşılığıdır; hangisinin açık olduğu m.ekran'dan çıkar.
 
 import (
@@ -33,6 +33,7 @@ var projeSekmeleri = []struct {
 	{"uzak", ekUzakDallar, "m"},
 	{"sorunlar", ekSorunlar, "s"},
 	{"istekler", ekIstekler, "i"},
+	{"surumler", ekSurumler, "v"},
 	{"dosyalar", ekDosyaListesi, "f"},
 }
 
@@ -73,6 +74,8 @@ func (m model) sekmesi(e ekran) string {
 		return "istekler"
 	case ekGezgin, ekGezginDosya, ekGezginRef:
 		return "kod"
+	case ekSurumler, ekSurum, ekSurumOlustur:
+		return "surumler"
 	}
 	for _, s := range projeSekmeleri {
 		if s.ekran == m.sonSekme {
@@ -200,6 +203,7 @@ func (m model) projeGorunumu(arka ekran) arayuz.Oge {
 		{ID: "uzak", Etiket: dil.T("Uzak"), Ikon: "kure"},
 		{ID: "sorunlar", Etiket: dil.T("Sorunlar"), Ikon: "uyari", Sayac: m.acikSorunSayisi()},
 		{ID: "istekler", Etiket: dil.T("İstekler"), Ikon: "yanitla", Sayac: m.acikIstekSayisi()},
+		{ID: "surumler", Etiket: dil.T("Sürümler"), Ikon: "yildiz"},
 		{ID: "dosyalar", Etiket: dil.T("Dosyalar"), Ikon: "belge"},
 	}
 	if m.ozet != nil && m.ozet.projeID == m.aktifProje.ID {
@@ -219,6 +223,8 @@ func (m model) projeGorunumu(arka ekran) arayuz.Oge {
 		icerik = m.sorunlarSekmesi(arka)
 	case "istekler":
 		icerik = m.isteklerSekmesi(arka)
+	case "surumler":
+		icerik = m.surumlerSekmesi(arka)
 	case "dosyalar":
 		icerik = m.dosyalarSekmesi(arka)
 	default:

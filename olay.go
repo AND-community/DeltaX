@@ -62,7 +62,8 @@ type Olay struct {
 	Metin     string    `json:"metin,omitempty"`
 	KaynakDal string    `json:"kaynak_dal,omitempty"`
 	HedefDal  string    `json:"hedef_dal,omitempty"`
-	Kayit     string    `json:"kayit,omitempty"` // isteğin ucu ya da birleştirme kaydı
+	Kayit     string    `json:"kayit,omitempty"`  // isteğin ucu, birleştirme kaydı ya da sürümün kaydı
+	Etiket    string    `json:"etiket,omitempty"` // sürüm olaylarında etiket (bkz. surum.go)
 	Yazar     string    `json:"yazar"`
 	TS        time.Time `json:"ts"`
 	YazarPeer string    `json:"yazar_peer,omitempty"`
@@ -76,7 +77,7 @@ func durumDegistirenMi(tur string) bool { return tur != olayYorum && !acanOlayMi
 
 func bilinenOlayMi(tur string) bool {
 	switch tur {
-	case olaySorun, olayIstek, olayYorum, olayKapat, olayYenidenAc, olayOnay, olayGuncelle, olayBirlesti:
+	case olaySorun, olayIstek, olayYorum, olayKapat, olayYenidenAc, olayOnay, olayGuncelle, olayBirlesti, olaySurum, olaySurumSil:
 		return true
 	}
 	return false
@@ -148,9 +149,13 @@ func olayEkle(dataDir, projeID string, o Olay) (string, error) {
 	switch {
 	case !bilinenOlayMi(o.Tur):
 		return "", fmt.Errorf("bilinmeyen olay türü: %s", o.Tur)
+	case surumOlayiMi(o.Tur) && etiketAdiDenetle(o.Etiket) != nil:
+		return "", etiketAdiDenetle(o.Etiket)
+	case o.Tur == olaySurum && !reHex64.MatchString(o.Kayit):
+		return "", fmt.Errorf(dil.T("bilinmeyen kayıt ya da dal: %s"), kisaHash(o.Kayit))
 	case acanOlayMi(o.Tur) && o.Baslik == "":
 		return "", errors.New(dil.T("başlık boş olamaz"))
-	case !acanOlayMi(o.Tur) && !reHex64.MatchString(o.Hedef):
+	case !acanOlayMi(o.Tur) && !surumOlayiMi(o.Tur) && !reHex64.MatchString(o.Hedef):
 		return "", errors.New(dil.T("bilinmeyen sorun ya da istek"))
 	case o.Tur == olayYorum && o.Metin == "":
 		return "", errors.New(dil.T("yorum boş olamaz"))

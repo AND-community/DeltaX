@@ -11,7 +11,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/lucian95511/and/dil"
@@ -72,26 +71,9 @@ func istekOzetiCikar(dataDir, projeID string, p Proje, k Konu) istekOzeti {
 			hedefUc = c.Ebeveynler[0]
 		}
 	}
-	hedefte := atalariTopla(dataDir, projeID, hedefUc)
 	o.taban = ortakAta(dataDir, projeID, hedefUc, k.Uc)
 	// Hedefte olmayan kayıtlar (birleştirmelerin öbür kolları dahil).
-	gorulen := map[string]bool{}
-	kuyruk := []string{k.Uc}
-	for len(kuyruk) > 0 && len(o.kayitlar) < istekKayitSiniri {
-		h := kuyruk[0]
-		kuyruk = kuyruk[1:]
-		if h == "" || gorulen[h] || hedefte[h] {
-			continue
-		}
-		gorulen[h] = true
-		c, err := commitOku(dataDir, projeID, h)
-		if err != nil {
-			continue
-		}
-		o.kayitlar = append(o.kayitlar, LogGirdisi{Hash: h, Commit: c})
-		kuyruk = append(kuyruk, c.Ebeveynler...)
-	}
-	sort.SliceStable(o.kayitlar, func(i, j int) bool { return o.kayitlar[i].Commit.TS.After(o.kayitlar[j].Commit.TS) })
+	o.kayitlar = farkliKayitlar(dataDir, projeID, k.Uc, hedefUc, istekKayitSiniri)
 	eski, _ := kayitAgacHaritasi(dataDir, projeID, o.taban)
 	yeni, err := kayitAgacHaritasi(dataDir, projeID, k.Uc)
 	if err == nil {
@@ -205,13 +187,14 @@ func istekleriEsle(dataDir, projeID string, g Grup, ben Uye) int {
 	return n
 }
 
-// olayKayitlari, olayların işaret ettiği kayıtlardır (isteklerin uçları):
+// olayKayitlari, olayların işaret ettiği kayıtlardır (isteklerin uçları,
+// sürümlerin kayıtları):
 // olaylar gönderilirken bu kayıtlar da gider.
 func olayKayitlari(dataDir, projeID string, olaylar []string) []string {
 	var out []string
 	for _, h := range olaylar {
 		o, err := olayOku(dataDir, projeID, h)
-		if err != nil || (o.Tur != olayIstek && o.Tur != olayGuncelle) || !reHex64.MatchString(o.Kayit) {
+		if err != nil || (o.Tur != olayIstek && o.Tur != olayGuncelle && o.Tur != olaySurum) || !reHex64.MatchString(o.Kayit) {
 			continue
 		}
 		if nesneVarMi(dataDir, projeID, o.Kayit) {

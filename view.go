@@ -107,6 +107,12 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewGezginDosya()
 	case ekGezginRef:
 		return m.viewGezginRef()
+	case ekSurumler:
+		return m.viewSurumler(w)
+	case ekSurum:
+		return m.viewSurum(w)
+	case ekSurumOlustur:
+		return m.viewSurumOlustur()
 	case ekProjePaneli:
 		return m.viewProjePaneli(w)
 	case ekDurum:
@@ -180,6 +186,9 @@ var ekranAdlari = map[ekran][]string{
 	ekGezgin:         {dil.K("Kod")},
 	ekGezginDosya:    {dil.K("Kod"), dil.K("Dosya")},
 	ekGezginRef:      {dil.K("Kod"), dil.K("Dal ya da kayıt")},
+	ekSurumler:       {dil.K("Sürümler")},
+	ekSurum:          {dil.K("Sürümler"), dil.K("Sürüm")},
+	ekSurumOlustur:   {dil.K("Sürümler"), dil.K("Yayınla")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -188,7 +197,7 @@ func projeEkraniMi(e ekran) bool {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
 		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
-		ekGezgin, ekGezginDosya, ekGezginRef:
+		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur:
 		return true
 	}
 	return false
