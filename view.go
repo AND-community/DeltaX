@@ -121,6 +121,10 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewGezginSonuc(w)
 	case ekIstekSatirYorum:
 		return m.viewIstekSatirYorum()
+	case ekKonuEtiket:
+		return m.viewKonuEtiket()
+	case ekGrafik:
+		return m.viewGrafik()
 	case ekProjePaneli:
 		return m.viewProjePaneli(w)
 	case ekDurum:
@@ -201,6 +205,8 @@ var ekranAdlari = map[ekran][]string{
 	ekGezginAra:       {dil.K("Kod"), dil.K("Ara")},
 	ekGezginSonuc:     {dil.K("Kod"), dil.K("Arama sonuçları")},
 	ekIstekSatirYorum: {dil.K("İstekler"), dil.K("Satıra yorum")},
+	ekKonuEtiket:      {dil.K("Sorunlar"), dil.K("Etiketler")},
+	ekGrafik:          {dil.K("Günlük"), dil.K("Grafik")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -209,7 +215,7 @@ func projeEkraniMi(e ekran) bool {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
 		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
-		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum:
+		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik:
 		return true
 	}
 	return false
@@ -582,6 +588,13 @@ func (m model) viewGrupPaneli(w int) (string, []ui.Hint) {
 	sol.WriteString(pencereli(satirlar, m.projeIdx, m.govdeYuksekligi()-2) + "\n")
 
 	var sag strings.Builder
+	if g.ImzaZorunlu {
+		kuralW := w
+		if sagW > 0 {
+			kuralW = sagW
+		}
+		sag.WriteString(ui.S.Success.Render(ui.Truncate("✓ "+dil.F("İmza kuralı: %s", imzaKuraliMetni(*g)), kuralW)) + "\n\n")
+	}
 	sag.WriteString(ui.Section(dil.F("Üyeler (%d)", len(g.Uyeler))) + "\n")
 	uyeler := append([]Uye(nil), g.Uyeler...)
 	sort.SliceStable(uyeler, func(i, j int) bool { return rolSirasi(*g, uyeler[i].PeerID) < rolSirasi(*g, uyeler[j].PeerID) })
@@ -849,7 +862,11 @@ func (m model) viewGunluk(w int) (string, []ui.Hint) {
 	if len(gorunur) != len(m.gunluk) {
 		sayi = dil.F("%d / %d kayıt", len(gorunur), len(m.gunluk))
 	}
-	b.WriteString(ui.S.Muted.Render(sayi+" · ⎇ "+safe(m.aktifProje.AktifDal)) + "\n\n")
+	dalBilgisi := " · ⎇ " + safe(m.gunlukDali())
+	if m.gunlukDali() != m.aktifProje.AktifDal {
+		dalBilgisi += " " + dil.F("(etkin dal: %s)", safe(m.aktifProje.AktifDal))
+	}
+	b.WriteString(ui.S.Muted.Render(sayi+dalBilgisi) + "\n\n")
 	if len(m.gunluk) == 0 {
 		b.WriteString(ui.S.Muted.Render(dil.T("Henüz kayıt yok. Proje panelinde c ile ilk kaydı oluştur.")) + "\n")
 	}
@@ -901,7 +918,7 @@ func (m model) viewKayit(w int) (string, []ui.Hint) {
 	}
 	kullanilan := 7 + strings.Count(mesaj, "\n") + 3
 	b.WriteString(pencereli(satirlar, k.idx, m.govdeYuksekligi()-kullanilan) + "\n")
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("b", dil.T("bu kayıttan dal")), ui.H("r", dil.T("tersine çevir")), ui.H("t", dil.T("etiketle")), ui.H("g", dil.T("gözat")), ui.H("esc", dil.T("günlük"))}
+	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H("b", dil.T("bu kayıttan dal")), ui.H("r", dil.T("tersine çevir")), ui.H("t", dil.T("etiketle")), ui.H("g", dil.T("gözat")), ui.H("u", dil.T("uygula")), ui.H("esc", dil.T("günlük"))}
 }
 
 func (m model) viewDiff() (string, []ui.Hint) {
@@ -1111,6 +1128,10 @@ func (m model) onayMetni() (baslik string, satirlar []string) {
 		baslik = dil.T("Bekleyen işlemi iptal et")
 		satirlar = []string{dil.F("Bekleyen %s bırakılır; dokunduğu dosyalar son kayıttaki hâline döner.", islemAdi(m.birlesme.tur)),
 			dil.T("Çakışmaları çözmek için yaptığın düzenlemeler kaybolur.")}
+	case onayUygula:
+		baslik = dil.T("Kaydı etkin dala uygula")
+		satirlar = []string{kisaHash(m.kayit.hash) + "  " + ilkSatirSafe(m.kayit.commit.Mesaj),
+			dil.F("Bu kaydın değişikliği ⎇ %s dalına yeni bir kayıt olarak uygulanır.", safe(m.aktifProje.AktifDal))}
 	case onayTersineCevir:
 		baslik = dil.T("Kaydı tersine çevir")
 		satirlar = []string{kisaHash(m.kayit.hash) + "  " + ilkSatirSafe(m.kayit.commit.Mesaj),

@@ -107,7 +107,7 @@ in the list.
 |-----|-------|----------|
 | `d` | Changes | Uncommitted files; `enter` shows the diff, `g` reverts the change (the file goes back to its state in the last commit, a new file is deleted; asks for confirmation), `space` stages or unstages the file, `c` commits, `s` stashes the changes, `p` brings back the latest stash |
 | `c` | Commit | Take a snapshot, write a message and create a new commit; the screen shows what will be committed |
-| `l` | Log | Commits on the active branch; `/` searches by message/author/hash, `enter` shows the **commit details** (`g` browses the files at that commit) |
+| `l` | Log | Commits on the active branch; `/` searches by message/author/hash, `d` shows another branch's log, `v` draws the branch graph, `enter` shows the **commit details** (`g` browses the files at that commit, `u` applies a commit from another branch to the active branch — cherry-pick) |
 | `g` | Code | Browse the committed files of a branch, tag or commit (see Code browser) |
 | `b` | Branches | Lists the branches with their last commits; `enter` switches to a branch, `n` creates a branch, `d` deletes a branch (the active branch can't be deleted; its commits stay in the history) |
 | `p` | Push | Send new commits as an encrypted packet to one member or (`a`) to everyone online; the last commit each member knows is shown |
@@ -147,7 +147,12 @@ details show the signature status:
 - **✗ invalid signature** — the commit was altered or forged; marked with a ✗ badge in the history on
   the desktop.
 
-Unsigned commits are not rejected (older DeltaX versions don't sign); they are only shown as such.
+Unsigned commits are not rejected (older DeltaX versions don't sign); they are only shown as such — unless
+the group has the **signature rule** on. The founder or an admin turns it on with `s` in the group panel (a
+button on the desktop); it travels with the member list. While it is on, a commit that can't be signed is
+not created (stashes are exempt, they are never shared), merging a member's tip or a pull request is
+refused if any incoming commit is unsigned or signed by someone outside the group, and unsigned issue,
+comment and release events are neither written nor shown.
 
 ### Issues
 
@@ -173,6 +178,11 @@ status changes; the list shows the open ones first.
   branch (`ana`), the issue is closed after the next commit or merge, and its timeline names the commit.
   Any group member can close an issue this way: every member checks in their own repository that the
   commit really mentions the issue. A pull request lists the issues it will close when merged.
+- **Labels and assignees:** issues and pull requests can carry labels (`bug`, `ui`…) and be assigned to
+  group members — `e` (labels) and `a` (assign/unassign yourself) in the terminal, the form under the card
+  on the desktop, `deltax sorun etiket <no> bug, ui` and `deltax sorun ata <no> me, ayşe` on the command
+  line (an empty value clears them). Any signed group member may change them; lists show them and can be
+  filtered by label and "assigned to me" (`e`/`b` in the terminal, `--etiket`/`--bana` on the command line).
 - **Notifications:** when a member's issue, pull request, comment, approval or release arrives, DeltaX says
   who did what (on the desktop also as AND's corner notification). Issues, pull requests and releases with
   activity you haven't seen get a **new** mark; the Issues, Pull requests and Releases tabs count them, and
@@ -239,6 +249,10 @@ branch/tag list or **Pick a commit…** on the desktop) switches to another bran
 e.g. `v1.0`, `ana~3`, `a1b2c3d`; **Browse at this commit** (`g`) in the commit details opens it at that
 commit. On the command line `deltax agac [commit] [path]` lists a folder and `deltax goster
 commit:path` prints a file, as with git.
+
+In a file, `b` (**Blame** on the desktop) shows the commit, author and date that last changed each line.
+On the desktop the History tab also has a branch picker, a **Graph** button and **Apply to active branch**
+in the commit details.
 
 **Search:** `/` in the code browser (the search box in the **Code** tab on the desktop) searches the
 files of the commit being browsed — case-insensitive, file names included; binary files and files over
@@ -371,7 +385,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax geri-al [--uzak] path…` | `restore [--theirs]` | Restore files to the latest commit; `--theirs` picks the remote version during a merge |
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Compress old (uncompressed) objects; check the repository's integrity (corrupt or missing objects) |
-| `deltax sorun [--hepsi]`, `sorun ac title [-m description]`, `sorun goster no`, `sorun yorum no -m text`, `sorun kapat no [-m text]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | The project's issues: list the open ones (`--hepsi`: all), open one, show it with its comments, comment, close, reopen; `no` is the number in the list (`#a1b2c3`) or its start |
+| `deltax sorun [--hepsi] [--etiket l] [--bana]`, `sorun ac title [-m description]`, `sorun etiket no labels`, `sorun ata no members`, `sorun goster no`, `sorun yorum no -m text`, `sorun kapat no [-m text]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | The project's issues: list the open ones (`--hepsi`: all), open one, show it with its comments, comment, close, reopen; `no` is the number in the list (`#a1b2c3`) or its start |
 | `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya path --satir n] -m text`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch), close, reopen |
 | `deltax surum`, `surum yayinla tag [commit] [-t title] [-m notes]`, `surum goster tag`, `surum arsiv tag [-o folder]`, `surum sil tag` | `release` (`list`, `create`, `show`, `download`, `delete`) | Releases: list, publish or edit (notes from the commits since the previous release when empty), show with the commits since the previous release, write the source code as a .zip, delete (the tag stays) |
 | `deltax arsiv [commit] [-o folder]` | `archive` | Write a commit's files as a .zip archive |

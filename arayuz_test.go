@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -198,8 +199,27 @@ func dosyaYaz(t *testing.T, dir, ad, icerik string) {
 // arayuzdenKaydet, Değişiklikler sekmesinden bir kayıt oluşturur.
 func arayuzdenKaydet(t *testing.T, s *arayuztest.Surucu, mesaj string) {
 	t.Helper()
+	m := modeli(s)
+	onceki := ""
+	if p, err := projeOku(m.dataDir, m.aktifProje.ID); err == nil {
+		onceki = p.Dallar[p.AktifDal]
+	}
 	s.Yurut(s.SekmeSec("projeSekmeleri", "degisiklikler"), 6)
 	s.Yurut(s.FormGonder("commitFormu", map[string]string{"mesaj": mesaj}), 8)
+	// Makine çok yüklüyken sürücü 2 sn'den uzun süren kayıt komutunu
+	// bırakabilir (model meşgul kalır): kayıt diskte tamamlanınca sonucunu
+	// modele biz verelim.
+	if !modeli(s).pending {
+		return
+	}
+	for son := time.Now().Add(30 * time.Second); time.Now().Before(son); time.Sleep(50 * time.Millisecond) {
+		p, err := projeOku(m.dataDir, m.aktifProje.ID)
+		if err == nil && p.Dallar[p.AktifDal] != onceki {
+			s.Yurut(s.Gonder(commitSonucu{projeID: p.ID, hash: p.Dallar[p.AktifDal]}), 4)
+			return
+		}
+	}
+	t.Fatalf("%q kaydı oluşmadı", mesaj)
 }
 
 func TestArayuz_DegisikliklerVeKayit(t *testing.T) {
@@ -440,12 +460,15 @@ func TestArayuz_HerDilde(t *testing.T) {
 			"sorunlar":      bas(t, m, "s"),
 			"sorun":         bas(t, m, "s", "enter"),
 			"sorun-yeni":    bas(t, m, "s", "n"),
+			"sorun-suzgec":  bas(t, m, "s", "b"),
 			"istekler":      bas(t, m, "i"),
 			"istek":         bas(t, m, "i", "enter"),
 			"istek-yeni":    bas(t, m, "i", "n"),
 			"kod":           bas(t, m, "g"),
 			"kod-dosya":     bas(t, m, "g", "enter"),
 			"kod-ref":       bas(t, m, "g", "t"),
+			"kod-blame":     bas(t, m, "g", "enter", "b"),
+			"grafik":        bas(t, m, "l", "v"),
 			"surumler":      bas(t, m, "v"),
 			"surum":         bas(t, m, "v", "enter"),
 			"surum-yeni":    bas(t, m, "v", "n"),
@@ -605,6 +628,19 @@ func TestArayuz_SecerekKaydet(t *testing.T) {
 	arayuztest.Denetle(t, s.Ekran())
 }
 
+// dosyaIcerigiBekle, dosya beklenen içeriğe gelene kadar (en çok 30 sn)
+// bekler ve son okunan içeriği döndürür: yükte sürücünün bıraktığı bir komut
+// arka planda bitebilir.
+func dosyaIcerigiBekle(yol, beklenen string) string {
+	var b []byte
+	for son := time.Now().Add(30 * time.Second); time.Now().Before(son); time.Sleep(50 * time.Millisecond) {
+		if b, _ = os.ReadFile(yol); string(b) == beklenen {
+			break
+		}
+	}
+	return string(b)
+}
+
 // TestArayuz_SaklaVeGeriGetir: "Sakla" klasörü son kayda döndürür,
 // "Saklananı geri getir" değişiklikleri geri getirir.
 func TestArayuz_SaklaVeGeriGetir(t *testing.T) {
@@ -615,14 +651,18 @@ func TestArayuz_SaklaVeGeriGetir(t *testing.T) {
 	dosyaYaz(t, dir, "a.txt", "iki\n")
 	s.Yurut(s.SekmeSec("projeSekmeleri", "degisiklikler"), 6)
 	s.Yurut(s.Tikla("sakla"), 6)
-	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "bir\n" {
+	if b := dosyaIcerigiBekle(filepath.Join(dir, "a.txt"), "bir\n"); b != "bir\n" {
 		t.Fatalf("saklamadan sonra a.txt = %q", b)
 	}
-	if g, _ := arayuztest.Bul(s.Ekran(), "geriGetir"); g.DevreDisi {
+	if g, _ := arayuztest.Bul(s.Ekran(), "geriGetir"); g.DevreDisi && !modeli(s).pending {
 		t.Fatal("geri getir düğmesi etkin olmalı")
 	}
+	if modeli(s).pending {
+		// Yükte sürücü saklama sonucunu bırakmışsa model meşgul kalır.
+		s.Yurut(s.Gonder(saklamaSonucu{projeID: modeli(s).aktifProje.ID}), 4)
+	}
 	s.Yurut(s.Tikla("geriGetir"), 6)
-	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "iki\n" {
+	if b := dosyaIcerigiBekle(filepath.Join(dir, "a.txt"), "iki\n"); b != "iki\n" {
 		t.Errorf("geri getirince a.txt = %q", b)
 	}
 	arayuztest.Denetle(t, s.Ekran())

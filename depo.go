@@ -231,6 +231,9 @@ func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birle
 	if err != nil {
 		return b, fmt.Errorf(dil.T("uzak commit bulunamadı — önce Gönder/Çek ile nesneleri al: %w"), err)
 	}
+	if err := imzaKuraliDenetle(dataDir, p, uzakHead, yerelHead); err != nil {
+		return b, err
+	}
 	temel := ortakAta(dataDir, projeID, yerelHead, uzakHead)
 	if yerelHead != "" && temel == uzakHead {
 		b.zatenGuncel, b.yeniKayit = true, yerelHead

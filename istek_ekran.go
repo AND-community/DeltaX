@@ -44,8 +44,9 @@ func konuEkrani(k Konu) ekran {
 // istekler, etkin projenin birleştirme istekleridir (önce açık olanlar).
 func (m model) istekler() []Konu {
 	var out []Konu
+	s := m.suzgec(olayIstek)
 	for _, k := range m.sorun.konular {
-		if k.Tur == olayIstek {
+		if k.Tur == olayIstek && s.gecer(k, m.identity.PeerID) {
 			out = append(out, k)
 		}
 	}
@@ -95,6 +96,9 @@ func (m model) istekOdakla(alan int) model {
 // ─── Tuşlar ─────────────────────────────────────────────────────────────────
 
 func (m model) keyIstekler(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if mm, ok := m.suzgecTusu(olayIstek, msg.String()); ok {
+		return mm, nil
+	}
 	liste := m.istekler()
 	switch msg.String() {
 	case "ctrl+c":
@@ -160,6 +164,10 @@ func (m model) keyIstek(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.konuyaOlayYaz(k, Olay{Tur: olayOnay})
 	case "l":
 		return m.satirYorumFormunuAc(k), nil
+	case "e":
+		return m.konuEtiketFormunuAc(k), nil
+	case "a":
+		return m.beniAta(k)
 	case "x":
 		tur := olayKapat
 		if k.Durum != durumAcik {
@@ -326,7 +334,11 @@ func (m model) istekFarkiniGoster(k Konu) model {
 
 func (m model) viewIstekler(w int) (string, []ui.Hint) {
 	liste := m.istekler()
-	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("aç")), ui.H("n", dil.T("yeni istek")), ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("aç")), ui.H("n", dil.T("yeni istek")), ui.H("e b", dil.T("süz")), ui.H("esc", dil.T("geri"))}
+	suzgec := m.suzgecSatiri(olayIstek)
+	if len(liste) == 0 && suzgec != "" {
+		return suzgec + ui.S.Muted.Render(dil.T("Süzgece uyan yok.")) + "\n", ipuclari
+	}
 	if len(liste) == 0 {
 		return ui.S.Muted.Render(dil.T("Henüz birleştirme isteği yok. Bir dalda çalışıp n ile isteğini aç; grup üyeleri değişiklikleri inceler, onaylar ve birleştirir.")) + "\n", ipuclari
 	}
@@ -347,14 +359,15 @@ func (m model) viewIstekler(w int) (string, []ui.Hint) {
 		if konuYeniMi(k, m.gorulen, m.kendiUye()) {
 			segs = append(segs, ui.Seg{Text: "  ● " + dil.T("yeni"), Color: ui.P.Warning, Fixed: true})
 		}
+		segs = append(segs, m.konuEtiketSegleri(k)...)
 		satirlar[i] = ui.Row(w, i == m.sorun.istekIdx, append(segs, ui.M(ek))...)
 	}
-	return pencereli(satirlar, m.sorun.istekIdx, m.govdeYuksekligi()) + "\n", ipuclari
+	return suzgec + pencereli(satirlar, m.sorun.istekIdx, m.govdeYuksekligi()-strings.Count(suzgec, "\n")) + "\n", ipuclari
 }
 
 // istekSatirlari, bir isteğin ayrıntı ekranındaki satırlarıdır.
 func (m model) istekSatirlari(k Konu, w int) []string {
-	satirlar := m.sorunSatirlari(Konu{ID: k.ID, Baslik: k.Baslik, Durum: k.Durum, Yazar: k.Yazar, Acilis: k.Acilis, Imza: k.Imza}, w)
+	satirlar := m.sorunSatirlari(Konu{ID: k.ID, Baslik: k.Baslik, Durum: k.Durum, Yazar: k.Yazar, Acilis: k.Acilis, Imza: k.Imza, Etiketler: k.Etiketler, Atananlar: k.Atananlar}, w)
 	satirlar = append(satirlar, dil.F("%s, %s dalını %s dalına birleştirmek istiyor", safe(k.Yazar), ui.S.Accent.Render(safe(k.KaynakDal)), ui.S.Accent.Render(safe(k.HedefDal)))+
 		ui.S.Muted.Render(" · "+kisa7(k.Uc)))
 	if len(k.Onaylayanlar) > 0 {
@@ -436,7 +449,7 @@ func (m model) viewIstekOlustur() (string, []ui.Hint) {
 // isteklerSekmesi, masaüstündeki İstekler sekmesidir.
 func (m model) isteklerSekmesi(arka ekran) arayuz.Oge {
 	k, ok := m.acikSorun()
-	acik := (arka == ekIstek || arka == ekSorunYorum || arka == ekIstekSatirYorum || (arka == ekDiff && m.diffGeri == ekIstek)) && ok && k.Tur == olayIstek
+	acik := (arka == ekIstek || arka == ekSorunYorum || arka == ekIstekSatirYorum || arka == ekKonuEtiket || (arka == ekDiff && m.diffGeri == ekIstek)) && ok && k.Tur == olayIstek
 	secili := ""
 	if acik {
 		secili = k.ID
@@ -452,9 +465,10 @@ func (m model) isteklerSekmesi(arka ekran) arayuz.Oge {
 		if konuYeniMi(i, m.gorulen, m.kendiUye()) {
 			o.Rozetler = append(o.Rozetler, arayuz.Rozet{Metin: dil.T("yeni"), Renk: "uyari"})
 		}
+		m.konuListeEtiketleri(&o, i)
 		ogeler = append(ogeler, o)
 	}
-	sol := bolum(dil.T("Birleştirme istekleri"), []arayuz.Oge{arayuz.Dugme("yeniIstek", dil.T("Yeni istek"), arayuz.Hayalet, arayuz.IleIkon("arti"))},
+	sol := bolum(dil.T("Birleştirme istekleri"), append(m.suzgecAraclari(olayIstek), arayuz.Dugme("yeniIstek", dil.T("Yeni istek"), arayuz.Hayalet, arayuz.IleIkon("arti"))),
 		arayuz.Liste("istekler", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir,
 			arayuz.IleBos(dil.T("Henüz birleştirme isteği yok. Bir dalda çalışıp isteğini aç; grup üyeleri inceler, onaylar ve birleştirir."))))
 	if !acik {
@@ -503,7 +517,7 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 			arayuz.Metin(dil.F("Birleştirmek için önce isteğin hedef dalına geç: %s", safe(k.HedefDal)), arayuz.Soluk),
 			arayuz.Dugme("hedefDalaGec", dil.F("⎇ %s dalına geç", safe(k.HedefDal)), arayuz.Hayalet, arayuz.DevreDisiIse(m.pending))))
 	}
-	sag := arayuz.Yigin(kart)
+	sag := arayuz.Yigin(kart, m.konuBilgiFormu(k))
 	if oz.eksik {
 		sag.Cocuklar = append(sag.Cocuklar, arayuz.Kart(arayuz.Metin(dil.T("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste."), arayuz.IleStil("uyari"))))
 	} else {

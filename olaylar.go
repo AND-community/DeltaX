@@ -132,6 +132,9 @@ func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	case "gruptanCik":
 		m.ekran = ekGrupPaneli
 		return m.tus("x")
+	case "imzaKurali":
+		m.ekran = ekGrupPaneli
+		return m.tus("s")
 	}
 	if m.aktifProje != nil {
 		return m.projeOlayi(o)
@@ -157,6 +160,12 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		return y, c
 	}
 	if y, c, islendi := m.aramaOlayi(o); islendi {
+		return y, c
+	}
+	if y, c, islendi := m.konuEtiketOlayi(o); islendi {
+		return y, c
+	}
+	if y, c, islendi := m.gecmisOlayi(o); islendi {
 		return y, c
 	}
 	switch o.ID {

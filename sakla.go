@@ -102,7 +102,7 @@ func sakla(dataDir, projeID, yazar, mesaj string) (Saklanan, error) {
 	if strings.TrimSpace(mesaj) == "" {
 		mesaj = dil.F("%s üzerinde: %s", p.AktifDal, ilkSatir(headCommit.Mesaj))
 	}
-	hash, err := commitOlustur(dataDir, projeID, agac, []string{head}, yazar, mesaj)
+	hash, err := commitOlusturKural(dataDir, projeID, agac, []string{head}, yazar, mesaj, false)
 	if err != nil {
 		return s, err
 	}

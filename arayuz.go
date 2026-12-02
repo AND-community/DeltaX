@@ -196,6 +196,7 @@ func (m model) grupGorunumu() (sol, sag []arayuz.Oge) {
 		arayuz.AnahtarDeger(
 			arayuz.Cift{Anahtar: dil.T("Kurucu"), Deger: safe(g.KurucuAd)},
 			arayuz.Cift{Anahtar: dil.T("üye"), Deger: strconv.Itoa(len(g.Uyeler))},
+			arayuz.Cift{Anahtar: dil.T("İmza kuralı"), Deger: imzaKuraliMetni(*g)},
 		),
 	))
 	var uyeler []arayuz.ListeOgesi
@@ -220,6 +221,13 @@ func (m model) grupGorunumu() (sol, sag []arayuz.Oge) {
 	}
 	if g.benKurucuMuyum(m.identity.PeerID) {
 		araclar = append(araclar, arayuz.Dugme("yoneticiAta", dil.T("Yöneticiler"), arayuz.Hayalet, arayuz.IleIkon("kalkan")))
+	}
+	if g.yetkiliMi(m.identity.PeerID) {
+		etiket := dil.T("İmza kuralını aç")
+		if g.ImzaZorunlu {
+			etiket = dil.T("İmza kuralını kapat")
+		}
+		araclar = append(araclar, arayuz.Dugme("imzaKurali", etiket, arayuz.Hayalet, arayuz.IleIkon("imza")))
 	}
 	sag = append(sag, bolum(dil.T("Üyeler"), araclar, arayuz.Liste("uyeler", uyeler)))
 	cik := dil.T("Gruptan çık")

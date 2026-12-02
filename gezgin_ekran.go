@@ -35,6 +35,9 @@ type gezginDurumu struct {
 	dosya     string // açık dosyanın yolu
 	icerik    string
 	dosyaHata string // içerik gösterilemiyorsa nedeni
+	// blame: dosya yerine satır geçmişi gösteriliyor (bkz. gecmis_ekran.go).
+	blame          bool
+	blameSatirlari []satirSahibi
 
 	readme, readmeAd string
 
@@ -125,6 +128,7 @@ func (m model) gezginGirdisiniAc(g gezginGirdisi) (model, tea.Cmd) {
 		return m, cmd
 	}
 	m.gezgin.dosya, m.gezgin.icerik, m.gezgin.dosyaHata = g.Yol, "", ""
+	m.gezgin.blame, m.gezgin.blameSatirlari = false, nil
 	metin, err := gezginDosyaOku(m.dataDir, m.aktifProje.ID, g.Girdi)
 	switch {
 	case errors.Is(err, errIkiliGosterilmez):
@@ -226,6 +230,8 @@ func (m model) keyGezginDosya(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "ctrl+c":
 		return m, tea.Quit
+	case "b":
+		return m.blameDegistir(), nil
 	case "esc", "q", "backspace":
 		m.ekran = ekGezgin
 		if m.arama.sonuctan {
@@ -313,7 +319,12 @@ func (m model) viewGezgin(w int) (string, []ui.Hint) {
 
 func (m model) viewGezginDosya() (string, []ui.Hint) {
 	baslik := ui.S.Bold.Render(safe(m.gezgin.dosya)) + ui.S.Muted.Render(" · "+m.gezginKonumu()+" · "+kisa7(m.gezgin.kayit))
-	return baslik + "\n\n" + m.diffVP.View() + "\n", []ui.Hint{ui.H("↑↓", dil.T("kaydır")), ui.H("pgup/pgdn", dil.T("sayfa")), ui.H("esc", dil.T("klasöre dön"))}
+	ipucu := ui.H("b", dil.T("satır geçmişi"))
+	if m.gezgin.blame {
+		baslik += ui.S.Warning.Render("  · " + dil.T("satır geçmişi"))
+		ipucu = ui.H("b", dil.T("içerik"))
+	}
+	return baslik + "\n\n" + m.diffVP.View() + "\n", []ui.Hint{ui.H("↑↓", dil.T("kaydır")), ipucu, ui.H("esc", dil.T("klasöre dön"))}
 }
 
 func (m model) viewGezginRef() (string, []ui.Hint) {
@@ -395,9 +406,14 @@ func (m model) kodSekmesi(arka ekran) arayuz.Oge {
 		if g, ok := gz.agac[gz.dosya]; ok {
 			kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(boyutYaz(g.Boyut)+" · "+m.gezginKonumu()+" · "+kisa7(gz.kayit), arayuz.Soluk))
 		}
-		if gz.dosyaHata != "" {
+		switch {
+		case gz.dosyaHata != "":
 			kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(gz.dosyaHata, arayuz.IleStil("uyari")))
-		} else {
+		case gz.blame:
+			kart.Cocuklar = append(kart.Cocuklar, arayuz.SatirOge(arayuz.Dugme("gezginBlame", dil.T("İçeriği göster"), arayuz.Hayalet, arayuz.IleIkon("belge"))))
+			kart.Cocuklar = append(kart.Cocuklar, m.blameTablosu()...)
+		default:
+			kart.Cocuklar = append(kart.Cocuklar, arayuz.SatirOge(arayuz.Dugme("gezginBlame", dil.T("Satır geçmişi"), arayuz.Hayalet, arayuz.IleIkon("kod"))))
 			kart.Cocuklar = append(kart.Cocuklar, arayuz.Kod(gz.icerik, arayuz.SatirNumarali))
 		}
 		sag = kart

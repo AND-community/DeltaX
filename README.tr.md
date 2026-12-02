@@ -95,7 +95,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 |-----|-------|----------|
 | `d` | Değişiklikler | Kaydedilmemiş dosyalar; `enter` farkı gösterir, `g` değişikliği geri alır (dosya son kayıttaki hâline döner, yeni dosya silinir; onay ister), `boşluk` dosyayı kayda hazırlar ya da hazırlıktan çıkarır, `c` kaydeder, `s` değişiklikleri saklar, `p` en son saklananı geri getirir |
 | `c` | Kaydet (Commit) | Anlık görüntüyü al, mesaj yazıp yeni bir kayıt oluştur; ekranda neyin kaydedileceği görünür |
-| `l` | Günlük | Etkin daldaki kayıtlar; `/` ile mesaj/yazar/hash'e göre ara, `enter` ile **kaydın ayrıntısı** (`g` o kayıttaki dosyalara gözatar) |
+| `l` | Günlük | Etkin daldaki kayıtlar; `/` ile mesaj/yazar/hash'e göre ara, `d` başka bir dalın günlüğünü, `v` dal grafiğini gösterir, `enter` ile **kaydın ayrıntısı** (`g` o kayıttaki dosyalara gözatar, `u` başka daldaki bir kaydı etkin dala uygular — cherry-pick) |
 | `g` | Kod | Bir dalın, etiketin ya da kaydın kayıtlı dosyalarını gez (bkz. Kod gezgini) |
 | `b` | Dallar | Dalları son kayıtlarıyla listeler; `enter` dala geç, `n` yeni dal, `d` dalı sil (etkin dal silinemez; kayıtlar geçmişte kalır) |
 | `p` | Gönder (Push) | Yeni kayıtları bir üyeye ya da (`a`) çevrimiçi herkese şifreli paket olarak gönder; her üyenin bildiği son kayıt görünür |
@@ -127,7 +127,11 @@ Her kayıt, yazarının AND kimliğiyle imzalanır: kayıt, yazarın Peer ID'sin
 - **imzasız** — eski bir kayıt ya da imzalanamamış bir kayıt (eski AND, izin verilmemiş, komut satırında AND kapalı).
 - **✗ geçersiz imza** — kayıt değiştirilmiş ya da sahte; masaüstünde geçmişte ✗ rozetiyle işaretlenir.
 
-İmzasız kayıtlar reddedilmez (eski DeltaX'ler imzalamaz); yalnızca öyle gösterilir.
+İmzasız kayıtlar reddedilmez (eski DeltaX'ler imzalamaz); yalnızca öyle gösterilir — grupta **imza kuralı**
+açık değilse. Kurucu ya da bir yönetici kuralı grup panelinde `s` ile (masaüstünde düğmeyle) açar; kural üye
+listesiyle birlikte yayılır. Kural açıkken imzalanamayan kayıt oluşturulmaz (saklananlar muaf, hiç
+paylaşılmazlar), gelen kayıtlardan biri imzasızsa ya da grup dışından biri imzalamışsa bir üyenin ucunu ya
+da bir isteği birleştirmek reddedilir, imzasız sorun, yorum ve sürüm olayları ne yazılır ne gösterilir.
 
 ### Sorunlar
 
@@ -153,6 +157,11 @@ değişikliklerinden oluşan bir zaman çizelgesi vardır; listede önce açık 
   (`ana`) girince sorun bir sonraki kayıt ya da birleştirmeden sonra kapanır; zaman çizelgesi kaydı
   gösterir. Bunu her grup üyesi yapabilir: her üye kaydın gerçekten o sorunu andığını kendi deposunda
   denetler. Bir istek, birleşince kapatacağı sorunları da gösterir.
+- **Etiketler ve atananlar:** sorun ve isteklere etiket (`hata`, `arayüz`…) konabilir ve grup üyelerine
+  atanabilir — terminalde `e` (etiketler) ve `a` (kendini ata/çıkar), masaüstünde kartın altındaki form, komut
+  satırında `deltax sorun etiket <no> hata, arayüz` ve `deltax sorun ata <no> ben, ayşe` (boş değer kaldırır).
+  Bunları imzalı her grup üyesi değiştirebilir; listeler bunları gösterir, etikete ve "bana atananlar"a göre
+  süzülebilir (terminalde `e`/`b`, komut satırında `--etiket`/`--bana`).
 - **Bildirimler:** bir üyenin sorunu, isteği, yorumu, onayı ya da sürümü gelince DeltaX kimin ne yaptığını
   söyler (masaüstünde AND'ın köşe bildirimi olarak da). Görmediğin etkinliği olan sorun, istek ve sürümler
   **yeni** işareti alır; Sorunlar, İstekler ve Sürümler sekmeleri bunları sayar, grup panelindeki proje
@@ -216,6 +225,10 @@ bir klasöre girer ya da bir dosyayı (satır numaralarıyla; ikili ve çok büy
 `v1.0`, `ana~3`, `a1b2c3d`; kaydın ayrıntısındaki **Bu kayıtta gözat** (`g`) gezgini o kayıtta açar.
 Komut satırında git'teki gibi `deltax agac [kayıt] [yol]` bir klasörü listeler, `deltax goster kayıt:yol`
 bir dosyayı yazar.
+
+Bir dosyadayken `b` (masaüstünde **Satır geçmişi**) her satırı son değiştiren kaydı, yazarı ve tarihi
+gösterir. Masaüstünde Geçmiş sekmesinde de dal seçimi, **Grafik** düğmesi ve kayıt ayrıntısında **Etkin
+dala uygula** vardır.
 
 **Arama:** kod gezgininde `/` (masaüstünde **Kod** sekmesindeki arama kutusu) gezilen kaydın dosyalarında
 arar — büyük/küçük harf fark etmez, dosya adları da aranır; ikili dosyalar ve 1 MB'tan büyükler atlanır.
@@ -310,7 +323,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax geri-al [--uzak] yol…` | `restore [--theirs]` | Dosyaları son kayıttaki hâline döndür; `--uzak` birleştirmede uzaktaki sürümü seçer |
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Eski (sıkıştırılmamış) nesneleri sıkıştır; deponun bütünlüğünü denetle (bozuk ya da eksik nesneler) |
-| `deltax sorun [--hepsi]`, `sorun ac başlık [-m açıklama]`, `sorun goster no`, `sorun yorum no -m metin`, `sorun kapat no [-m metin]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | Projenin sorunları: açık olanları listeler (`--hepsi`: hepsini), yenisini açar, yorumlarıyla gösterir, yorum yazar, kapatır, yeniden açar; `no`, listedeki numara (`#a1b2c3`) ya da başıdır |
+| `deltax sorun [--hepsi] [--etiket e] [--bana]`, `sorun ac başlık [-m açıklama]`, `sorun etiket no etiketler`, `sorun ata no üyeler`, `sorun goster no`, `sorun yorum no -m metin`, `sorun kapat no [-m metin]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | Projenin sorunları: açık olanları listeler (`--hepsi`: hepsini), yenisini açar, yorumlarıyla gösterir, yorum yazar, kapatır, yeniden açar; `no`, listedeki numara (`#a1b2c3`) ya da başıdır |
 | `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya yol --satir n] -m metin`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı) birleştirir, kapatır, yeniden açar |
 | `deltax surum`, `surum yayinla etiket [kayıt] [-t başlık] [-m notlar]`, `surum goster etiket`, `surum arsiv etiket [-o klasör]`, `surum sil etiket` | `release` (`list`, `create`, `show`, `download`, `delete`) | Sürümler: listeler, yayınlar ya da düzenler (notlar boşsa önceki sürümden bu yana kayıtlardan), önceki sürümden bu yana kayıtlarla gösterir, kaynak kodunu .zip olarak yazar, siler (etiket kalır) |
 | `deltax arsiv [kayıt] [-o klasör]` | `archive` | Bir kaydın dosyalarını .zip arşivi olarak yazar |

@@ -112,6 +112,10 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyGezginSonuc(msg)
 	case ekIstekSatirYorum:
 		return m.keyIstekSatirYorum(msg)
+	case ekKonuEtiket:
+		return m.keyKonuEtiket(msg)
+	case ekGrafik:
+		return m.keyGrafik(msg)
 	}
 	return m, nil
 }
@@ -331,6 +335,9 @@ func (m model) keyGrupPaneli(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.yoneticiIdx = 0
 		m.notice = ""
 		m.ekran = ekYoneticiSecim
+	case "s", "S":
+		mm, cmd := m.imzaKuraliniCevir()
+		return mm, cmd
 	case "x", "X":
 		m.notice = ""
 		m.onayTip = onayGrupCikKapat
@@ -583,7 +590,7 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 		return m.commitEkraniniAc()
 	case "l":
 		m.pending = true
-		return m, pendingCmd(m, gunlukCmd(m.dataDir, p.ID, head))
+		return m, pendingCmd(m, gunlukCmd(m.dataDir, p.ID, p.Dallar[m.gunlukDali()]))
 	case "b":
 		m.dallar = dalAnahtarlari(p.Dallar)
 		m.dalIdx = max0(indexOf(m.dallar, p.AktifDal))
@@ -863,6 +870,16 @@ func (m model) keyGunluk(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "/":
 		m.gunlukAramaAktif = true
 		m.gunlukAramaIn.Focus()
+	case "d":
+		if m.pending {
+			return m, nil
+		}
+		m.gunlukDal = m.sonrakiGunlukDali()
+		m.gunlukIdx = 0
+		m.pending = true
+		return m, pendingCmd(m, gunlukCmd(m.dataDir, m.aktifProje.ID, m.aktifProje.Dallar[m.gunlukDali()]))
+	case "v":
+		return m.grafigiAc(), nil
 	}
 	return m, nil
 }
@@ -911,6 +928,11 @@ func (m model) keyKayit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "g":
 		mm, cmd := m.gezginiAc(m.kayit.hash)
 		return mm, cmd
+	case "u":
+		if m.pending {
+			return m, nil
+		}
+		return m.kaydiUygulamayiSor(), nil
 	case "t":
 		m.etiketIn.SetValue("")
 		m.etiketMesajIn.SetValue("")
@@ -1260,6 +1282,9 @@ func (m model) keyOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case onayTersineCevir:
 			m.ekran = ekKayit
 			return m, pendingCmd(m, tersineCevirCmd(m.dataDir, m.aktifProje.ID, m.kayit.hash, m.identity.Name))
+		case onayUygula:
+			m.ekran = ekKayit
+			return m, pendingCmd(m, kayitUygulaCmd(m.dataDir, m.aktifProje.ID, m.kayit.hash, m.identity.Name))
 		}
 		m.pending = false
 		return m, nil

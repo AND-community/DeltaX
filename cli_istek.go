@@ -20,16 +20,7 @@ func cliIstek(o *cliOturum, args []string) error {
 	}
 	switch alt {
 	case "liste", "list", "ls":
-		s, kalan, err := secenekleriAyir(args, nil, []string{"--hepsi", "--all", "-a"})
-		if err != nil {
-			return err
-		}
-		if len(kalan) > 0 {
-			return kullanimHatasi{}
-		}
-		_, hepsi := ilkVar(s, "--hepsi", "--all", "-a")
-		o.konuListesiYaz(olayIstek, hepsi)
-		return nil
+		return o.cliKonuListesi(olayIstek, args)
 
 	case "ac", "new", "create", "open":
 		metinSec := []string{"-m", "--metin", "--body"}
@@ -138,6 +129,8 @@ func cliIstek(o *cliOturum, args []string) error {
 
 	case "yorum", "comment", "kapat", "close", "yeniden-ac", "reopen", "onayla", "approve":
 		return o.cliKonuOlayi(olayIstek, alt, args)
+	case "etiket", "label", "ata", "assign":
+		return o.cliKonuEtiketAta(olayIstek, alt, args)
 	}
 	return kullanimHatasi{dil.F("bilinmeyen seçenek: %s", alt)}
 }

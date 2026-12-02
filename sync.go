@@ -85,6 +85,9 @@ type davetPayload struct {
 	// Alıcı, bunu zaten bildiği KurucuPeer ya da Yoneticiler listesiyle
 	// karşılaştırıp doğrular — bkz. model.go: zarfIsle.
 	Gonderen Uye `json:"gonderen"`
+	// ImzaZorunlu, grubun imza kuralıdır; eski sürümler göndermez (nil:
+	// alıcı bildiğini korur).
+	ImzaZorunlu *bool `json:"imza_zorunlu,omitempty"`
 }
 
 type davetYanitPayload struct {
@@ -150,6 +153,7 @@ func davetPayloadOlustur(g Grup, gonderen Uye) davetPayload {
 		Yoneticiler: g.Yoneticiler,
 		Uyeler:      g.Uyeler,
 		Gonderen:    gonderen,
+		ImzaZorunlu: &g.ImzaZorunlu,
 	}
 }
 

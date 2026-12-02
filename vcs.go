@@ -151,8 +151,17 @@ func commitOku(dataDir, projeID, hash string) (Commit, error) {
 }
 
 func commitOlustur(dataDir, projeID, agacHash string, ebeveynler []string, yazar, mesaj string) (string, error) {
+	return commitOlusturKural(dataDir, projeID, agacHash, ebeveynler, yazar, mesaj, true)
+}
+
+// commitOlusturKural, commitOlustur gibidir; kural false ise grubun imza
+// kuralına bakılmaz (paylaşılmayan saklananlar için).
+func commitOlusturKural(dataDir, projeID, agacHash string, ebeveynler []string, yazar, mesaj string, kural bool) (string, error) {
 	c := Commit{Agac: agacHash, Ebeveynler: ebeveynler, Yazar: yazar, Mesaj: mesaj, TS: time.Now().UTC()}
 	commitImzala(&c)
+	if kural && c.Imza == "" && projeImzaZorunluMu(dataDir, projeID) {
+		return "", imzasizKayitYasak()
+	}
 	payload, err := json.Marshal(c)
 	if err != nil {
 		return "", err

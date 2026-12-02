@@ -4,6 +4,7 @@ package main
 // bkz. olay.go).
 
 import (
+	"cmp"
 	"fmt"
 	"strconv"
 	"strings"
@@ -21,16 +22,7 @@ func cliSorun(o *cliOturum, args []string) error {
 	metinSecenekleri := []string{"-m", "--metin", "--body"}
 	switch alt {
 	case "liste", "list", "ls":
-		s, kalan, err := secenekleriAyir(args, nil, []string{"--hepsi", "--all", "-a"})
-		if err != nil {
-			return err
-		}
-		if len(kalan) > 0 {
-			return kullanimHatasi{}
-		}
-		_, hepsi := ilkVar(s, "--hepsi", "--all", "-a")
-		o.konuListesiYaz(olaySorun, hepsi)
-		return nil
+		return o.cliKonuListesi(olaySorun, args)
 
 	case "ac", "new", "create", "open":
 		s, kalan, err := secenekleriAyir(args, metinSecenekleri, nil)
@@ -67,6 +59,8 @@ func cliSorun(o *cliOturum, args []string) error {
 
 	case "yorum", "comment", "kapat", "close", "yeniden-ac", "reopen":
 		return o.cliKonuOlayi(olaySorun, alt, args)
+	case "etiket", "label", "ata", "assign":
+		return o.cliKonuEtiketAta(olaySorun, alt, args)
 	}
 	return kullanimHatasi{dil.F("bilinmeyen seçenek: %s", alt)}
 }
@@ -172,8 +166,72 @@ func (o *cliOturum) olayNotlari(h string) {
 	o.yaz(o.boya(renkSoluk, dil.T("Üyeler bunu DeltaX'ten bir sonraki gönderimde (ya da çekişte) alır.")))
 }
 
-// konuListesiYaz, verilen türdeki açık (hepsi: bütün) konuları listeler.
-func (o *cliOturum) konuListesiYaz(tur string, hepsi bool) {
+// cliKonuListesi: liste [--hepsi] [--etiket <e>] [--bana].
+func (o *cliOturum) cliKonuListesi(tur string, args []string) error {
+	s, kalan, err := secenekleriAyir(args, []string{"--etiket", "--label"}, []string{"--hepsi", "--all", "-a", "--bana", "--mine"})
+	if err != nil {
+		return err
+	}
+	if len(kalan) > 0 {
+		return kullanimHatasi{}
+	}
+	_, hepsi := ilkVar(s, "--hepsi", "--all", "-a")
+	var sz konuSuzgeci
+	sz.etiket, _ = ilkVar(s, "--etiket", "--label")
+	_, sz.bana = ilkVar(s, "--bana", "--mine")
+	if sz.bana {
+		ben, err := kimligiOku(o.dataDir)
+		if err != nil {
+			return err
+		}
+		o.benPeer = ben.PeerID
+	}
+	o.konuListesiYaz(tur, hepsi, sz)
+	return nil
+}
+
+// cliKonuEtiketAta: etiket <no> [etiket, …] ya da ata <no> [üye, …] — boş
+// değer etiketleri/atananları kaldırır.
+func (o *cliOturum) cliKonuEtiketAta(tur, alt string, args []string) error {
+	if len(args) < 1 {
+		return kullanimHatasi{}
+	}
+	k, err := o.konuSec(tur, args[0])
+	if err != nil {
+		return err
+	}
+	ben, err := kimligiOku(o.dataDir)
+	if err != nil {
+		return err
+	}
+	deger := strings.Join(args[1:], " ")
+	var h string
+	switch alt {
+	case "etiket", "label":
+		etiketler, err := konuEtiketleriniAyristir(deger)
+		if err != nil {
+			return err
+		}
+		if h, err = konuyaEtiketKoy(o.dataDir, o.p.ID, o.g, k, etiketler, ben); err != nil {
+			return err
+		}
+		o.yaz(dil.F("%s etiketleri: %s", konuNo(k.ID), safe(cmp.Or(strings.Join(etiketler, ", "), "—"))))
+	default:
+		atananlar, err := uyeleriCoz(o.g, deger, ben)
+		if err != nil {
+			return err
+		}
+		if h, err = konuyuAta(o.dataDir, o.p.ID, o.g, k, atananlar, ben); err != nil {
+			return err
+		}
+		o.yaz(dil.F("%s atananları: %s", konuNo(k.ID), safe(cmp.Or(atananAdlari(o.g, atananlar), "—"))))
+	}
+	o.olayNotlari(h)
+	return nil
+}
+
+// konuListesiYaz, verilen türdeki açık (hepsi: bütün) konuları süzgeçle listeler.
+func (o *cliOturum) konuListesiYaz(tur string, hepsi bool, sz konuSuzgeci) {
 	type satir struct {
 		k     Konu
 		durum string
@@ -181,7 +239,7 @@ func (o *cliOturum) konuListesiYaz(tur string, hepsi bool) {
 	var satirlar []satir
 	genislik := 0
 	for _, k := range konulariOku(o.dataDir, o.p.ID, o.g) {
-		if k.Tur != tur || (!hepsi && k.Durum != durumAcik) {
+		if k.Tur != tur || (!hepsi && k.Durum != durumAcik) || !sz.gecer(k, o.benPeer) {
 			continue
 		}
 		d := durumAdi(k.Durum)
@@ -213,8 +271,15 @@ func (o *cliOturum) konuListesiYaz(tur string, hepsi bool) {
 		if y := k.yorumSayisi(); y > 0 {
 			ek += " · " + dil.F("%d yorum", y)
 		}
+		if len(k.Atananlar) > 0 {
+			ek += " · → " + safe(atananAdlari(o.g, k.Atananlar))
+		}
+		baslik := safe(k.Baslik)
+		for _, e := range k.Etiketler {
+			baslik += " " + o.boya(renkMavi, "["+safe(e)+"]")
+		}
 		durum := s.durum + strings.Repeat(" ", genislik-len([]rune(s.durum)))
-		o.yaz(fmt.Sprintf("%s  %s  %s  %s", o.boya(renkSari, konuNo(k.ID)), o.boya(durumRengi(k.Durum), durum), safe(k.Baslik), o.boya(renkSoluk, ek)))
+		o.yaz(fmt.Sprintf("%s  %s  %s  %s", o.boya(renkSari, konuNo(k.ID)), o.boya(durumRengi(k.Durum), durum), baslik, o.boya(renkSoluk, ek)))
 	}
 }
 
@@ -250,6 +315,12 @@ func (o *cliOturum) konuBasligiYaz(k Konu) {
 	o.yaz(o.boya(renkSari, konuNo(k.ID)) + " " + o.boya(renkKalin, safe(k.Baslik)))
 	o.yaz(o.boya(durumRengi(k.Durum), durumAdi(k.Durum)) + " · " + dil.F("%s açtı", safe(k.Yazar)) + " · " +
 		k.Acilis.Local().Format("2006-01-02 15:04") + " · " + o.boya(map[imzaDurumu]string{imzaGecerli: renkYesil, imzaGecersiz: renkKirmizi, imzaYok: renkSoluk}[k.Imza], safe(imzaDurumAciklamasi(o.g, k.YazarPeer, k.Imza))))
+	if len(k.Etiketler) > 0 {
+		o.yaz(dil.F("Etiketler: %s", safe(strings.Join(k.Etiketler, ", "))))
+	}
+	if len(k.Atananlar) > 0 {
+		o.yaz(dil.F("Atananlar: %s", safe(atananAdlari(o.g, k.Atananlar))))
+	}
 	if strings.TrimSpace(k.Metin) != "" {
 		o.yaz("")
 		for satir := range strings.SplitSeq(k.Metin, "\n") {

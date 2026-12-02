@@ -43,7 +43,7 @@ func (m model) sekmesi(e ekran) string {
 	switch e {
 	case ekDurum, ekCommitMesaj:
 		return "degisiklikler"
-	case ekGunluk, ekKayit, ekEtiketOlustur:
+	case ekGunluk, ekKayit, ekEtiketOlustur, ekGrafik:
 		return "gecmis"
 	case ekDiff:
 		switch m.diffGeri {
@@ -64,7 +64,7 @@ func (m model) sekmesi(e ekran) string {
 		return "uzak"
 	case ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle:
 		return "dosyalar"
-	case ekSorunYorum:
+	case ekSorunYorum, ekKonuEtiket:
 		if k, ok := m.acikSorun(); ok && k.Tur == olayIstek {
 			return "istekler"
 		}
@@ -330,7 +330,11 @@ func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
 		}
 		ogeler = append(ogeler, oge)
 	}
-	sol := arayuz.Liste("kayitlar", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir, arayuz.IleBos(dil.T("Henüz kayıt yok.")))
+	sol := bolum(dil.T("Kayıtlar"), m.gecmisAraclari(),
+		arayuz.Liste("kayitlar", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir, arayuz.IleBos(dil.T("Henüz kayıt yok."))))
+	if arka == ekGrafik {
+		return arayuz.Bolunmus(sol, m.grafikBolmesi())
+	}
 	if !kayitAcik {
 		return arayuz.Bolunmus(sol, arayuz.Bos("kod", dil.T("Bir kayıt seç"), dil.T("Seçtiğin kaydın ayrıntısı ve değişen dosyaları burada görünür.")))
 	}
@@ -365,7 +369,9 @@ func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
 			arayuz.Dugme("tersineCevir", dil.T("Tersine çevir"), arayuz.Hayalet, arayuz.IleIkon("geri"),
 				arayuz.DevreDisiIse(m.pending || len(k.commit.Ebeveynler) > 1)),
 			arayuz.Dugme("etiketle", dil.T("Etiketle"), arayuz.Hayalet, arayuz.IleIkon("yildiz")),
-			arayuz.Dugme("kayittaGozat", dil.T("Bu kayıtta gözat"), arayuz.Hayalet, arayuz.IleIkon("ara"))},
+			arayuz.Dugme("kayittaGozat", dil.T("Bu kayıtta gözat"), arayuz.Hayalet, arayuz.IleIkon("ara")),
+			arayuz.Dugme("uygula", dil.T("Etkin dala uygula"), arayuz.Hayalet, arayuz.IleIkon("arti"),
+				arayuz.DevreDisiIse(m.pending || k.etkinDalda || len(k.commit.Ebeveynler) > 1))},
 		arayuz.Liste("kayitDosyalari", dosyalar, arayuz.IleSecili(dosyaSecili))))
 	if dosyaSecili != "" {
 		sag.Cocuklar = append(sag.Cocuklar, farkOgesi(m.diffSatirlar, dosyaSecili, durum))

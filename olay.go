@@ -56,20 +56,23 @@ const (
 
 // Olay, değiştirilemez bir sorun/istek olayıdır.
 type Olay struct {
-	Tur       string    `json:"tur"`
-	Hedef     string    `json:"hedef,omitempty"` // bağlı olduğu konu (açan olayın hash'i)
-	Baslik    string    `json:"baslik,omitempty"`
-	Metin     string    `json:"metin,omitempty"`
-	KaynakDal string    `json:"kaynak_dal,omitempty"`
-	HedefDal  string    `json:"hedef_dal,omitempty"`
-	Kayit     string    `json:"kayit,omitempty"`  // isteğin ucu, birleştirme kaydı ya da sürümün kaydı
-	Etiket    string    `json:"etiket,omitempty"` // sürüm olaylarında etiket (bkz. surum.go)
-	Yol       string    `json:"yol,omitempty"`    // satır yorumunun dosyası (bkz. satir_yorum.go)
-	Satir     int       `json:"satir,omitempty"`  // satır yorumunun satırı (Kayit'teki dosyada)
-	Yazar     string    `json:"yazar"`
-	TS        time.Time `json:"ts"`
-	YazarPeer string    `json:"yazar_peer,omitempty"`
-	Imza      string    `json:"imza,omitempty"`
+	Tur       string `json:"tur"`
+	Hedef     string `json:"hedef,omitempty"` // bağlı olduğu konu (açan olayın hash'i)
+	Baslik    string `json:"baslik,omitempty"`
+	Metin     string `json:"metin,omitempty"`
+	KaynakDal string `json:"kaynak_dal,omitempty"`
+	HedefDal  string `json:"hedef_dal,omitempty"`
+	Kayit     string `json:"kayit,omitempty"`  // isteğin ucu, birleştirme kaydı ya da sürümün kaydı
+	Etiket    string `json:"etiket,omitempty"` // sürüm olaylarında etiket (bkz. surum.go)
+	Yol       string `json:"yol,omitempty"`    // satır yorumunun dosyası (bkz. satir_yorum.go)
+	Satir     int    `json:"satir,omitempty"`  // satır yorumunun satırı (Kayit'teki dosyada)
+	// Konunun yeni etiketleri ve atananları (bkz. konu_etiket.go).
+	KonuEtiketleri []string  `json:"konu_etiketleri,omitempty"`
+	Atananlar      []string  `json:"atananlar,omitempty"`
+	Yazar          string    `json:"yazar"`
+	TS             time.Time `json:"ts"`
+	YazarPeer      string    `json:"yazar_peer,omitempty"`
+	Imza           string    `json:"imza,omitempty"`
 }
 
 func acanOlayMi(tur string) bool { return tur == olaySorun || tur == olayIstek }
@@ -79,7 +82,7 @@ func durumDegistirenMi(tur string) bool { return tur != olayYorum && !acanOlayMi
 
 func bilinenOlayMi(tur string) bool {
 	switch tur {
-	case olaySorun, olayIstek, olayYorum, olayKapat, olayYenidenAc, olayOnay, olayGuncelle, olayBirlesti, olaySurum, olaySurumSil:
+	case olaySorun, olayIstek, olayYorum, olayKapat, olayYenidenAc, olayOnay, olayGuncelle, olayBirlesti, olaySurum, olaySurumSil, olayEtiketle, olayAta:
 		return true
 	}
 	return false
@@ -170,6 +173,9 @@ func olayEkle(dataDir, projeID string, o Olay) (string, error) {
 		o.TS = time.Now().UTC()
 	}
 	olayImzala(&o)
+	if o.Imza == "" && !durumDegistirenMi(o.Tur) && projeImzaZorunluMu(dataDir, projeID) {
+		return "", errors.New(dil.T("bu grup yalnızca imzalı sorun ve yorumları kabul ediyor ama imza alınamadı"))
+	}
 	if durumDegistirenMi(o.Tur) && o.Imza == "" {
 		// İmzasız durum değişikliğini kimse (kendimiz dahil) uygulamaz.
 		return "", errors.New(dil.T("bu işlem AND kimliğinle imzalanmalı ama imza alınamadı — AND açık olmalı; komut satırındaysan Ayarlar'da harici bağlantı da açık olmalı"))
@@ -226,7 +232,10 @@ type Konu struct {
 	Uc            string   // kaynak dalın (son güncellemedeki) ucu
 	Onaylayanlar  []string // onaylayanların Peer ID'leri (son güncellemeden sonra)
 	BirlesenKayit string
-	Gecmis        []KonuGirdisi
+	// Etiketler ve atananlar (Peer ID; bkz. konu_etiket.go).
+	Etiketler []string
+	Atananlar []string
+	Gecmis    []KonuGirdisi
 }
 
 // olayKaydi, katlamada kullanılan, imzası doğrulanmış bir olaydır.
@@ -254,6 +263,9 @@ func konulariOku(dataDir, projeID string, g Grup) []Konu {
 			continue
 		}
 		k := olayKaydi{hash: h, o: o, imza: olayImzaDurumu(o)}
+		if g.ImzaZorunlu && (k.imza != imzaGecerli || !g.uyeMi(o.YazarPeer)) {
+			continue // kural: imzasız ya da grup dışından olay yok sayılır
+		}
 		if o.Tur == olayKapat && reHex64.MatchString(o.Kayit) {
 			if c, err := commitOku(dataDir, projeID, o.Kayit); err == nil {
 				k.kayitla = kaydinKapattigi(c.Mesaj, o.Hedef)
@@ -355,6 +367,28 @@ func olayUygula(k *Konu, ok olayKaydi, g Grup) bool {
 		k.Durum = durumBirlesti
 		k.BirlesenKayit = o.Kayit
 		return true
+	case olayEtiketle:
+		if !imzali || !g.uyeMi(o.YazarPeer) {
+			return false
+		}
+		etiketler, err := konuEtiketleriniAyristir(strings.Join(o.KonuEtiketleri, ","))
+		if err != nil {
+			return false
+		}
+		k.Etiketler = etiketler
+		return true
+	case olayAta:
+		if !imzali || !g.uyeMi(o.YazarPeer) {
+			return false
+		}
+		var atananlar []string
+		for _, p := range o.Atananlar {
+			if g.uyeMi(p) && !slices.Contains(atananlar, p) {
+				atananlar = append(atananlar, p)
+			}
+		}
+		k.Atananlar = atananlar
+		return true
 	}
 	return false
 }
@@ -396,7 +430,7 @@ func konuOlayiDenetle(k Konu, g Grup, peer string, o Olay) error {
 		return nil
 	}
 	switch {
-	case k.Durum == durumBirlesti:
+	case k.Durum == durumBirlesti && o.Tur != olayEtiketle && o.Tur != olayAta:
 		return errors.New(dil.T("birleştirilmiş bir istek değiştirilemez"))
 	case o.Tur == olayKapat && k.Durum == durumKapali:
 		return fmt.Errorf(dil.T("%s zaten kapalı"), konuNo(k.ID))
@@ -460,6 +494,10 @@ func girdiAciklamasi(e KonuGirdisi) string {
 		return dil.F("%s yeni kayıtlar ekledi", e.Yazar)
 	case olayBirlesti:
 		return dil.F("%s birleştirdi", e.Yazar)
+	case olayEtiketle:
+		return dil.F("%s etiketleri değiştirdi", e.Yazar)
+	case olayAta:
+		return dil.F("%s atananları değiştirdi", e.Yazar)
 	}
 	if e.Yol != "" {
 		return dil.F("%s, %s satırına yorum yaptı", e.Yazar, fmt.Sprintf("%s:%d", e.Yol, e.Satir))

@@ -69,6 +69,8 @@ const (
 	ekGezginAra
 	ekGezginSonuc
 	ekIstekSatirYorum
+	ekKonuEtiket
+	ekGrafik
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -88,6 +90,7 @@ const (
 	onayDalSil        // bir dalı sil (m.dallar[m.dalIdx])
 	onayBirlesmeIptal // bekleyen işlemi (birleştirme, uygulama, tersine çevirme) iptal et
 	onayTersineCevir  // açık kaydı (m.kayit) tersine çevir
+	onayUygula        // açık kaydı (m.kayit) etkin dala uygula (cherry-pick)
 )
 
 // bekleyenDavet, kabul edilmemiş bir grup davetidir. store.go'daki
@@ -247,6 +250,7 @@ type kayitDetayi struct {
 	commit        Commit
 	degisiklikler []DosyaDegisikligi
 	idx           int
+	etkinDalda    bool // kayıt etkin dalın geçmişinde (uygulanamaz)
 }
 
 type kayitSonucu struct {
@@ -422,6 +426,10 @@ type model struct {
 	projeYeni map[string]int
 	// arama: kod gezginindeki arama (bkz. arama_ekran.go).
 	arama aramaDurumu
+	// gunlukDal: Günlükte gösterilen dal (boş: etkin dal); grafik: dal
+	// grafiğinin metni (bkz. gecmis_ekran.go).
+	gunlukDal string
+	grafik    string
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
@@ -584,6 +592,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 				ks = append(ks, kisayol{"y", dil.T("yönetici ata/kaldır")})
 			}
 			if m.aktifGrup.yetkiliMi(m.identity.PeerID) {
+				ks = append(ks, kisayol{"s", dil.T("imza kuralını aç ya da kapat")})
 				ks = append(ks, kisayol{"x", dil.T("grubu kapat")})
 			} else {
 				ks = append(ks, kisayol{"x", dil.T("gruptan çık")})
@@ -609,19 +618,19 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		if m.gunlukAramaAktif {
 			return nil
 		}
-		return []kisayol{{"↑/↓", dil.T("kayıt seç")}, {"enter", dil.T("kaydın ayrıntısı")}, {"/", dil.T("ara")}, {"esc", dil.T("geri")}}
+		return []kisayol{{"↑/↓", dil.T("kayıt seç")}, {"enter", dil.T("kaydın ayrıntısı")}, {"/", dil.T("ara")}, {"d", dil.T("başka bir dalın günlüğü")}, {"v", dil.T("dal grafiği")}, {"esc", dil.T("geri")}}
 	case ekKayit:
-		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"r", dil.T("bu kaydı tersine çevir (revert)")}, {"t", dil.T("bu kayda etiket koy")}, {"g", dil.T("bu kayıttaki dosyalara gözat")}, {"esc", dil.T("günlüğe dön")}}
+		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"r", dil.T("bu kaydı tersine çevir (revert)")}, {"t", dil.T("bu kayda etiket koy")}, {"g", dil.T("bu kayıttaki dosyalara gözat")}, {"u", dil.T("bu kaydı etkin dala uygula (cherry-pick)")}, {"esc", dil.T("günlüğe dön")}}
 	case ekSorunlar:
-		return []kisayol{{"↑/↓", dil.T("sorun seç")}, {"enter", dil.T("sorunu aç")}, {"n", dil.T("yeni sorun")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+		return []kisayol{{"↑/↓", dil.T("sorun seç")}, {"enter", dil.T("sorunu aç")}, {"n", dil.T("yeni sorun")}, {"e", dil.T("etikete göre süz")}, {"b", dil.T("yalnızca bana atananlar")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekSorun:
-		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"y", dil.T("yorum yaz")}, {"x", dil.T("sorunu kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
+		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"y", dil.T("yorum yaz")}, {"e", dil.T("etiketleri değiştir")}, {"a", dil.T("kendini ata ya da atamayı kaldır")}, {"x", dil.T("sorunu kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekGezgin:
 		return []kisayol{{"↑/↓", dil.T("dosya ya da klasör seç")}, {"enter", dil.T("klasöre gir ya da dosyayı aç")}, {"⌫, ←", dil.T("üst klasöre çık")}, {"t", dil.T("başka bir dal, etiket ya da kayıt")}, {"/", dil.T("bu kayıttaki dosyalarda ara")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekGezginSonuc:
 		return []kisayol{{"↑/↓", dil.T("sonuç seç")}, {"enter", dil.T("dosyayı eşleşen satırda aç")}, {"/", dil.T("yeni arama")}, {"esc", dil.T("gezgine dön")}}
 	case ekGezginDosya:
-		return []kisayol{{"↑/↓, pgup/pgdn", dil.T("kaydır")}, {"esc", dil.T("klasöre dön")}}
+		return []kisayol{{"↑/↓, pgup/pgdn", dil.T("kaydır")}, {"b", dil.T("satır geçmişi (her satırı son değiştiren kayıt)")}, {"esc", dil.T("klasöre dön")}}
 	case ekEtkinlik:
 		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekSurumler:
@@ -633,9 +642,9 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		}
 		return append(ks, kisayol{"esc", dil.T("listeye dön")})
 	case ekIstekler:
-		return []kisayol{{"↑/↓", dil.T("istek seç")}, {"enter", dil.T("isteği aç")}, {"n", dil.T("yeni istek")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+		return []kisayol{{"↑/↓", dil.T("istek seç")}, {"enter", dil.T("isteği aç")}, {"n", dil.T("yeni istek")}, {"e", dil.T("etikete göre süz")}, {"b", dil.T("yalnızca bana atananlar")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekIstek:
-		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"f, enter", dil.T("isteğin bütün farkı")}, {"y", dil.T("yorum yaz")}, {"o", dil.T("onayla")}, {"l", dil.T("bir dosyanın satırına yorum yaz")}, {"b", dil.T("etkin dala birleştir")}, {"x", dil.T("isteği kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
+		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"f, enter", dil.T("isteğin bütün farkı")}, {"y", dil.T("yorum yaz")}, {"o", dil.T("onayla")}, {"l", dil.T("bir dosyanın satırına yorum yaz")}, {"e", dil.T("etiketleri değiştir")}, {"a", dil.T("kendini ata ya da atamayı kaldır")}, {"b", dil.T("etkin dala birleştir")}, {"x", dil.T("isteği kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekDallar:
 		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"esc", dil.T("geri")}}
 	case ekDiff:
@@ -872,6 +881,9 @@ func kabulCmd(c istemci, dataDir string, davet bekleyenDavet, kendi Uye, kabul b
 			KurucuAd: davet.Payload.Kurucu.Ad, KurucuPeer: davet.Payload.Kurucu.PeerID,
 			Yoneticiler: davet.Payload.Yoneticiler,
 			Uyeler:      davet.Payload.Uyeler, OlusturmaTS: time.Now().UTC(),
+		}
+		if davet.Payload.ImzaZorunlu != nil {
+			g.ImzaZorunlu = *davet.Payload.ImzaZorunlu
 		}
 		g.uyeEkleGuncelle(kendi)
 		if err := grupKaydet(dataDir, g); err != nil {
@@ -1159,6 +1171,9 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 			g.Uyeler = dp.Uyeler
 			g.Yoneticiler = dp.Yoneticiler
 			g.Ad = dp.GrupAd
+			if dp.ImzaZorunlu != nil {
+				g.ImzaZorunlu = *dp.ImzaZorunlu
+			}
 			_ = grupKaydet(m.dataDir, g)
 			if m.aktifGrup != nil && m.aktifGrup.ID == g.ID {
 				*m.aktifGrup = g

@@ -100,6 +100,9 @@ type Grup struct {
 	// kalmasın diye vardır. Yalnızca gerçek kurucu bu listeyi değiştirebilir.
 	Yoneticiler []Uye     `json:"yoneticiler,omitempty"`
 	OlusturmaTS time.Time `json:"olusturma_ts"`
+	// ImzaZorunlu, grupta yalnızca imzalı kayıt ve olayların kabul edildiğidir
+	// (bkz. imza_kurali.go).
+	ImzaZorunlu bool `json:"imza_zorunlu,omitempty"`
 }
 
 func (g *Grup) benKurucuMuyum(kendiPeerID string) bool { return g.KurucuPeer == kendiPeerID }

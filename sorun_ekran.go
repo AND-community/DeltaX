@@ -30,6 +30,8 @@ type sorunDurumu struct {
 	baslikIn, metinIn, yorumIn textinput.Model
 	kaynakIn, hedefIn          textinput.Model // yeni istek formunun dalları
 	satirDosyaIn, satirNoIn    textinput.Model // satır yorumu formunun dosyası ve satırı
+	etiketlerIn                textinput.Model // etiket formu (virgülle ayrılmış)
+	sorunSuzgec, istekSuzgec   konuSuzgeci     // listelerin süzgeçleri
 	satirTaslak                string          // masaüstündeki satır yorumu metni
 
 	// Birleştirme istekleri (bkz. istek_ekran.go):
@@ -61,7 +63,10 @@ func yeniSorunDurumu() sorunDurumu {
 	sn.Placeholder, sn.CharLimit = dil.T("Satır…"), 7
 	ui.StyleInput(&sd)
 	ui.StyleInput(&sn)
-	return sorunDurumu{baslikIn: b, metinIn: t, yorumIn: y, kaynakIn: kaynak, hedefIn: hedef, satirDosyaIn: sd, satirNoIn: sn}
+	et := textinput.New()
+	et.Placeholder, et.CharLimit = dil.T("hata, öneri…"), 400
+	ui.StyleInput(&et)
+	return sorunDurumu{baslikIn: b, metinIn: t, yorumIn: y, kaynakIn: kaynak, hedefIn: hedef, satirDosyaIn: sd, satirNoIn: sn, etiketlerIn: et}
 }
 
 func sorunEkraniMi(e ekran) bool {
@@ -87,8 +92,9 @@ func (m model) konulariYukle() model {
 // sorunlar, etkin projenin sorunlarıdır (önce açık olanlar).
 func (m model) sorunlar() []Konu {
 	var out []Konu
+	s := m.suzgec(olaySorun)
 	for _, k := range m.sorun.konular {
-		if k.Tur == olaySorun {
+		if k.Tur == olaySorun && s.gecer(k, m.identity.PeerID) {
 			out = append(out, k)
 		}
 	}
@@ -128,6 +134,9 @@ func (m model) sorunOdakla(alan int) model {
 // ─── Tuşlar ─────────────────────────────────────────────────────────────────
 
 func (m model) keySorunlar(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if mm, ok := m.suzgecTusu(olaySorun, msg.String()); ok {
+		return mm, nil
+	}
 	liste := m.sorunlar()
 	switch msg.String() {
 	case "ctrl+c":
@@ -193,6 +202,10 @@ func (m model) keySorun(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			tur = olayYenidenAc
 		}
 		return m.konuyaOlayYaz(k, Olay{Tur: tur})
+	case "e":
+		return m.konuEtiketFormunuAc(k), nil
+	case "a":
+		return m.beniAta(k)
 	}
 	return m, nil
 }
@@ -359,7 +372,11 @@ func durumStili(d string) lipgloss.Style {
 
 func (m model) viewSorunlar(w int) (string, []ui.Hint) {
 	liste := m.sorunlar()
-	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("aç")), ui.H("n", dil.T("yeni sorun")), ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri"))}
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("aç")), ui.H("n", dil.T("yeni sorun")), ui.H("e b", dil.T("süz")), ui.H("esc", dil.T("geri"))}
+	suzgec := m.suzgecSatiri(olaySorun)
+	if len(liste) == 0 && suzgec != "" {
+		return suzgec + ui.S.Muted.Render(dil.T("Süzgece uyan yok.")) + "\n", ipuclari
+	}
 	if len(liste) == 0 {
 		return ui.S.Muted.Render(dil.T("Henüz sorun yok. n ile bir hata ya da istek kaydı aç; grup üyeleri görür, yorumlar ve kapatabilir.")) + "\n", ipuclari
 	}
@@ -380,9 +397,10 @@ func (m model) viewSorunlar(w int) (string, []ui.Hint) {
 		if konuYeniMi(k, m.gorulen, m.kendiUye()) {
 			segs = append(segs, ui.Seg{Text: "  ● " + dil.T("yeni"), Color: ui.P.Warning, Fixed: true})
 		}
+		segs = append(segs, m.konuEtiketSegleri(k)...)
 		satirlar[i] = ui.Row(w, i == m.sorun.idx, append(segs, ui.M(ek))...)
 	}
-	return pencereli(satirlar, m.sorun.idx, m.govdeYuksekligi()) + "\n", ipuclari
+	return suzgec + pencereli(satirlar, m.sorun.idx, m.govdeYuksekligi()-strings.Count(suzgec, "\n")) + "\n", ipuclari
 }
 
 func durumRengiP(d string) lipgloss.TerminalColor {
@@ -413,6 +431,9 @@ func (m model) sorunSatirlari(k Konu, w int) []string {
 	b.WriteString(ui.S.Bold.Render(safe(k.Baslik)) + "  " + ui.S.Muted.Render(konuNo(k.ID)) + "\n")
 	b.WriteString(durumStili(k.Durum).Render("● "+durumAdi(k.Durum)) + ui.S.Muted.Render(" · "+dil.F("%s açtı", safe(k.Yazar))+" · "+goreliZaman(k.Acilis, simdi())+" · ") +
 		imzaIsaretiTUI(k.Imza) + "\n")
+	if s := m.konuEtiketSatiri(k); s != "" {
+		b.WriteString(s + "\n")
+	}
 	if metin := strings.TrimSpace(k.Metin); metin != "" {
 		b.WriteString("\n" + ui.Wrap(safe(metin), olcu-2) + "\n")
 	}
@@ -444,7 +465,7 @@ func (m model) viewSorun(w int) (string, []ui.Hint) {
 	if k.Durum != durumAcik {
 		durum = dil.T("yeniden aç")
 	}
-	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("kaydır")), ui.H("y", dil.T("yorum yaz"))}
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("kaydır")), ui.H("y", dil.T("yorum yaz")), ui.H("e", dil.T("etiketler")), ui.H("a", dil.T("bana ata"))}
 	if k.Durum != durumBirlesti {
 		ipuclari = append(ipuclari, ui.H("x", durum))
 	}
@@ -484,7 +505,7 @@ func imzaParcasi(g Grup, peer string, d imzaDurumu) arayuz.Parca {
 
 // sorunlarSekmesi, masaüstündeki Sorunlar sekmesidir.
 func (m model) sorunlarSekmesi(arka ekran) arayuz.Oge {
-	acik := arka == ekSorun || arka == ekSorunYorum
+	acik := arka == ekSorun || arka == ekSorunYorum || arka == ekKonuEtiket
 	secili := ""
 	if acik {
 		secili = m.sorun.acik
@@ -500,16 +521,17 @@ func (m model) sorunlarSekmesi(arka ekran) arayuz.Oge {
 		if konuYeniMi(k, m.gorulen, m.kendiUye()) {
 			o.Rozetler = append(o.Rozetler, arayuz.Rozet{Metin: dil.T("yeni"), Renk: "uyari"})
 		}
+		m.konuListeEtiketleri(&o, k)
 		ogeler = append(ogeler, o)
 	}
-	sol := bolum(dil.T("Sorunlar"), []arayuz.Oge{arayuz.Dugme("yeniSorun", dil.T("Yeni sorun"), arayuz.Hayalet, arayuz.IleIkon("arti"))},
+	sol := bolum(dil.T("Sorunlar"), append(m.suzgecAraclari(olaySorun), arayuz.Dugme("yeniSorun", dil.T("Yeni sorun"), arayuz.Hayalet, arayuz.IleIkon("arti"))),
 		arayuz.Liste("sorunlar", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir,
 			arayuz.IleBos(dil.T("Henüz sorun yok. Bir hata ya da istek kaydı aç; grup üyeleri görür ve yorumlar."))))
 	k, ok := m.acikSorun()
 	if !acik || !ok {
 		return arayuz.Bolunmus(sol, arayuz.Bos("uyari", dil.T("Bir sorun seç"), dil.T("Seçtiğin sorunun ayrıntısı ve yorumları burada görünür.")))
 	}
-	sag := arayuz.Yigin(m.konuKarti(k))
+	sag := arayuz.Yigin(m.konuKarti(k), m.konuBilgiFormu(k))
 	sag.Cocuklar = append(sag.Cocuklar, m.konuZamanCizelgesi(k, m.grup())...)
 	var ek []arayuz.Oge
 	switch k.Durum {
@@ -530,6 +552,16 @@ func (m model) konuKarti(k Konu) arayuz.Oge {
 			arayuz.Parca{Metin: konuNo(k.ID), Stil: "kod"},
 			arayuz.Parca{Metin: dil.F("%s açtı", safe(k.Yazar)) + " · " + k.Acilis.Local().Format(zamanBicimi), Stil: "soluk"},
 			imzaParcasi(m.grup(), k.YazarPeer, k.Imza)))
+	if len(k.Etiketler) > 0 || len(k.Atananlar) > 0 {
+		var parcalar []arayuz.Parca
+		for _, e := range k.Etiketler {
+			parcalar = append(parcalar, arayuz.Parca{Metin: safe(e), Stil: "vurgu"})
+		}
+		if len(k.Atananlar) > 0 {
+			parcalar = append(parcalar, arayuz.Parca{Metin: "→ " + safe(atananAdlari(m.grup(), k.Atananlar)), Stil: "soluk"})
+		}
+		kart.Cocuklar = append(kart.Cocuklar, arayuz.Zengin(parcalar...))
+	}
 	if metin := strings.TrimSpace(k.Metin); metin != "" {
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(safe(metin)))
 	}

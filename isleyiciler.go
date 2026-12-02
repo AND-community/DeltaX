@@ -486,6 +486,9 @@ func (m model) kayitGeldi(msg kayitSonucu) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.kayit = msg.detay
+	if m.aktifProje != nil {
+		m.kayit.etkinDalda = etkinDaldaMi(m.dataDir, *m.aktifProje, m.kayit.hash)
+	}
 	m.notice = ""
 	m.ekran = ekKayit
 	return m, nil
@@ -761,6 +764,10 @@ func (m model) girdiyeIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.arama.in, cmd = m.arama.in.Update(msg)
 	case ekIstekSatirYorum:
 		return m.satirGirdisineIlet(msg)
+	case ekKonuEtiket:
+		m.sorun.etiketlerIn, cmd = m.sorun.etiketlerIn.Update(msg)
+	case ekGrafik:
+		m.diffVP, cmd = m.diffVP.Update(msg)
 	case ekSurumOlustur:
 		return m.surumGirdisineIlet(msg)
 	case ekGezginDosya:
