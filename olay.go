@@ -226,6 +226,9 @@ type olayKaydi struct {
 	hash string
 	o    Olay
 	imza imzaDurumu
+	// kayitla: kapatma olayının kaydı bu depoda var ve mesajı konuyu
+	// kapatıyor (bkz. sorun_kayit.go).
+	kayitla bool
 }
 
 // konulariOku, projenin konularını olaylarından kurar: önce açık olanlar,
@@ -243,6 +246,11 @@ func konulariOku(dataDir, projeID string, g Grup) []Konu {
 			continue
 		}
 		k := olayKaydi{hash: h, o: o, imza: olayImzaDurumu(o)}
+		if o.Tur == olayKapat && reHex64.MatchString(o.Kayit) {
+			if c, err := commitOku(dataDir, projeID, o.Kayit); err == nil {
+				k.kayitla = kaydinKapattigi(c.Mesaj, o.Hedef)
+			}
+		}
 		if acanOlayMi(o.Tur) {
 			konular[h] = &Konu{ID: h, Tur: o.Tur, Baslik: o.Baslik, Metin: o.Metin, Yazar: o.Yazar, YazarPeer: o.YazarPeer,
 				Imza: k.imza, Acilis: o.TS, Son: o.TS, Durum: durumAcik, KaynakDal: o.KaynakDal, HedefDal: o.HedefDal, Uc: o.Kayit}
@@ -293,7 +301,14 @@ func olayUygula(k *Konu, ok olayKaydi, g Grup) bool {
 	case olayYorum:
 		return strings.TrimSpace(o.Metin) != ""
 	case olayKapat, olayYenidenAc:
-		if k.Durum == durumBirlesti || !(yazarMi || (imzali && g.yetkiliMi(o.YazarPeer))) {
+		// Kapatmayı konuyu açan, yetkili ya da konuyu kapatan bir kaydı
+		// gösteren bir grup üyesi yapabilir. Zaten kapalıyı kapatmak (ya da
+		// açığı açmak) geçmişe girmez.
+		kayitla := o.Tur == olayKapat && ok.kayitla && imzali && g.uyeMi(o.YazarPeer)
+		if k.Durum == durumBirlesti || !(yazarMi || (imzali && g.yetkiliMi(o.YazarPeer)) || kayitla) {
+			return false
+		}
+		if (o.Tur == olayKapat) == (k.Durum == durumKapali) {
 			return false
 		}
 		if o.Tur == olayKapat {
@@ -378,7 +393,7 @@ func konuOlayiDenetle(k Konu, g Grup, peer string, o Olay) error {
 	o.YazarPeer = peer
 	kopya := k
 	kopya.Onaylayanlar = append([]string(nil), k.Onaylayanlar...)
-	if olayUygula(&kopya, olayKaydi{o: o, imza: imzaGecerli}, g) {
+	if olayUygula(&kopya, olayKaydi{o: o, imza: imzaGecerli, kayitla: o.Tur == olayKapat && o.Kayit != ""}, g) {
 		return nil
 	}
 	switch {
@@ -420,6 +435,9 @@ func durumAdi(d string) string {
 func girdiAciklamasi(e KonuGirdisi) string {
 	switch e.Tur {
 	case olayKapat:
+		if e.Kayit != "" {
+			return dil.F("%s, %s kaydıyla kapattı", e.Yazar, kisaHash(e.Kayit))
+		}
 		return dil.F("%s kapattı", e.Yazar)
 	case olayYenidenAc:
 		return dil.F("%s yeniden açtı", e.Yazar)

@@ -377,6 +377,9 @@ func (m model) istekSatirlari(k Konu, w int) []string {
 		for _, g := range oz.kayitlar {
 			satirlar = append(satirlar, ui.Truncate("  "+ui.S.Accent.Render(kisa7(g.Hash))+" "+safe(ilkSatir(g.Commit.Mesaj))+ui.S.Muted.Render(" · "+safe(g.Commit.Yazar)), w))
 		}
+		if kapanacak := kapatacagiSorunlar(m.sorun.konular, oz.kayitlar); len(kapanacak) > 0 && k.Durum == durumAcik {
+			satirlar = append(satirlar, "", ui.Truncate(ui.S.Success.Render(dil.F("Birleşince kapanacak sorunlar: %s", safe(konuListesiMetni(kapanacak)))), w))
+		}
 		satirlar = append(satirlar, "", ui.Section(dil.F("Değişen dosyalar (%d)", len(oz.dosyalar))))
 		for _, d := range oz.dosyalar {
 			satirlar = append(satirlar, ui.Truncate("  "+degisiklikIsareti(d.Tip)+" "+safe(d.Yol), w))
@@ -471,6 +474,9 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 			adlar = append(adlar, m.uyeAdi(peer))
 		}
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(dil.F("Onaylayanlar: %s", safe(strings.Join(adlar, ", "))), arayuz.IleStil("iyi")))
+	}
+	if kapanacak := kapatacagiSorunlar(m.sorun.konular, oz.kayitlar); len(kapanacak) > 0 && k.Durum == durumAcik {
+		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(dil.F("Birleşince kapanacak sorunlar: %s", safe(konuListesiMetni(kapanacak))), arayuz.IleStil("iyi")))
 	}
 	benimMi := k.YazarPeer == m.identity.PeerID
 	onayladim := slices.Contains(k.Onaylayanlar, m.identity.PeerID)

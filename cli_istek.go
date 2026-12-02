@@ -147,7 +147,7 @@ func (o *cliOturum) istekleriIlerlet() {
 		return
 	}
 	if n := istekleriEsle(o.dataDir, o.p.ID, o.g, ben); n > 0 {
-		o.yaz(dil.F("%d birleştirme isteğinin durumu güncellendi.", n))
+		o.yaz(dil.F("%d sorun ya da isteğin durumu güncellendi.", n))
 	}
 }
 
@@ -188,6 +188,10 @@ func (o *cliOturum) istekYaz(k Konu) {
 	o.yaz(o.boya(renkKalin, dil.F("Kayıtlar (%d)", len(oz.kayitlar))))
 	for _, g := range oz.kayitlar {
 		o.yaz("  " + o.boya(renkSari, kisaHash(g.Hash)) + " " + safe(ilkSatir(g.Commit.Mesaj)) + o.boya(renkSoluk, " · "+safe(g.Commit.Yazar)))
+	}
+	if kapanacak := kapatacagiSorunlar(konulariOku(o.dataDir, o.p.ID, o.g), oz.kayitlar); len(kapanacak) > 0 && k.Durum == durumAcik {
+		o.yaz("")
+		o.yaz(o.boya(renkYesil, dil.F("Birleşince kapanacak sorunlar: %s", safe(konuListesiMetni(kapanacak)))))
 	}
 	o.yaz("")
 	o.yaz(o.boya(renkKalin, dil.F("Değişen dosyalar (%d)", len(oz.dosyalar))))

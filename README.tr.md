@@ -148,6 +148,11 @@ değişikliklerinden oluşan bir zaman çizelgesi vardır; listede önce açık 
   Eski DeltaX'ler olayları saklar ama göstermez.
 - Bir sorunun durumu olaylarının zaman sırasıyla hesaplanır: olayları farklı sırayla alan üyeler aynı
   sonucu görür.
+- **Kayıtla kapatma:** mesajında `düzeltir #a1b2c3` (ya da `kapatır`, `çözer`, `fixes`, `closes`,
+  `resolves`; ardından birden çok numara gelebilir: `düzeltir #a1b2, #c3d4`) geçen bir kayıt varsayılan dala
+  (`ana`) girince sorun bir sonraki kayıt ya da birleştirmeden sonra kapanır; zaman çizelgesi kaydı
+  gösterir. Bunu her grup üyesi yapabilir: her üye kaydın gerçekten o sorunu andığını kendi deposunda
+  denetler. Bir istek, birleşince kapatacağı sorunları da gösterir.
 
 ### Birleştirme istekleri
 

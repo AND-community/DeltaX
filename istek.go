@@ -155,10 +155,11 @@ func istekBirlestir(dataDir, projeID string, g Grup, k Konu, ben Uye) (birlestir
 	return b, nil
 }
 
-// istekleriEsle, açık istekleri yerel dallarla eşler: ucu hedef dala girmiş
-// istek "birleşti" olur; kendi açtığın isteğin kaynak dalı ileri gittiyse
-// isteğin ucu yeni uca taşınır. İmzalanamayan olaylar (ör. AND kapalıyken
-// komut satırı) atlanır. Değişen istek sayısını döndürür.
+// istekleriEsle, açık istekleri ve sorunları yerel dallarla eşler: ucu hedef
+// dala girmiş istek "birleşti" olur; kendi açtığın isteğin kaynak dalı ileri
+// gittiyse isteğin ucu yeni uca taşınır; varsayılan daldaki kayıtların
+// kapattığı sorunlar kapanır (bkz. sorun_kayit.go). İmzalanamayan olaylar
+// (ör. AND kapalıyken komut satırı) atlanır. Değişen konu sayısını döndürür.
 func istekleriEsle(dataDir, projeID string, g Grup, ben Uye) int {
 	p, err := projeOku(dataDir, projeID)
 	if err != nil {
@@ -184,7 +185,7 @@ func istekleriEsle(dataDir, projeID string, g Grup, ben Uye) int {
 			}
 		}
 	}
-	return n
+	return n + sorunlariKayitlarlaKapat(dataDir, projeID, g, ben)
 }
 
 // olayKayitlari, olayların işaret ettiği kayıtlardır (isteklerin uçları,
@@ -194,7 +195,7 @@ func olayKayitlari(dataDir, projeID string, olaylar []string) []string {
 	var out []string
 	for _, h := range olaylar {
 		o, err := olayOku(dataDir, projeID, h)
-		if err != nil || (o.Tur != olayIstek && o.Tur != olayGuncelle && o.Tur != olaySurum) || !reHex64.MatchString(o.Kayit) {
+		if err != nil || (o.Tur != olayIstek && o.Tur != olayGuncelle && o.Tur != olaySurum && o.Tur != olayKapat) || !reHex64.MatchString(o.Kayit) {
 			continue
 		}
 		if nesneVarMi(dataDir, projeID, o.Kayit) {

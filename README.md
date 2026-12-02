@@ -168,6 +168,11 @@ status changes; the list shows the open ones first.
   push from DeltaX. Older DeltaX versions keep the events but don't show them.
 - An issue's state is computed from its events in time order, so members who receive them in a
   different order see the same result.
+- **Closing from a commit:** when a commit whose message says `düzeltir #a1b2c3` (also `kapatır`, `çözer`,
+  `fixes`, `closes`, `resolves`; several numbers can follow: `düzeltir #a1b2, #c3d4`) reaches the default
+  branch (`ana`), the issue is closed after the next commit or merge, and its timeline names the commit.
+  Any group member can close an issue this way: every member checks in their own repository that the
+  commit really mentions the issue. A pull request lists the issues it will close when merged.
 
 ### Pull requests
 

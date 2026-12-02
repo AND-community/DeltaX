@@ -28,7 +28,7 @@ func TestCLI_Istek(t *testing.T) {
 		t.Errorf("hedef dalda değilken birleştirme: %d %q", kod, h)
 	}
 	yazDosya(t, klasor, "c.txt", "üç\n")
-	icerir(t, cliTamam(t, dataDir, klasor, "kaydet", "-m", "ek"), "1 birleştirme isteğinin durumu güncellendi")
+	icerir(t, cliTamam(t, dataDir, klasor, "kaydet", "-m", "ek"), "1 sorun ya da isteğin durumu güncellendi")
 	icerir(t, cliTamam(t, dataDir, klasor, "istek", "goster", no), "Kayıtlar (2)", "yeni kayıtlar ekledi")
 
 	cliTamam(t, dataDir, klasor, "gec", "ana")
