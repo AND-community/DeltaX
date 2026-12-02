@@ -468,7 +468,8 @@ func (m model) isteklerSekmesi(arka ekran) arayuz.Oge {
 		m.konuListeEtiketleri(&o, i)
 		ogeler = append(ogeler, o)
 	}
-	sol := bolum(dil.T("Birleştirme istekleri"), append(m.suzgecAraclari(olayIstek), arayuz.Dugme("yeniIstek", dil.T("Yeni istek"), arayuz.Hayalet, arayuz.IleIkon("arti"))),
+	sol := bolum(dil.T("Birleştirme istekleri"), []arayuz.Oge{arayuz.Dugme("yeniIstek", dil.T("Yeni istek"), arayuz.Hayalet, arayuz.IleIkon("arti"))},
+		arayuz.SatirOge(m.suzgecAraclari(olayIstek)...),
 		arayuz.Liste("istekler", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir,
 			arayuz.IleBos(dil.T("Henüz birleştirme isteği yok. Bir dalda çalışıp isteğini aç; grup üyeleri inceler, onaylar ve birleştirir."))))
 	if !acik {

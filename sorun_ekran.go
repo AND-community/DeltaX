@@ -524,7 +524,8 @@ func (m model) sorunlarSekmesi(arka ekran) arayuz.Oge {
 		m.konuListeEtiketleri(&o, k)
 		ogeler = append(ogeler, o)
 	}
-	sol := bolum(dil.T("Sorunlar"), append(m.suzgecAraclari(olaySorun), arayuz.Dugme("yeniSorun", dil.T("Yeni sorun"), arayuz.Hayalet, arayuz.IleIkon("arti"))),
+	sol := bolum(dil.T("Sorunlar"), []arayuz.Oge{arayuz.Dugme("yeniSorun", dil.T("Yeni sorun"), arayuz.Hayalet, arayuz.IleIkon("arti"))},
+		arayuz.SatirOge(m.suzgecAraclari(olaySorun)...),
 		arayuz.Liste("sorunlar", ogeler, arayuz.IleSecili(secili), arayuz.Aranabilir,
 			arayuz.IleBos(dil.T("Henüz sorun yok. Bir hata ya da istek kaydı aç; grup üyeleri görür ve yorumlar."))))
 	k, ok := m.acikSorun()

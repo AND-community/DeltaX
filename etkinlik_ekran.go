@@ -171,10 +171,11 @@ func (m model) etkinlikSekmesi() arayuz.Oge {
 	for i, a := range e.Akis {
 		akis = append(akis, arayuz.ListeOgesi{ID: strconv.Itoa(i), Baslik: safe(a.Metin), Ikon: ikonlar[a.Tur], Sag: a.TS.Local().Format(zamanBicimi)})
 	}
-	sol := arayuz.Yigin(ozet, bolum(dil.T("Katkıda bulunanlar"), nil, katkilar), bolum(dil.F("Son %d hafta", len(e.Haftalar)), nil, haftalar))
-	sag := bolum(dil.T("Son etkinlik"), []arayuz.Oge{arayuz.Dugme("etkinlikYenile", dil.T("Yenile"), arayuz.Hayalet, arayuz.IleIkon("yenile"))},
-		arayuz.Liste("etkinlikAkisi", akis, arayuz.IleBos(dil.T("Henüz etkinlik yok."))))
-	return arayuz.Bolunmus(sol, sag)
+	// Tablolar geniş: sayfa tam genişlikte tek sütundur.
+	return arayuz.Yigin(ozet,
+		bolum(dil.T("Katkıda bulunanlar"), []arayuz.Oge{arayuz.Dugme("etkinlikYenile", dil.T("Yenile"), arayuz.Hayalet, arayuz.IleIkon("yenile"))}, katkilar),
+		bolum(dil.F("Son %d hafta", len(e.Haftalar)), nil, haftalar),
+		bolum(dil.T("Son etkinlik"), nil, arayuz.Liste("etkinlikAkisi", akis, arayuz.IleBos(dil.T("Henüz etkinlik yok.")))))
 }
 
 // etkinlikOlayi, masaüstündeki etkinlik olaylarıdır; işlenmediyse false döner.
