@@ -126,7 +126,7 @@ func TestGezginEkrani(t *testing.T) {
 func TestArayuz_KodSekmesi(t *testing.T) {
 	s := arayuzSurucusu(t)
 	dir := projeKur(t, s)
-	yazDosya(t, dir, "README.md", "Bu bir deneme projesi.\n")
+	yazDosya(t, dir, "README.md", "# Deneme\n\nBu bir **deneme** projesi.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n")
 	yazDosya(t, dir, "src/a.go", "package a\n")
 	arayuzdenKaydet(t, s, "ilk")
 	s.Yurut(s.SekmeSec("projeSekmeleri", "kod"), 4)
@@ -134,9 +134,14 @@ func TestArayuz_KodSekmesi(t *testing.T) {
 	if len(k) != 2 || k[0].Baslik != "src/" || k[1].Baslik != "README.md" {
 		t.Fatalf("kök: %+v", k)
 	}
-	if !ekrandaVar(s.Ekran(), "Bu bir deneme projesi.") {
-		t.Errorf("README yok: %v", arayuztest.Metinler(s.Ekran()))
+	// README markdown olarak çizilir: başlık, kalın parça, tablo.
+	if !ekrandaVar(s.Ekran(), "Deneme") || !ekrandaVar(s.Ekran(), "projesi.") || ekrandaVar(s.Ekran(), "**") || ekrandaVar(s.Ekran(), "# Deneme") {
+		t.Errorf("README: %v", arayuztest.Metinler(s.Ekran()))
 	}
+	if _, ok := arayuztest.Bul(s.Ekran(), "readme:tablo1"); !ok {
+		t.Error("README tablosu çizilmedi")
+	}
+	arayuztest.Denetle(t, s.Ekran())
 	s.Yurut(s.Sec("gezgin", "src"), 4)
 	if k := listeOgeleri(t, s.Ekran(), "gezgin"); len(k) != 2 || k[0].ID != ".." || k[1].Baslik != "a.go" {
 		t.Fatalf("src: %+v", k)

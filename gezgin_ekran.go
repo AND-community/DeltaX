@@ -417,6 +417,8 @@ func (m model) kodSekmesi(arka ekran) arayuz.Oge {
 			kart.Cocuklar = append(kart.Cocuklar, arayuz.Kod(gz.icerik, arayuz.SatirNumarali))
 		}
 		sag = kart
+	case gz.readme != "" && mdDosyasiMi(gz.readmeAd):
+		sag = arayuz.Kart(append([]arayuz.Oge{arayuz.Baslik(3, safe(gz.readmeAd))}, mdOgeleri(gz.readme, mdSecenek{enCok: 600, kimlik: "readme"})...)...)
 	case gz.readme != "":
 		sag = arayuz.Kart(arayuz.Baslik(3, safe(gz.readmeAd)), arayuz.Metin(metinKirp(safe(gz.readme), 60<<10)))
 	default:

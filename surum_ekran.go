@@ -396,7 +396,7 @@ func (m model) surumlerSekmesi(arka ekran) arayuz.Oge {
 			arayuz.Parca{Metin: dil.F("%s yayınladı", safe(s.Yazar)) + " · " + s.TS.Local().Format(zamanBicimi), Stil: "soluk"},
 			imzaParcasi(m.grup(), s.YazarPeer, s.Imza)))
 	if notlar := strings.TrimSpace(s.Notlar); notlar != "" {
-		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(metinKirp(safe(notlar), 60<<10)))
+		kart.Cocuklar = append(kart.Cocuklar, mdOgeleri(notlar, mdSecenek{satirSonu: true, enCok: 300, kimlik: "surumNotlari"})...)
 	}
 	dugmeler := []arayuz.Oge{
 		arayuz.Dugme("surumArsiv", dil.T("Kaynak kodu (.zip)"), arayuz.Birincil, arayuz.IleIkon("asagi")),

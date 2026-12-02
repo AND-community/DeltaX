@@ -8,6 +8,7 @@ package main
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -564,7 +565,7 @@ func (m model) konuKarti(k Konu) arayuz.Oge {
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Zengin(parcalar...))
 	}
 	if metin := strings.TrimSpace(k.Metin); metin != "" {
-		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(safe(metin)))
+		kart.Cocuklar = append(kart.Cocuklar, mdOgeleri(metin, mdSecenek{satirSonu: true, enCok: 150, kimlik: "konuMetni"})...)
 	}
 	return kart
 }
@@ -572,14 +573,16 @@ func (m model) konuKarti(k Konu) arayuz.Oge {
 // konuZamanCizelgesi, konunun yorumları ve durum değişiklikleridir.
 func (m model) konuZamanCizelgesi(k Konu, g Grup) []arayuz.Oge {
 	var out []arayuz.Oge
-	for _, e := range k.Gecmis {
+	// Ekranın öğe sınırı için yorumlar blok payını paylaşır.
+	pay := min(max(1500/max(len(k.Gecmis), 1), 3), 40)
+	for i, e := range k.Gecmis {
 		c := arayuz.Kart(arayuz.Zengin(arayuz.Parca{Metin: safe(girdiAciklamasi(e)), Stil: "kalin"},
 			arayuz.Parca{Metin: e.TS.Local().Format(zamanBicimi), Stil: "soluk"}, imzaParcasi(g, e.YazarPeer, e.Imza)))
 		if e.Alinti != "" {
 			c.Cocuklar = append(c.Cocuklar, arayuz.Kod(safe(e.Alinti)))
 		}
 		if metin := strings.TrimSpace(e.Metin); metin != "" {
-			c.Cocuklar = append(c.Cocuklar, arayuz.Metin(safe(metin)))
+			c.Cocuklar = append(c.Cocuklar, mdOgeleri(metin, mdSecenek{satirSonu: true, enCok: pay, kimlik: "yorum" + strconv.Itoa(i)})...)
 		}
 		out = append(out, c)
 	}
