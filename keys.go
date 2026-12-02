@@ -1404,6 +1404,7 @@ func (m model) keyYeniDosya(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.dosyaDuzenleYol = rel
+		m.dosyaDuzenleBicim = duzenlemeBicimi{terminal: !m.arayuzKipi}
 		m.dosyaDuzenleTA.SetValue("")
 		m.dosyaDuzenleTA.Focus()
 		m.notice = ""
@@ -1426,7 +1427,17 @@ func (m model) keyDosyaDuzenle(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.ekran = ekDosyaListesi
 		return m, nil
 	case "ctrl+s":
-		return m, dosyaKaydetCmd(m.calismaDir(), m.dosyaDuzenleYol, m.dosyaDuzenleTA.Value())
+		return m, dosyaKaydetCmd(m.calismaDir(), m.dosyaDuzenleYol, m.dosyaDuzenleBicim.geriCevir(m.dosyaDuzenleTA.Value()))
+	case "tab":
+		// textarea sekme tuşunu yok sayar; sekme, işaretiyle girer.
+		m.dosyaDuzenleTA.InsertRune(sekmeIsareti)
+		return m, nil
+	}
+	if msg.Type == tea.KeyRunes {
+		// Yapıştırılan metindeki sekmeler ve "\r\n"ler textarea'nın
+		// temizleyicisinden (sekme → dört boşluk, "\r" → satır sonu) korunur.
+		r := strings.ReplaceAll(string(msg.Runes), "\r\n", "\n")
+		msg.Runes = []rune(strings.ReplaceAll(r, "\t", string(sekmeIsareti)))
 	}
 	var cmd tea.Cmd
 	m.dosyaDuzenleTA, cmd = m.dosyaDuzenleTA.Update(msg)

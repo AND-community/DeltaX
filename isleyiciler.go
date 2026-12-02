@@ -670,14 +670,20 @@ func (m model) dosyaAcildi(msg dosyaAcSonucu) (tea.Model, tea.Cmd) {
 		m.notice, m.isErr = dil.T("Dosya açılamadı: ")+describeErr(msg.err), true
 		return m, nil
 	}
+	// Büyük dosyayı dosyaAcCmd zaten reddeder (maxDuzenlenebilirBoyut).
+	metin, bicim, err := duzenlemeyeHazirla(msg.icerik, !m.arayuzKipi)
+	if err != nil {
+		m.notice, m.isErr = dil.T("Dosya açılamadı: ")+describeErr(err), true
+		return m, nil
+	}
+	m.dosyaDuzenleBicim = bicim
 	if m.arayuzKipi {
-		// Büyük dosyayı dosyaAcCmd zaten reddeder (maxDuzenlenebilirBoyut).
-		m.dosyaDuzenleYol, m.duzenleyiciIcerik = msg.rel, msg.icerik
+		m.dosyaDuzenleYol, m.duzenleyiciIcerik = msg.rel, metin
 		m.ekran = ekDosyaDuzenle
 		return m, nil
 	}
 	m.dosyaDuzenleYol = msg.rel
-	m.dosyaDuzenleTA.SetValue(msg.icerik)
+	m.dosyaDuzenleTA.SetValue(metin)
 	m.dosyaDuzenleTA.Focus()
 	m.ekran = ekDosyaDuzenle
 	return m, nil

@@ -387,8 +387,11 @@ type model struct {
 	dosyaIdx        int
 	dosyaSilOnayi   string // 'd' ikinci kez basılana kadar silme onayı bekleyen dosya
 	dosyaDuzenleYol string
-	dosyaDuzenleTA  textarea.Model
-	yeniDosyaIn     textinput.Model
+	// dosyaDuzenleBicim: açık dosyanın düzenleyicideki metnini dosyaya geri
+	// çevirme biçimi (satır sonu, sekme işareti; bkz. duzenlemeyeHazirla).
+	dosyaDuzenleBicim duzenlemeBicimi
+	dosyaDuzenleTA    textarea.Model
+	yeniDosyaIn       textinput.Model
 
 	disaAktarIn textinput.Model
 
@@ -407,9 +410,8 @@ type model struct {
 	sonSekme ekran
 	// diffSatirlar: son farkın satırları (arayüz farkı kendisi çizer).
 	diffSatirlar []DiffSatiri
-	// duzenleyiciIcerik: arayüzdeki düzenleyicide açık dosyanın ham içeriği.
-	// bubbles textarea'dan geçmez: o, sekmeleri boşluğa çevirir ve
-	// maxLines'tan uzun metni keser.
+	// duzenleyiciIcerik: arayüzdeki düzenleyicide açık dosyanın metni
+	// (duzenlemeyeHazirla'dan geçmiş: satır sonları "\n").
 	duzenleyiciIcerik string
 
 	// sorun: sorunlar ekranlarının durumu (bkz. sorun_ekran.go).
@@ -482,6 +484,9 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 
 	dosyaDuzenleTA := textarea.New()
 	dosyaDuzenleTA.ShowLineNumbers = true
+	// Varsayılan MaxHeight (99) satır sayısını da sınırlar: daha uzun bir
+	// dosyada Enter yeni satır açmazdı.
+	dosyaDuzenleTA.MaxHeight = 0
 
 	sp := spinner.New(spinner.WithSpinner(spinner.Dot))
 

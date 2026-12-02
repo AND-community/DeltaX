@@ -157,7 +157,7 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewGirdi(dil.T("Çalışma klasörüne göre dosya yolu (ör. src/ana.go). Klasörler gerekirse oluşturulur."),
 			m.yeniDosyaIn.View(), ui.H("enter", dil.T("oluştur ve düzenle")), ui.H("esc", dil.T("vazgeç")))
 	case ekDosyaDuzenle:
-		return m.dosyaDuzenleTA.View() + "\n", []ui.Hint{ui.H("ctrl+s", dil.T("kaydet")), ui.H("esc", dil.T("listeye dön"))}
+		return m.dosyaDuzenleTA.View() + "\n", []ui.Hint{ui.H("ctrl+s", dil.T("kaydet")), ui.H("tab", dil.F("sekme (%s)", string(sekmeIsareti))), ui.H("esc", dil.T("listeye dön"))}
 	case ekDisaAktar:
 		return m.viewGirdi(dil.T("Projenin tüm geçmişi (nesneler ve çalışma klasörü) bu klasöre tek bir .zip dosyası olarak yazılır."),
 			m.disaAktarIn.View(), ui.H("enter", dil.T("dışa aktar")), ui.H("esc", dil.T("vazgeç")))

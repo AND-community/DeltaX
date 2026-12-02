@@ -329,7 +329,7 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		}
 		icerik := o.Degerler["icerik"]
 		m.duzenleyiciIcerik = icerik
-		return m, dosyaKaydetCmd(m.calismaDir(), m.dosyaDuzenleYol, icerik)
+		return m, dosyaKaydetCmd(m.calismaDir(), m.dosyaDuzenleYol, m.dosyaDuzenleBicim.geriCevir(icerik))
 	case "duzenleyiciKapat":
 		if m.ekran == ekDosyaDuzenle {
 			m.ekran = ekDosyaListesi
