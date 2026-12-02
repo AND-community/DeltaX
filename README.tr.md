@@ -100,6 +100,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `p` | Gönder (Push) | Yeni kayıtları bir üyeye ya da (`a`) çevrimiçi herkese şifreli paket olarak gönder; her üyenin bildiği son kayıt görünür |
 | `m` | Uzak Dallar (Birleştir) | Üyelerden gelen uçlar, her birinde **kaç yeni kayıt** olduğu ya da "güncel" olduğu; `enter` üç yönlü birleştirir |
 | `u` | Üyeden Çek İste (Pull) | Bir üyeden ya da (`a`) çevrimiçi herkesten değişikliklerini göndermesini iste |
+| `s` | Sorunlar | Projenin hata ve istek kayıtları: `n` yenisini açar, `enter` yorumlarıyla gösterir, `y` yorum yazar, `x` kapatır ya da yeniden açar (bkz. Sorunlar) |
 | `f` | Dosyalar (Düzenle) | AND'dan çıkmadan dosya oluştur/düzenle/sil (gömülü metin düzenleyici) |
 | `o` | Çalışma Klasörünü Aç | Projenin dosyalarının bulunduğu klasörü sistem dosya yöneticisinde aç |
 | `w` | Çalışma Klasörünü Değiştir | Projeyi kendi seçtiğin bir klasöre bağla (bkz. Çalışma klasörü) |
@@ -123,6 +124,26 @@ Her kayıt, yazarının AND kimliğiyle imzalanır: kayıt, yazarın Peer ID'sin
 - **✗ geçersiz imza** — kayıt değiştirilmiş ya da sahte; masaüstünde geçmişte ✗ rozetiyle işaretlenir.
 
 İmzasız kayıtlar reddedilmez (eski DeltaX'ler imzalamaz); yalnızca öyle gösterilir.
+
+### Sorunlar
+
+Her projenin GitHub'dakine benzer bir sorun listesi vardır: grup üyelerinin açıp tartıştığı ve
+kapattığı hata ve istek kayıtları. Proje panelinde `s`'ye bas (masaüstünde **Sorunlar** sekmesi) ya da
+`deltax sorun` komutunu kullan. Bir sorunun başlığı, isteğe bağlı bir açıklaması ve yorumlarla durum
+değişikliklerinden oluşan bir zaman çizelgesi vardır; listede önce açık olanlar görünür.
+
+- Sorun açmak ve yorum yazmak her üyeye açıktır. **Kapatma ve yeniden açma** sorunu açanın, grubun
+  kurucusunun ve yöneticilerinindir.
+- Sorunlar, yorumlar ve durum değişiklikleri, yazarının AND kimliğiyle imzalanan, değiştirilemez,
+  içerik adresli olaylardır (bkz. İmzalı kayıtlar); zaman çizelgesi her girdinin imzasını gösterir. Bir
+  durum değişikliği yalnızca onu yapmaya yetkili birinin geçerli imzasını taşıyorsa sayılır: kimse sahte
+  bir mesajla başkasının sorununu kapatamaz — DeltaX de imzalayamadığı bir durum değişikliğini yazmaz.
+- Olaylar kayıtlarla aynı şifreli paketlerle gider. DeltaX'te yazdığın şey çevrimiçi üyelere hemen
+  gider; diğerleri onu bir sonraki gönderim ya da çekişte alır (her gönderim, o üyenin henüz almadığı
+  olayları da taşır). Komut satırında yazılan sorunlar DeltaX'ten yapılan bir sonraki gönderimle gider.
+  Eski DeltaX'ler olayları saklar ama göstermez.
+- Bir sorunun durumu olaylarının zaman sırasıyla hesaplanır: olayları farklı sırayla alan üyeler aynı
+  sonucu görür.
 
 ### Saklama
 
@@ -209,6 +230,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax geri-al [--uzak] yol…` | `restore [--theirs]` | Dosyaları son kayıttaki hâline döndür; `--uzak` birleştirmede uzaktaki sürümü seçer |
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Eski (sıkıştırılmamış) nesneleri sıkıştır; deponun bütünlüğünü denetle (bozuk ya da eksik nesneler) |
+| `deltax sorun [--hepsi]`, `sorun ac başlık [-m açıklama]`, `sorun goster no`, `sorun yorum no -m metin`, `sorun kapat no [-m metin]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | Projenin sorunları: açık olanları listeler (`--hepsi`: hepsini), yenisini açar, yorumlarıyla gösterir, yorum yazar, kapatır, yeniden açar; `no`, listedeki numara (`#a1b2c3`) ya da başıdır |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
 | `deltax yardim [komut]` | `help` | Yardım |
 
@@ -236,13 +258,14 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 | Kanal | Kullanım |
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Küçük kontrol mesajları — davet, üye/yönetici listesi güncellemesi, push bildirimi, pull isteği, gruptan ayrılma, grup kapatma. `AND-PROJEAG/1\|`-önekli base64 JSON olarak taşınır (önek: `protokol.DeltaXOnEki`); AND bu önekli mesajları okunmamış sayısına katmaz, Özel Chat göstermez. Grup durumunu değiştirenler (davet ve yanıtı, üye listesi, ayrılma, kapatma) giden kutusuyla gönderilir; push bildirimi ve pull isteği doğrudan gider, çünkü dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir. Gelenler AND'ın DM geçmişinden okunur (bkz. Kalıcılık). |
-| Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. |
+| Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin ve sorun olaylarının `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. |
 
 ### Güvenlik modeli
 
 - **Grup sırrı:** Her grubun 32 baytlık rastgele bir AES anahtarı vardır; yalnızca davet edilen üyelere DM ile iletilir. Paketler bu anahtarla şifrelenir — grubun dışındaki hiç kimse (aynı AND ağına bağlı olsa bile) içeriği çözemez.
 - **Bütünlük:** Paket içindeki her nesnenin adı kendi sha256 hash'idir; açılırken hash yeniden hesaplanıp doğrulanır, uyuşmayan girdiler sessizce atlanır.
 - **İmzalı kayıtlar:** Her kayıt, yazarın AND kimliğiyle imzalanır (bkz. İmzalı kayıtlar); kaydın gerçekten o eşten çıktığı ve sonradan değiştirilmediği, yalnızca kayıttaki "Yazar" adına güvenmeden görülür.
+- **İmzalı sorunlar:** Sorun olayları da aynı biçimde imzalanır; kapatma ve yeniden açma yalnızca sorunu açanın, kurucunun ya da bir yöneticinin geçerli imzasını taşıyorsa uygulanır (bkz. Sorunlar).
 - **Otomatik dosya onayı yalnızca grup üyelerinden:** AND'ın dosya aktarım onay akışı korunur. `projeag-` önekli bir dosya yalnızca gönderenin libp2p tarafından doğrulanmış Peer ID'si (`FileConsentReq.SenderID` — sahtecilik yapılamaz) yerel olarak bilinen bir grubun üyesiyse otomatik kabul edilir; aksi halde her zamanki gibi elle onay istenir.
 - **Pull isteklerinde hedef doğrulama:** Bir üyenin pull isteğine otomatik yanıt verilirken istekte belirtilen Peer ID, o an yerelde bilinen grup üye listesiyle karşılaştırılır — böylece biri sahte bir hedef Peer ID vererek veriyi grup dışına yönlendiremez.
 - **Kurucu ve yönetici doğrulaması.** Davet/roster/kapatma mesajları yalnızca gönderenin peer ID'si zaten bilinen `KurucuPeer` ya da `Yoneticiler` listesiyle eşleşiyorsa kabul edilir — gruba hiç üye olmayan biri sahte bir mesajla rostere el koyamaz.
@@ -256,7 +279,8 @@ Tüm veriler `AND_DATA_DIR/DeltaX/` altında yerel olarak saklanır — hiçbir 
 ```
 DeltaX/
   gruplar/<grupID>.json
-  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, bağlı çalışma klasörünün yolu)
+  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar ve sorun olayları, bağlı çalışma klasörünün yolu)
+  projeler/<projeID>/OLAYLAR.json    (sorun olaylarının hash'leri, geliş sırasıyla; olayların kendisi nesne deposundadır)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu, zlib ile sıkıştırılmış)
   projeler/<projeID>/DURUM_ONBELLEK.json (dosya boyutu/zamanı → hash önbelleği; silinirse yeniden oluşur)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
@@ -342,6 +366,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.1.0 | GitHub gibi sorunlar: masaüstünde, terminalde ve `deltax sorun` ile sorun açma, yorumlama, kapatma, yeniden açma; şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
 | 2.0.0 | git gibi: proje kullanıcının kendi klasöründe çalışır (`.gitignore` okunur, dal geçişi izlenmeyen dosyalara dokunmaz); `deltax` komut satırı (durum, fark, kaydet, günlük, dal, geçiş, birleştirme, etiket, saklama, satır geçmişi, kayıt uygulama, tersine çevirme, sıkıştırma, doğrulama); satır düzeyinde üç yönlü birleştirme (diff3), iptal ve uzaktakini alma; Myers farkı (2000 satır sınırı kalktı, ikili dosya tespiti); seçerek kaydetme, etiketler, son kaydı düzeltme, günlük grafiği; kayıtlar yazarın AND kimliğiyle imzalanır (`sign` izni, AND API 3); nesneler sıkıştırılır, durum değişmeyen dosyaları yeniden okumaz |
 | 1.8.0 | Arayüz kipi: AND masaüstünde DeltaX AND'ın bileşenleriyle açılır |
 | 1.7.1 | Durum dosyaları ve çalışma klasörü atomik yazılır: kayıt sırasında çökme ya da elektrik kesilmesi grup, proje ve nesne dosyalarını bozmaz |

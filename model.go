@@ -52,6 +52,10 @@ const (
 	ekYardim
 	ekKlasorDegistir
 	ekEtiketOlustur
+	ekSorunlar
+	ekSorun
+	ekSorunOlustur
+	ekSorunYorum
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -390,6 +394,9 @@ type model struct {
 	// bubbles textarea'dan geçmez: o, sekmeleri boşluğa çevirir ve
 	// maxLines'tan uzun metni keser.
 	duzenleyiciIcerik string
+
+	// sorun: sorunlar ekranlarının durumu (bkz. sorun_ekran.go).
+	sorun sorunDurumu
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
@@ -476,6 +483,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		bekleyenDavetler:   davetleriYukle(dataDir),
 		gonderilenDavetler: davetDefteriniOku(dataDir, time.Now()),
 		imlec:              imleciOku(dataDir),
+		sorun:              yeniSorunDurumu(),
 	}
 }
 
@@ -576,6 +584,10 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		return []kisayol{{"↑/↓", dil.T("kayıt seç")}, {"enter", dil.T("kaydın ayrıntısı")}, {"/", dil.T("ara")}, {"esc", dil.T("geri")}}
 	case ekKayit:
 		return []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("dosyanın bu kayıttaki farkı")}, {"b", dil.T("bu kayıttan yeni dal")}, {"r", dil.T("bu kaydı tersine çevir (revert)")}, {"t", dil.T("bu kayda etiket koy")}, {"esc", dil.T("günlüğe dön")}}
+	case ekSorunlar:
+		return []kisayol{{"↑/↓", dil.T("sorun seç")}, {"enter", dil.T("sorunu aç")}, {"n", dil.T("yeni sorun")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
+	case ekSorun:
+		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"y", dil.T("yorum yaz")}, {"x", dil.T("sorunu kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekDallar:
 		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"esc", dil.T("geri")}}
 	case ekDiff:
@@ -621,6 +633,7 @@ var projeIslemleri = []projeIslemi{
 	{"p", dil.K("Gönder (Push)"), dil.K("yeni kayıtları üyelere gönder")},
 	{"m", dil.K("Uzak Dallar (Birleştir)"), dil.K("üyelerden gelen değişiklikleri birleştir")},
 	{"u", dil.K("Üyeden Çek İste (Pull)"), dil.K("bir üyeden değişikliklerini iste")},
+	{"s", dil.K("Sorunlar"), dil.K("hata ve istek kayıtları: aç, yorumla, kapat")},
 	{"f", dil.K("Dosyalar (Düzenle)"), dil.K("AND'dan çıkmadan dosya düzenle")},
 	{"o", dil.K("Çalışma Klasörünü Aç"), dil.K("dosya yöneticisinde aç")},
 	{"w", dil.K("Çalışma Klasörünü Değiştir"), dil.K("projeyi kendi klasörüne bağla")},

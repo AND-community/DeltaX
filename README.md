@@ -112,6 +112,7 @@ in the list.
 | `p` | Push | Send new commits as an encrypted packet to one member or (`a`) to everyone online; the last commit each member knows is shown |
 | `m` | Remote Branches (Merge) | Tips received from members, with **how many new commits** each has or whether it is "up to date"; `enter` merges three-way |
 | `u` | Request Pull from Member | Ask one member or (`a`) everyone online to send their changes |
+| `s` | Issues | The project's bug reports and requests: `n` opens one, `enter` shows it with its comments, `y` comments, `x` closes or reopens it (see Issues) |
 | `f` | Files (Edit) | Create/edit/delete files without leaving AND (built-in text editor) |
 | `o` | Open Working Folder | Open the folder with the project's files in the system file manager |
 | `w` | Change Working Folder | Link the project to a folder of your choice (see Working folder) |
@@ -143,6 +144,26 @@ details show the signature status:
   the desktop.
 
 Unsigned commits are not rejected (older DeltaX versions don't sign); they are only shown as such.
+
+### Issues
+
+Every project has an issue list, like GitHub's: bug reports and feature requests that the group's
+members open, discuss and close. Press `s` in the project panel (the **Issues** tab on the desktop)
+or use `deltax sorun`. An issue has a title, an optional description and a timeline of comments and
+status changes; the list shows the open ones first.
+
+- Every member can open issues and comment. **Closing and reopening** is up to whoever opened the
+  issue, the group's founder and its admins.
+- Issues, comments and status changes are immutable, content-addressed events signed with their
+  author's AND identity (see Signed commits); the timeline shows the signature of every entry. A
+  status change counts only if it is validly signed by someone allowed to make it, so nobody can close
+  someone else's issue with a forged message — and DeltaX doesn't write a status change it can't sign.
+- Events travel in the same encrypted packets as commits. What you write in DeltaX goes at once to
+  the members who are online; the others get it with your next push or pull (every push also carries
+  the events that member hasn't received yet). Issues written on the command line go out with the next
+  push from DeltaX. Older DeltaX versions keep the events but don't show them.
+- An issue's state is computed from its events in time order, so members who receive them in a
+  different order see the same result.
 
 ### Stashing
 
@@ -267,6 +288,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax geri-al [--uzak] path…` | `restore [--theirs]` | Restore files to the latest commit; `--theirs` picks the remote version during a merge |
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Compress old (uncompressed) objects; check the repository's integrity (corrupt or missing objects) |
+| `deltax sorun [--hepsi]`, `sorun ac title [-m description]`, `sorun goster no`, `sorun yorum no -m text`, `sorun kapat no [-m text]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | The project's issues: list the open ones (`--hepsi`: all), open one, show it with its comments, comment, close, reopen; `no` is the number in the list (`#a1b2c3`) or its start |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
 | `deltax yardim [command]` | `help` | Help |
 
@@ -314,13 +336,14 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 | Channel | Use |
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Small control messages — invitation, member/admin list update, push notice, pull request, leaving a group, closing a group. They travel as base64 JSON prefixed with `AND-PROJEAG/1\|` (prefix: `protokol.DeltaXOnEki`); AND doesn't count messages with this prefix as unread, and Özel Chat doesn't show them. Messages that change the group state (invitation and its answer, member list, leaving, closing) go through the outbox; the push notice and the pull request go directly, because the file transfer needs both sides to be online. Incoming messages are read from AND's DM history (see Persistence). |
-| File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. |
+| File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects and issue events named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. |
 
 ### Security model
 
 - **Group secret:** every group has a random 32-byte AES key that is sent by DM only to invited members. Packets are encrypted with this key — nobody outside the group (even if connected to the same AND network) can decrypt the content.
 - **Integrity:** the name of every object in a packet is its own sha256 hash; when unpacking, the hash is recomputed and checked, and entries that don't match are silently skipped.
 - **Signed commits:** every commit is signed with its author's AND identity (see Signed commits); you can see that a commit really came from that peer and was not changed afterwards, without trusting the "Author" name in it.
+- **Signed issues:** issue events are signed the same way; closing and reopening is applied only when validly signed by the issue's author, the founder or an admin (see Issues).
 - **Automatic file consent only from group members:** AND's file-transfer consent flow is preserved. A file with the `projeag-` prefix is accepted automatically only if the sender's Peer ID as verified by libp2p (`FileConsentReq.SenderID` — it can't be spoofed) belongs to a member of a group known locally; otherwise manual consent is requested as usual.
 - **Target check on pull requests:** when a member's pull request is answered automatically, the Peer ID given in the request is compared with the group member list known locally at that moment — so nobody can redirect data outside the group by giving a fake target Peer ID.
 - **Founder and admin verification.** Invitation/roster/close messages are accepted only if the sender's peer ID matches the already known `KurucuPeer` (founder) or `Yoneticiler` (admins) list — someone who has never been a member of the group can't take over the roster with a fake message.
@@ -334,7 +357,8 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 ```
 DeltaX/
   gruplar/<groupID>.json
-  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips pushed to members, path of the linked working folder)
+  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips and issue events pushed to members, path of the linked working folder)
+  projeler/<projectID>/OLAYLAR.json    (hashes of the issue events, in the order they arrived; the events themselves are in the object store)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store, zlib-compressed)
   projeler/<projectID>/DURUM_ONBELLEK.json (file size/time → hash cache; rebuilt if deleted)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
@@ -426,6 +450,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.1.0 | Issues, like GitHub: open, comment on, close and reopen issues on the desktop, in the terminal and with `deltax sorun`; signed events that travel in the encrypted packets and go at once to online members |
 | 2.0.0 | Like git: a project works in your own folder (`.gitignore` is read, switching branches leaves untracked files alone); the `deltax` command line (status, diff, commit, log, branch, switch, merge, tag, stash, blame, cherry-pick, revert, gc, fsck); line-level three-way merge (diff3), abort and take-remote; Myers diff (2000-line limit gone, binary detection); staging, tags, amend, log graph; commits are signed with the author's AND identity (`sign` permission, AND API 3); objects are compressed, status doesn't re-read unchanged files |
 | 1.8.0 | UI mode: on AND's desktop DeltaX opens with AND's components |
 | 1.7.1 | State files and the working folder are written atomically: a crash or power cut while saving can't corrupt group, project and object files |

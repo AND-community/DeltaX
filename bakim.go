@@ -135,6 +135,9 @@ func depoyuDogrula(dataDir, projeID string) (dogrulamaSonucu, error) {
 	if b, var_ := bekleyenIslemOku(dataDir, projeID); var_ {
 		kuyruk = append(kuyruk, is{b.Kayit, islemAdi(b.Tur)})
 	}
+	for _, h := range olayDizini(dataDir, projeID) {
+		kuyruk = append(kuyruk, is{h, dil.T("sorun ve istek olayları")})
+	}
 	gorulen := map[string]bool{}
 	eksik := func(h, nereden string) {
 		r.sorunlar = append(r.sorunlar, dil.F("eksik nesne: %s (%s)", h, nereden))

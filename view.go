@@ -87,6 +87,14 @@ func (m model) govde(w int) (string, []ui.Hint) {
 	case ekKlasorDegistir:
 		return m.viewGirdi(dil.T("Projenin dosyalarının duracağı klasörün tam yolunu yaz; boş bırakırsan DeltaX'in kendi klasörü kullanılır. Klasör boşsa son kayıt oraya çıkarılır; doluysa dosyalarına dokunulmaz, farklar Değişiklikler'de görünür."),
 			m.klasorIn.View(), ui.H("enter", dil.T("bağla")), ui.H("esc", dil.T("vazgeç")))
+	case ekSorunlar:
+		return m.viewSorunlar(w)
+	case ekSorun:
+		return m.viewSorun(w)
+	case ekSorunOlustur:
+		return m.viewSorunOlustur()
+	case ekSorunYorum:
+		return m.viewSorunYorum()
 	case ekProjePaneli:
 		return m.viewProjePaneli(w)
 	case ekDurum:
@@ -150,13 +158,18 @@ var ekranAdlari = map[ekran][]string{
 	ekDisaAktar:      {dil.K("Dışa aktar")},
 	ekKlasorDegistir: {dil.K("Çalışma klasörü")},
 	ekEtiketOlustur:  {dil.K("Günlük"), dil.K("Etiket")},
+	ekSorunlar:       {dil.K("Sorunlar")},
+	ekSorun:          {dil.K("Sorunlar"), dil.K("Sorun")},
+	ekSorunOlustur:   {dil.K("Sorunlar"), dil.K("Yeni sorun")},
+	ekSorunYorum:     {dil.K("Sorunlar"), dil.K("Yorum")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
 func projeEkraniMi(e ekran) bool {
 	switch e {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
-		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur:
+		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
+		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum:
 		return true
 	}
 	return false

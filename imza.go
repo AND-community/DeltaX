@@ -60,24 +60,40 @@ func commitImzaVerisi(c Commit) []byte {
 // commitImzala, imzalayıcı varsa kaydı imzalar; başaramazsa kaydı imzasız
 // bırakır ve sonImzaHatasi'na yazar.
 func commitImzala(c *Commit) {
+	c.YazarPeer, c.Imza = veriImzala(func(peer string) []byte {
+		c.YazarPeer = peer
+		return commitImzaVerisi(*c)
+	})
+}
+
+// olayImzala, imzalayıcı varsa olayı imzalar (bkz. commitImzala).
+func olayImzala(o *Olay) {
+	o.YazarPeer, o.Imza = veriImzala(func(peer string) []byte {
+		o.YazarPeer = peer
+		return olayImzaVerisi(*o)
+	})
+}
+
+// veriImzala, imzalanacak veriyi (imzalayanın Peer ID'si yazılmış hâliyle)
+// veri'den alıp imzalatır; imzalayıcı yoksa ya da imzalama başarısız olursa
+// boş döner ve hatayı sonImzaHatasi'na yazar.
+func veriImzala(veri func(peerID string) []byte) (peerID, imza string) {
 	imzaMu.Lock()
 	defer imzaMu.Unlock()
 	s := kayitImzalayicisi
 	sonImzaHatasi = nil
 	if s == nil || s.peerID == "" {
-		return
+		return "", ""
 	}
-	c.YazarPeer = s.peerID
-	imza, peerID, err := s.imzala(commitImzaVerisi(*c))
-	if err == nil && peerID != s.peerID {
+	ham, gelenPeer, err := s.imzala(veri(s.peerID))
+	if err == nil && gelenPeer != s.peerID {
 		err = errImzalayanFarkli
 	}
 	if err != nil {
-		c.YazarPeer = ""
 		sonImzaHatasi = err
-		return
+		return "", ""
 	}
-	c.Imza = base64.StdEncoding.EncodeToString(imza)
+	return s.peerID, base64.StdEncoding.EncodeToString(ham)
 }
 
 var errImzalayanFarkli = errors.New("imzalayan kimlik beklenenden farklı")
@@ -103,18 +119,23 @@ func tekDenemeli(peerID string, imzala func(veri []byte) ([]byte, string, error)
 // imzalayanın adı grubun üye listesinden gelir.
 func imzaAciklamasi(g Grup, c Commit) (string, imzaDurumu) {
 	d := kayitImzaDurumu(c)
+	return imzaDurumAciklamasi(g, c.YazarPeer, d), d
+}
+
+// imzaDurumAciklamasi, bir kaydın ya da olayın imzasının açıklamasıdır.
+func imzaDurumAciklamasi(g Grup, peer string, d imzaDurumu) string {
 	switch d {
 	case imzaGecerli:
 		for _, u := range g.Uyeler {
-			if u.PeerID == c.YazarPeer && u.Ad != "" {
-				return dil.F("✓ %s imzaladı (%s)", u.Ad, kisaPeer(c.YazarPeer)), d
+			if u.PeerID == peer && u.Ad != "" {
+				return dil.F("✓ %s imzaladı (%s)", u.Ad, kisaPeer(peer))
 			}
 		}
-		return dil.F("✓ %s imzaladı (grup üyesi değil)", kisaPeer(c.YazarPeer)), d
+		return dil.F("✓ %s imzaladı (grup üyesi değil)", kisaPeer(peer))
 	case imzaGecersiz:
-		return dil.T("✗ geçersiz imza: kayıt değiştirilmiş ya da sahte"), d
+		return dil.T("✗ geçersiz imza: kayıt değiştirilmiş ya da sahte")
 	}
-	return dil.T("imzasız"), d
+	return dil.T("imzasız")
 }
 
 // imzaDurumu, bir kaydın imzasının durumudur.
@@ -129,14 +150,21 @@ const (
 // kayitImzaDurumu, kaydın imzasını yazarın Peer ID'sinden çıkan açık
 // anahtarla doğrular.
 func kayitImzaDurumu(c Commit) imzaDurumu {
-	if c.Imza == "" && c.YazarPeer == "" {
+	return imzaDogrula(c.YazarPeer, c.Imza, commitImzaVerisi(c))
+}
+
+// imzaDogrula, peerID'nin imzaB64 ile veriyi imzaladığını doğrular: açık
+// anahtar Peer ID'den çıkar, imzalanan baytlar AND'ın alan ayırıcısıyla
+// sarılmış veridir.
+func imzaDogrula(peerID, imzaB64 string, veri []byte) imzaDurumu {
+	if imzaB64 == "" && peerID == "" {
 		return imzaYok
 	}
-	imza, err := base64.StdEncoding.DecodeString(c.Imza)
+	imza, err := base64.StdEncoding.DecodeString(imzaB64)
 	if err != nil || len(imza) == 0 {
 		return imzaGecersiz
 	}
-	pid, err := peer.Decode(c.YazarPeer)
+	pid, err := peer.Decode(peerID)
 	if err != nil {
 		return imzaGecersiz
 	}
@@ -144,7 +172,7 @@ func kayitImzaDurumu(c Commit) imzaDurumu {
 	if err != nil {
 		return imzaGecersiz
 	}
-	ok, err := pub.Verify(pluginapi.EklentiImzaVerisi(eklentiAdi, commitImzaVerisi(c)), imza)
+	ok, err := pub.Verify(pluginapi.EklentiImzaVerisi(eklentiAdi, veri), imza)
 	if err != nil || !ok {
 		return imzaGecersiz
 	}

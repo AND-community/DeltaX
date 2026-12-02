@@ -106,6 +106,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.diffGeldi(msg)
 	case pushSonucu:
 		return m.pushBitti(msg)
+	case olayYayimSonucu:
+		return m.olaylarYayildi(msg)
 	case birlestirSonucu:
 		return m.birlestirmeBitti(msg)
 	case grupCikKapatSonucu:
@@ -195,8 +197,15 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 		})
 		if m.aktifProje != nil && m.aktifProje.ID == projeID {
 			m = m.projeyiTazele()
+			if manifest.AlinanOlay > 0 {
+				m = m.konulariYukle()
+			}
 		}
-		m = m.bildirGuncelle(dil.F("%d yeni nesne alındı (%s) — Uzak Dallar'dan birleştirebilirsin.", sayisi, safe(manifest.Dal)), false)
+		if manifest.AlinanOlay > 0 && manifest.AlinanOlay == sayisi {
+			m = m.bildirGuncelle(dil.F("%d yeni sorun/istek etkinliği alındı.", sayisi), false)
+		} else {
+			m = m.bildirGuncelle(dil.F("%d yeni nesne alındı (%s) — Uzak Dallar'dan birleştirebilirsin.", sayisi, safe(manifest.Dal)), false)
+		}
 		if m.ekran == ekProjePaneli && m.aktifProje != nil && m.aktifProje.ID == projeID {
 			// Üst karttaki "yeni kayıt" sayıları güncellensin.
 			return m, tea.Batch(filePollCmd(m.client), projeOzetiCmd(m.dataDir, *m.aktifProje, m.calismaDir()))
@@ -713,6 +722,14 @@ func (m model) girdiyeIlet(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.klasorIn, cmd = m.klasorIn.Update(msg)
 	case ekEtiketOlustur:
 		m.etiketIn, cmd = m.etiketIn.Update(msg)
+	case ekSorunOlustur:
+		if m.sorun.odak == 1 {
+			m.sorun.metinIn, cmd = m.sorun.metinIn.Update(msg)
+		} else {
+			m.sorun.baslikIn, cmd = m.sorun.baslikIn.Update(msg)
+		}
+	case ekSorunYorum:
+		m.sorun.yorumIn, cmd = m.sorun.yorumIn.Update(msg)
 	case ekCommitMesaj:
 		m.commitMsgIn, cmd = m.commitMsgIn.Update(msg)
 	case ekYeniDal:

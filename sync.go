@@ -263,14 +263,17 @@ type paketManifest struct {
 	HeadHash string `json:"head"`
 	// Etiketler, gönderilen geçmişteki etiketlerdir (eski sürümler yok sayar).
 	Etiketler map[string]Etiket `json:"etiketler,omitempty"`
+	// AlinanOlay, alan tarafta paketten çıkan olay sayısıdır (gönderilmez).
+	AlinanOlay int `json:"-"`
 }
 
 const manifestGirdiAdi = "MANIFEST"
 
 // paketOlustur, manifest.HeadHash'ten ulaşılabilen ve bilinenNesneler
-// kümesinde olmayan tüm commit/ağaç/blob nesnelerini toplar ve manifest'le
-// birlikte gzip'li bir tar arşivi olarak döndürür.
-func paketOlustur(dataDir, projeID string, manifest paketManifest, bilinenNesneler map[string]bool) ([]byte, int, error) {
+// kümesinde olmayan tüm commit/ağaç/blob nesnelerini ve verilen olayları
+// (bkz. olay.go) toplar ve manifest'le birlikte gzip'li bir tar arşivi
+// olarak döndürür.
+func paketOlustur(dataDir, projeID string, manifest paketManifest, bilinenNesneler map[string]bool, olaylar ...string) ([]byte, int, error) {
 	kokCommit := manifest.HeadHash
 	toplanan := map[string]bool{}
 	var sirali []string
@@ -311,6 +314,13 @@ func paketOlustur(dataDir, projeID string, manifest paketManifest, bilinenNesnel
 					kuyruk = append(kuyruk, girdi.Hash)
 				}
 			}
+		}
+	}
+
+	for _, h := range olaylar {
+		if !toplanan[h] && reHex64.MatchString(h) && nesneVarMi(dataDir, projeID, h) {
+			toplanan[h] = true
+			sirali = append(sirali, h)
 		}
 	}
 
@@ -375,6 +385,12 @@ func paketUygula(dataDir, projeID string, veriler []byte) (paketManifest, int, e
 	}
 
 	sayac := 0
+	var olaylar []string
+	defer func() {
+		if len(olaylar) > 0 {
+			olaylariDizineAlKilitli(dataDir, projeID, olaylar)
+		}
+	}()
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
@@ -411,8 +427,12 @@ func paketUygula(dataDir, projeID string, veriler []byte) (paketManifest, int, e
 		if _, err := nesneYaz(dataDir, projeID, data[0], data[1:]); err != nil {
 			return manifest, sayac, err
 		}
+		if data[0] == olayNesnesi {
+			olaylar = append(olaylar, hdr.Name)
+		}
 		sayac++
 	}
+	manifest.AlinanOlay = len(olaylar)
 	return manifest, sayac, nil
 }
 
@@ -439,13 +459,35 @@ func paketAyristir(dosyaAdi string) (grupID, projeID string, ok bool) {
 	return parcalar[1], parcalar[2], true
 }
 
-// pushYap, aktif daldaki yeni nesneleri hedef üyeye şifreli paket olarak
-// gönderir ve ardından bir bildirim DM'i yollar. bilinenBaslangic boşsa
-// (hiç senkron olmamışsa) tam paket, doluysa yalnızca o commit'ten sonraki
-// fark gönderilir.
+// pushYap, aktif daldaki yeni nesneleri ve o üyeye henüz gönderilmemiş
+// sorun/istek olaylarını hedef üyeye şifreli paket olarak gönderir ve
+// ardından bir bildirim DM'i yollar. bilinenBaslangic boşsa (hiç senkron
+// olmamışsa) tam paket (bütün olaylar dahil), doluysa yalnızca o commit'ten
+// sonraki fark gönderilir.
 func pushYap(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilinenBaslangic string) (int, error) {
-	head := p.Dallar[p.AktifDal]
-	if head == "" {
+	return paketGonder(c, dataDir, g, p, hedefUye, bilinenBaslangic, true)
+}
+
+// olaylariGonder, yalnızca hedef üyeye henüz gitmemiş sorun/istek olaylarını
+// gönderir (kayıtlar paylaşılmaz).
+func olaylariGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye) (int, error) {
+	return paketGonder(c, dataDir, g, p, hedefUye, "", false)
+}
+
+func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilinenBaslangic string, kayitlarla bool) (int, error) {
+	head := ""
+	if kayitlarla {
+		head = p.Dallar[p.AktifDal]
+	}
+	olaylar := olayDizini(dataDir, p.ID)
+	olayBasi := 0
+	if bilinenBaslangic != "" || !kayitlarla {
+		olayBasi = min(p.GonderilenOlay[hedefUye.PeerID], len(olaylar))
+	}
+	if head == "" && olayBasi == len(olaylar) {
+		if len(olaylar) > 0 || !kayitlarla {
+			return 0, fmt.Errorf(dil.T("%s zaten güncel"), hedefUye.Ad)
+		}
 		return 0, errors.New(dil.T("önce en az bir kayıt (commit) oluşturmalısın"))
 	}
 	bilinen := map[string]bool{}
@@ -453,8 +495,11 @@ func pushYap(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilinenBa
 		bilinen = atalariTopla(dataDir, p.ID, bilinenBaslangic)
 		bilinen[bilinenBaslangic] = true
 	}
-	manifest := paketManifest{Dal: p.AktifDal, HeadHash: head, Etiketler: gonderilecekEtiketler(dataDir, p, head)}
-	paket, nesneSayisi, err := paketOlustur(dataDir, p.ID, manifest, bilinen)
+	manifest := paketManifest{Dal: p.AktifDal, HeadHash: head}
+	if head != "" {
+		manifest.Etiketler = gonderilecekEtiketler(dataDir, p, head)
+	}
+	paket, nesneSayisi, err := paketOlustur(dataDir, p.ID, manifest, bilinen, olaylar[olayBasi:]...)
 	if err != nil {
 		return 0, err
 	}
@@ -481,17 +526,21 @@ func pushYap(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilinenBa
 		return 0, err
 	}
 
-	bp, err := json.Marshal(pushBildirPayload{Dal: p.AktifDal, HeadHash: head, NesneSayisi: nesneSayisi, DosyaAdi: dosyaAdi})
-	if err != nil {
-		return nesneSayisi, err
-	}
-	z := kontrolZarfi{Tip: mPushBildir, GrupID: g.ID, ProjeID: p.ID, Payload: bp}
-	metin, err := zarfKodla(z)
-	if err != nil {
-		return nesneSayisi, err
-	}
-	if err := c.SendDM(hedefUye.PeerID, metin); err != nil {
-		return nesneSayisi, err
+	// Yalnızca olay taşıyan paket için bildirim DM'i yok: alan taraf paketi
+	// işleyince kendisi bildirir.
+	if head != "" {
+		bp, err := json.Marshal(pushBildirPayload{Dal: p.AktifDal, HeadHash: head, NesneSayisi: nesneSayisi, DosyaAdi: dosyaAdi})
+		if err != nil {
+			return nesneSayisi, err
+		}
+		z := kontrolZarfi{Tip: mPushBildir, GrupID: g.ID, ProjeID: p.ID, Payload: bp}
+		metin, err := zarfKodla(z)
+		if err != nil {
+			return nesneSayisi, err
+		}
+		if err := c.SendDM(hedefUye.PeerID, metin); err != nil {
+			return nesneSayisi, err
+		}
 	}
 	// Üyeye ulaşan uç kaydedilir: son kaydı düzeltme, paylaşılmış bir kaydı
 	// sessizce yeniden yazmasın (bkz. paylasildiMi).
@@ -499,7 +548,13 @@ func pushYap(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilinenBa
 		if q.Gonderilen == nil {
 			q.Gonderilen = map[string]string{}
 		}
-		q.Gonderilen[hedefUye.PeerID+"/"+p.AktifDal] = head
+		if head != "" {
+			q.Gonderilen[hedefUye.PeerID+"/"+p.AktifDal] = head
+		}
+		if q.GonderilenOlay == nil {
+			q.GonderilenOlay = map[string]int{}
+		}
+		q.GonderilenOlay[hedefUye.PeerID] = len(olaylar)
 		return nil
 	})
 	return nesneSayisi, nil
@@ -593,4 +648,14 @@ func uzakUcuKaydet(dataDir string, p *Proje, gonderen string, manifest paketMani
 		p.Uzaklar[gonderen+"/"+manifest.Dal] = manifest.HeadHash
 	}
 	gelenEtiketleriAl(dataDir, p, manifest.Etiketler)
+}
+
+// olaylariDizineAlKilitli, gelen olayları projenin kilidi altında dizine ekler.
+func olaylariDizineAlKilitli(dataDir, projeID string, olaylar []string) {
+	birak, err := projeKilitle(dataDir, projeID)
+	if err != nil {
+		return
+	}
+	defer birak()
+	_ = olaylariDizineEkle(dataDir, projeID, olaylar...)
 }

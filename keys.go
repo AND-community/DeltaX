@@ -78,6 +78,14 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyKlasorDegistir(msg)
 	case ekEtiketOlustur:
 		return m.keyEtiketOlustur(msg)
+	case ekSorunlar:
+		return m.keySorunlar(msg)
+	case ekSorun:
+		return m.keySorun(msg)
+	case ekSorunOlustur:
+		return m.keySorunOlustur(msg)
+	case ekSorunYorum:
+		return m.keySorunYorum(msg)
 	}
 	return m, nil
 }
@@ -584,6 +592,8 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 	case "e":
 		m.disaAktarIn.Focus()
 		m.ekran = ekDisaAktar
+	case "s":
+		m = m.sorunlariAc()
 	case "w":
 		m.klasorIn.SetValue(p.CalismaYolu)
 		m.klasorIn.CursorEnd()

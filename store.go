@@ -264,6 +264,9 @@ type Proje struct {
 	// Gonderilen, "peerID/dal" başına o üyeye en son gönderilen uçtur: son
 	// kaydı düzeltmeden önce paylaşılıp paylaşılmadığı buradan anlaşılır.
 	Gonderilen map[string]string `json:"gonderilen,omitempty"`
+	// GonderilenOlay, üye (Peer ID) başına olay dizininin (bkz. olay.go)
+	// kaçıncı girdisine kadar o üyeye gönderildiğidir.
+	GonderilenOlay map[string]int `json:"gonderilen_olay,omitempty"`
 }
 
 // calismaDizini, projenin çalışma klasörüdür.

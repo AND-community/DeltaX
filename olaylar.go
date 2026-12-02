@@ -35,7 +35,7 @@ func (m model) tus(k string) (tea.Model, tea.Cmd) { return m.handleKey(tusMsg(k)
 // diyalogEkranlari, arayüzde diyalog olarak açılan ekranlardır; Esc (ya da
 // diyaloğun kapatılması) terminaldeki esc'nin yaptığını yapar.
 var diyalogEkranlari = []ekran{ekGrupOlustur, ekProjeOlustur, ekUyeDavet, ekYoneticiSecim, ekOnay, ekYeniDal,
-	ekGonderSecim, ekPullIste, ekDisaAktar, ekYeniDosya, ekDosyaOnay, ekKlasorDegistir, ekEtiketOlustur}
+	ekGonderSecim, ekPullIste, ekDisaAktar, ekYeniDosya, ekDosyaOnay, ekKlasorDegistir, ekEtiketOlustur, ekSorunOlustur}
 
 func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	switch o.Olay {
@@ -141,6 +141,9 @@ func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 
 // projeOlayi, proje görünümünün olaylarıdır.
 func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
+	if y, c, islendi := m.sorunOlayi(o); islendi {
+		return y, c
+	}
 	switch o.ID {
 	case "yolGrup":
 		m.notice, m.ekran = "", ekGrupPaneli

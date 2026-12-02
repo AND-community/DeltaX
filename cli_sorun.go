@@ -1,0 +1,219 @@
+package main
+
+// cli_sorun.go — deltax sorun: projenin sorun kayıtları (GitHub'daki issue;
+// bkz. olay.go).
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/lucian95511/and/dil"
+)
+
+// cliSorun: deltax sorun [liste [--hepsi]] | ac <başlık> [-m açıklama] |
+// goster <no> | yorum <no> -m <metin> | kapat <no> [-m metin] | yeniden-ac <no>.
+func cliSorun(o *cliOturum, args []string) error {
+	alt := "liste"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		alt, args = args[0], args[1:]
+	}
+	metinSecenekleri := []string{"-m", "--metin", "--body"}
+	switch alt {
+	case "liste", "list", "ls":
+		s, kalan, err := secenekleriAyir(args, nil, []string{"--hepsi", "--all", "-a"})
+		if err != nil {
+			return err
+		}
+		if len(kalan) > 0 {
+			return kullanimHatasi{}
+		}
+		_, hepsi := ilkVar(s, "--hepsi", "--all", "-a")
+		o.konuListesiYaz(olaySorun, hepsi)
+		return nil
+
+	case "ac", "new", "create", "open":
+		s, kalan, err := secenekleriAyir(args, metinSecenekleri, nil)
+		if err != nil {
+			return err
+		}
+		baslik := strings.TrimSpace(strings.Join(kalan, " "))
+		if baslik == "" {
+			return kullanimHatasi{dil.T("sorunun başlığı gerekli")}
+		}
+		ben, err := kimligiOku(o.dataDir)
+		if err != nil {
+			return err
+		}
+		metin, _ := ilkVar(s, metinSecenekleri...)
+		id, err := olayEkle(o.dataDir, o.p.ID, Olay{Tur: olaySorun, Baslik: baslik, Metin: metin, Yazar: ben.Ad})
+		if err != nil {
+			return err
+		}
+		o.yaz(dil.F("Sorun açıldı: %s %s", o.boya(renkSari, konuNo(id)), safe(baslik)))
+		o.olayNotlari(id)
+		return nil
+
+	case "goster", "show", "view":
+		if len(args) != 1 {
+			return kullanimHatasi{}
+		}
+		k, err := o.konuSec(olaySorun, args[0])
+		if err != nil {
+			return err
+		}
+		o.konuYaz(k)
+		return nil
+
+	case "yorum", "comment", "kapat", "close", "yeniden-ac", "reopen":
+		s, kalan, err := secenekleriAyir(args, metinSecenekleri, nil)
+		if err != nil {
+			return err
+		}
+		if len(kalan) == 0 {
+			return kullanimHatasi{}
+		}
+		k, err := o.konuSec(olaySorun, kalan[0])
+		if err != nil {
+			return err
+		}
+		metin, _ := ilkVar(s, metinSecenekleri...)
+		if metin == "" {
+			metin = strings.Join(kalan[1:], " ")
+		} else if len(kalan) > 1 {
+			return kullanimHatasi{}
+		}
+		olay := Olay{Tur: olayYorum, Metin: metin}
+		switch alt {
+		case "kapat", "close":
+			olay.Tur = olayKapat
+		case "yeniden-ac", "reopen":
+			olay.Tur = olayYenidenAc
+		default:
+			if strings.TrimSpace(metin) == "" {
+				return kullanimHatasi{dil.T("yorum boş olamaz")}
+			}
+		}
+		h, err := o.konuyaEkle(k, olay)
+		if err != nil {
+			return err
+		}
+		switch olay.Tur {
+		case olayKapat:
+			o.yaz(dil.F("%s kapatıldı.", konuNo(k.ID)))
+		case olayYenidenAc:
+			o.yaz(dil.F("%s yeniden açıldı.", konuNo(k.ID)))
+		default:
+			o.yaz(dil.F("%s konusuna yorum eklendi.", konuNo(k.ID)))
+		}
+		o.olayNotlari(h)
+		return nil
+	}
+	return kullanimHatasi{dil.F("bilinmeyen seçenek: %s", alt)}
+}
+
+// konuSec, verilen türdeki konulardan numarası (kimliğinin başı) no olanı bulur.
+func (o *cliOturum) konuSec(tur, no string) (Konu, error) {
+	var liste []Konu
+	for _, k := range konulariOku(o.dataDir, o.p.ID, o.g) {
+		if k.Tur == tur {
+			liste = append(liste, k)
+		}
+	}
+	return konuBul(liste, no)
+}
+
+// konuyaEkle, kullanıcının kimliğiyle konuya bir olay ekler.
+func (o *cliOturum) konuyaEkle(k Konu, olay Olay) (string, error) {
+	ben, err := kimligiOku(o.dataDir)
+	if err != nil {
+		return "", err
+	}
+	olay.Yazar = ben.Ad
+	return konuyaOlayEkle(o.dataDir, o.p.ID, o.g, k, ben.PeerID, olay)
+}
+
+// olayNotlari, yeni yazılan olay için kullanıcıya gereken notları yazar.
+func (o *cliOturum) olayNotlari(h string) {
+	if olay, err := olayOku(o.dataDir, o.p.ID, h); err == nil && olay.Imza == "" {
+		o.yaz(o.boya(renkSoluk, dil.T("not: imzasız yazıldı — imza için AND açık ve Ayarlar'da harici bağlantı açık olmalı")))
+	}
+	o.yaz(o.boya(renkSoluk, dil.T("Üyeler bunu DeltaX'ten bir sonraki gönderimde (ya da çekişte) alır.")))
+}
+
+// konuListesiYaz, verilen türdeki açık (hepsi: bütün) konuları listeler.
+func (o *cliOturum) konuListesiYaz(tur string, hepsi bool) {
+	type satir struct {
+		k     Konu
+		durum string
+	}
+	var satirlar []satir
+	genislik := 0
+	for _, k := range konulariOku(o.dataDir, o.p.ID, o.g) {
+		if k.Tur != tur || (!hepsi && k.Durum != durumAcik) {
+			continue
+		}
+		d := durumAdi(k.Durum)
+		genislik = max(genislik, len([]rune(d)))
+		satirlar = append(satirlar, satir{k, d})
+	}
+	if len(satirlar) == 0 {
+		if hepsi {
+			o.yaz(dil.T("Hiç sorun yok."))
+		} else {
+			o.yaz(dil.T("Açık sorun yok (kapalılar için: --hepsi)."))
+		}
+		return
+	}
+	for _, s := range satirlar {
+		k := s.k
+		ek := safe(k.Yazar) + " · " + k.Acilis.Local().Format("2006-01-02")
+		if y := k.yorumSayisi(); y > 0 {
+			ek += " · " + dil.F("%d yorum", y)
+		}
+		durum := s.durum + strings.Repeat(" ", genislik-len([]rune(s.durum)))
+		o.yaz(fmt.Sprintf("%s  %s  %s  %s", o.boya(renkSari, konuNo(k.ID)), o.boya(durumRengi(k.Durum), durum), safe(k.Baslik), o.boya(renkSoluk, ek)))
+	}
+}
+
+func durumRengi(d string) string {
+	switch d {
+	case durumKapali:
+		return renkKirmizi
+	case durumBirlesti:
+		return renkMavi
+	}
+	return renkYesil
+}
+
+// imzaIsareti, imza durumunun kısa (renkli) işaretidir.
+func (o *cliOturum) imzaIsareti(d imzaDurumu) string {
+	switch d {
+	case imzaGecerli:
+		return o.boya(renkYesil, "✓")
+	case imzaGecersiz:
+		return o.boya(renkKirmizi, "✗ "+dil.T("geçersiz imza"))
+	}
+	return o.boya(renkSoluk, dil.T("imzasız"))
+}
+
+// konuYaz, bir konuyu açıklaması ve geçmişiyle yazar.
+func (o *cliOturum) konuYaz(k Konu) {
+	o.yaz(o.boya(renkSari, konuNo(k.ID)) + " " + o.boya(renkKalin, safe(k.Baslik)))
+	o.yaz(o.boya(durumRengi(k.Durum), durumAdi(k.Durum)) + " · " + dil.F("%s açtı", safe(k.Yazar)) + " · " +
+		k.Acilis.Local().Format("2006-01-02 15:04") + " · " + o.boya(map[imzaDurumu]string{imzaGecerli: renkYesil, imzaGecersiz: renkKirmizi, imzaYok: renkSoluk}[k.Imza], safe(imzaDurumAciklamasi(o.g, k.YazarPeer, k.Imza))))
+	if strings.TrimSpace(k.Metin) != "" {
+		o.yaz("")
+		for satir := range strings.SplitSeq(k.Metin, "\n") {
+			o.yaz("    " + safe(satir))
+		}
+	}
+	for _, e := range k.Gecmis {
+		o.yaz("")
+		o.yaz(o.boya(renkMavi, "── ") + safe(girdiAciklamasi(e)) + " · " + e.TS.Local().Format("2006-01-02 15:04") + " · " + o.imzaIsareti(e.Imza))
+		for satir := range strings.SplitSeq(strings.TrimSpace(e.Metin), "\n") {
+			if satir != "" {
+				o.yaz("    " + safe(satir))
+			}
+		}
+	}
+}
