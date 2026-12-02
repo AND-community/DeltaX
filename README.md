@@ -199,7 +199,8 @@ branch's tip.
 - The request and the source branch's commits go to the group members (to the online ones at once).
   Reviewers see the commits that aren't in the target branch, the changed files and each file's diff
   (`f` in the terminal shows the whole diff, `deltax istek fark` prints it in git's format); they can
-  comment and **approve** (nobody can approve their own request).
+  comment and **approve** (nobody can approve their own request; an unsigned request can't be approved,
+  because its author can't be verified).
 - **Line comments:** reviewers can comment on a line of a changed file — `l` in the terminal, the form
   under a file's diff on the desktop, `deltax istek yorum <no> --dosya <path> --satir <n> -m <text>`. The line
   refers to the file in the request's tip at that moment; the timeline quotes it, and the comments appear
@@ -250,6 +251,10 @@ e.g. `v1.0`, `ana~3`, `a1b2c3d`; **Browse at this commit** (`g`) in the commit d
 commit. On the command line `deltax agac [commit] [path]` lists a folder and `deltax goster
 commit:path` prints a file, as with git.
 
+On the desktop a `README.md` is shown formatted as Markdown (headings, lists, task lists, quotes, code
+blocks, tables, links), and so are the texts and comments of issues and pull requests and release notes;
+in the terminal they are shown as plain text.
+
 In a file, `b` (**Blame** on the desktop) shows the commit, author and date that last changed each line.
 On the desktop the History tab also has a branch picker, a **Graph** button and **Apply to active branch**
 in the commit details.
@@ -299,10 +304,11 @@ AND's data folder. If the folder is also a git repository, its `.git` folder is 
 
 ### Ignoring files (.gitignore, .deltaxignore)
 
-The **`.gitignore`**, **`.deltaxignore`** and (old name) **`.projeagignore`** files in the root of the
-working folder are read in this order; a later rule overrides an earlier one. Files and folders that
-match their patterns are kept out of snapshots (Changes/Commit/Push) — e.g. build output or
-`node_modules`. The syntax is `.gitignore`'s:
+The **`.gitignore`**, **`.deltaxignore`** and (old name) **`.projeagignore`** files are read in this
+order in every folder of the working folder; a later rule overrides an earlier one, and a rule file in a
+subfolder overrides its parent's (its patterns are relative to its own folder, as in git). Untracked files
+and folders that match their patterns are kept out of snapshots (Changes/Commit/Push) — e.g. build output
+or `node_modules`. The syntax is `.gitignore`'s:
 
 | Pattern | Meaning |
 |---------|---------|
@@ -314,6 +320,10 @@ match their patterns are kept out of snapshots (Changes/Commit/Push) — e.g. bu
 | `# comment` | A comment; `\#` and `\!` escape the first character |
 
 The rule files themselves are tracked normally, so the rules are shared among the group members too.
+As in git, ignoring only applies to untracked files: a file that is already in the latest commit stays
+tracked even if it later matches a rule (otherwise the next commit would delete it from the repository,
+and from the members' folders when they pull). To stop tracking it, run `deltax izlemeyi-birak <path…>`
+(`git rm --cached`): the next commit removes it from the repository and the file stays in your folder.
 Ignored folders are never entered, which keeps status fast in large folders.
 
 ### Merge conflicts
@@ -368,6 +378,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax durum` | `status` | Uncommitted changes (`~` modified, `+` new, `-` deleted) |
 | `deltax fark [--hazir] [path…]` | `diff [--staged]` | Diff of the uncommitted (or with `--hazir` the staged) changes, in git's unified format |
 | `deltax ekle path…`, `deltax cikar path…` | `add`, `restore --staged` | Stage changes, unstage them (see Committing only some files) |
+| `deltax izlemeyi-birak path…` | `untrack` (`rm --cached`) | Remove committed files from the repository with the next commit and leave them in the folder (see Ignoring files) |
 | `deltax kaydet -m "message" [-a]` | `commit [-a]` | Commit the changes to the active branch (only the staged ones if anything is staged; `-a` for all) |
 | `deltax kaydet --duzelt [-m "message"]` | `commit --amend` | Redo the latest commit with the working folder as it is now and a new message; needs `--force` if the commit was shared with members |
 | `deltax etiket [name [commit] [-m message]]`, `deltax etiket -d name` | `tag` | List tags, tag a commit, delete a tag |
@@ -487,8 +498,7 @@ are received.
 - **AND's DM history is limited.** The history keeps at most 300 machine messages (separately from people's messages); if DeltaX stays closed for a very long time, the oldest group messages may drop out. The member list converges again with the next update.
 - **The founder can't be changed or handed over.** Only an "admin" (backup founder) can be appointed — see Usage/"Appoint an admin". The founder can't "leave" a group — they can only close the group entirely.
 - **Renames are not detected.** A moved or renamed file counts as a delete plus an add in a merge; if one side moved a file and the other changed it, the change stays at the old path. In binary files a conflict covers the whole file.
-- **Large files.** There are limits of 200 MB for single files included in a snapshot, 16 MB or 1 million lines for line diffs and 2 MB for files that can be opened in the built-in editor; anything larger is skipped/reported. Binary files get no line diff (an external editor/file manager can be used).
-- **Ignoring makes no distinction between tracked and untracked files.** If a file was committed earlier and later added to the ignore rules, it shows up as "deleted" on the next Changes/Commit screens. Only the rule files in the root are read; `.gitignore` files in subfolders are not.
+- **Large files.** There are limits of 200 MB for single files included in a snapshot, 16 MB or 1 million lines for line diffs and 2 MB for files that can be opened in the built-in editor; anything larger is skipped/reported. Binary files get no line diff (an external editor/file manager can be used). The built-in editor keeps a file's line endings and tabs exactly; it doesn't open files it couldn't save back unchanged (binary or non-UTF-8 files, files with mixed line endings or control characters and, in the terminal, files over 10,000 lines).
 - **Symbolic links and file permissions are not stored.** Symbolic links are not tracked; the executable bit (`chmod +x`) is not recorded.
 
 ---
@@ -499,7 +509,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.0.0",
+  "version":     "2.2.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -552,6 +562,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.2.0 | A commit message that says "fixes #no" closes the issue; notifications and "new" counters for new issues, pull requests and releases; code search (`deltax ara`, `/` in the code browser, the search box on the desktop); line comments on pull requests; labels and assignees with filters; branch log, graph, cherry-pick and blame on the desktop; a per-group rule that rejects unsigned commits and events. Markdown on the desktop (README, issue and pull request texts, comments, release notes). `.gitignore` files in subfolders are read, and a committed file stays tracked even if it matches an ignore rule (`deltax izlemeyi-birak` stops tracking it). Fixes: the built-in editors no longer change files (the terminal editor turned tabs into spaces, doubled CRLF line breaks, cut files over 10,000 lines and couldn't add lines to files over 99 lines; the desktop editor saved CRLF files as LF and could corrupt binary files); an unsigned pull request can't be approved (its author could approve it); signatures are verified without libp2p (the plugin is about 6.5 MB smaller) |
 | 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`), a code browser (any branch, tag or commit, last commit per entry, README; `deltax agac`, `deltax goster commit:path`), releases (tag + notes generated from the commits since the previous release, source code .zip; `deltax surum`, `deltax arsiv`) and an activity page (contributors, weekly commits, recent activity; `deltax etkinlik`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
 | 2.0.0 | Like git: a project works in your own folder (`.gitignore` is read, switching branches leaves untracked files alone); the `deltax` command line (status, diff, commit, log, branch, switch, merge, tag, stash, blame, cherry-pick, revert, gc, fsck); line-level three-way merge (diff3), abort and take-remote; Myers diff (2000-line limit gone, binary detection); staging, tags, amend, log graph; commits are signed with the author's AND identity (`sign` permission, AND API 3); objects are compressed, status doesn't re-read unchanged files |
 | 1.8.0 | UI mode: on AND's desktop DeltaX opens with AND's components |

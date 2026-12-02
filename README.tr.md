@@ -177,7 +177,7 @@ bir kaynak ve bir hedef dal belirtir (varsayılan: etkin dal → `ana`) ve kayna
 - İstek ve kaynak dalın kayıtları grup üyelerine gider (çevrimiçi olanlara hemen). İnceleyenler hedef
   dalda olmayan kayıtları, değişen dosyaları ve her dosyanın farkını görür (terminalde `f` bütün farkı
   gösterir, `deltax istek fark` git biçiminde yazar); yorum yazabilir ve **onaylayabilir** (kimse kendi
-  isteğini onaylayamaz).
+  isteğini onaylayamaz; imzasız bir istek, açanı doğrulanamadığı için onaylanamaz).
 - **Satıra yorum:** inceleyenler değişen bir dosyanın satırına yorum yazabilir — terminalde `l`, masaüstünde
   dosya farkının altındaki form, `deltax istek yorum <no> --dosya <yol> --satir <n> -m <metin>`. Satır, isteğin o
   anki ucundaki dosyaya göredir; zaman çizelgesi satırı alıntılar, yorumlar o dosyanın farkının altında da
@@ -226,6 +226,10 @@ bir klasöre girer ya da bir dosyayı (satır numaralarıyla; ikili ve çok büy
 Komut satırında git'teki gibi `deltax agac [kayıt] [yol]` bir klasörü listeler, `deltax goster kayıt:yol`
 bir dosyayı yazar.
 
+Masaüstünde `README.md` Markdown olarak biçimli gösterilir (başlıklar, listeler, görev listeleri, alıntılar,
+kod blokları, tablolar, bağlantılar); sorun ve isteklerin metinleri ile yorumları ve sürüm notları da öyle.
+Terminalde düz metin olarak görünürler.
+
 Bir dosyadayken `b` (masaüstünde **Satır geçmişi**) her satırı son değiştiren kaydı, yazarı ve tarihi
 gösterir. Masaüstünde Geçmiş sekmesinde de dal seçimi, **Grafik** düğmesi ve kayıt ayrıntısında **Etkin
 dala uygula** vardır.
@@ -258,7 +262,7 @@ Kullanıcının klasörüne hiçbir DeltaX dosyası yazılmaz: nesne deposu ve p
 
 ### Yok sayma (.gitignore, .deltaxignore)
 
-Çalışma klasörünün kökündeki **`.gitignore`**, **`.deltaxignore`** ve eski adıyla **`.projeagignore`** dosyaları bu sırayla okunur; sonra gelen kural öncekini ezer. Bu dosyalardaki desenlere uyan dosya ve klasörler anlık görüntülerin (Değişiklikler/Kaydet/Gönder) dışında kalır — ör. derleme çıktıları, `node_modules`. Sözdizimi `.gitignore`'unkidir:
+Çalışma klasörünün her klasöründeki **`.gitignore`**, **`.deltaxignore`** ve eski adıyla **`.projeagignore`** dosyaları bu sırayla okunur; sonra gelen kural öncekini, alt klasördeki kural dosyası üst klasörünkini ezer (desenleri, git'teki gibi, kendi klasörüne görelidir). Bu dosyalardaki desenlere uyan izlenmeyen dosya ve klasörler anlık görüntülerin (Değişiklikler/Kaydet/Gönder) dışında kalır — ör. derleme çıktıları, `node_modules`. Sözdizimi `.gitignore`'unkidir:
 
 | Desen | Anlamı |
 |-------|--------|
@@ -269,7 +273,9 @@ Kullanıcının klasörüne hiçbir DeltaX dosyası yazılmaz: nesne deposu ve p
 | `!onemli.log` | Önceki bir kuralın yok saydığını yeniden dahil eder (yok sayılan bir klasörün içindeki dosya yeniden dahil edilemez) |
 | `# yorum` | Yorum; `\#` ve `\!` baştaki karakteri kaçırır |
 
-Kural dosyalarının kendisi normal şekilde izlenir, böylece kurallar grup üyeleri arasında da paylaşılır. Yok sayılan klasörlerin içine hiç girilmez; bu, büyük klasörlerde durumu hızlandırır.
+Kural dosyalarının kendisi normal şekilde izlenir, böylece kurallar grup üyeleri arasında da paylaşılır. Yok sayılan klasörlerin içine (izlenen bir dosya barındırmadıkça) hiç girilmez; bu, büyük klasörlerde durumu hızlandırır.
+
+git'teki gibi yok sayma yalnızca izlenmeyen dosyalara uygulanır: son kayıtta olan bir dosya sonradan bir kurala uysa da izlenmeye devam eder (yoksa bir sonraki kayıt onu depodan, çekince de üyelerin klasöründen silerdi). İzlemeyi bırakmak için `deltax izlemeyi-birak <yol…>` (`git rm --cached`): bir sonraki kayıt dosyayı depodan çıkarır, dosya senin klasöründe kalır.
 
 ### Birleştirme çakışmaları
 
@@ -306,6 +312,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax durum` | `status` | Kaydedilmemiş değişiklikler (`~` değişti, `+` yeni, `-` silindi) |
 | `deltax fark [--hazir] [yol…]` | `diff [--staged]` | Kaydedilmemiş (ya da `--hazir` ile kayda hazırlanmış) değişikliklerin farkı, git'in birleşik fark biçiminde |
 | `deltax ekle yol…`, `deltax cikar yol…` | `add`, `restore --staged` | Değişiklikleri kayda hazırla, hazırlıktan çıkar (bkz. Seçerek kaydetme) |
+| `deltax izlemeyi-birak yol…` | `untrack` (`rm --cached`) | Kayıtlı dosyaları bir sonraki kayıtta depodan çıkar, klasörde bırak (bkz. Yok sayma) |
 | `deltax kaydet -m "mesaj" [-a]` | `commit [-a]` | Değişiklikleri etkin dala kaydet (hazırlık varsa yalnız hazırlananları; `-a` hepsini) |
 | `deltax kaydet --duzelt [-m "mesaj"]` | `commit --amend` | Son kaydı çalışma klasörünün şimdiki hâli ve yeni mesajla yeniden yap; son kayıt üyelerle paylaşıldıysa `--zorla` ister |
 | `deltax etiket [ad [kayıt] [-m mesaj]]`, `deltax etiket -d ad` | `tag` | Etiketleri listele, bir kayda etiket koy, sil |
@@ -401,8 +408,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 - **AND'ın DM geçmişi sınırlıdır.** Geçmiş en fazla 300 makine mesajı tutar (insanların mesajlarından ayrı); DeltaX çok uzun süre kapalı kalırsa en eski grup mesajları düşebilir. Üye listesi bir sonraki güncellemede yeniden yakınsar.
 - **Kurucu değişmez/devredilemez.** Yalnızca "yönetici" (yedek kurucu) ataması yapılabilir — bkz. Kullanım/"Yönetici ata". Kurucu gruptan "çıkamaz" — yalnızca grubu tamamen kapatabilir.
 - **Yeniden adlandırma algılanmaz.** Taşınan ya da adı değişen bir dosya, birleştirmede bir silme ve bir ekleme sayılır; bir taraf dosyayı taşıyıp öbürü değiştirdiyse değişiklik eski yolda kalır. İkili dosyalarda çakışma bütün dosyadır.
-- **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır farkı için 16 MB ya da 1 milyon satır, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir. İkili (binary) dosyaların satır farkı gösterilmez (harici bir editör/dosya yöneticisi kullanılabilir).
-- **Yok saymada izlenen/izlenmeyen ayrımı yapılmaz.** Bir dosya daha önce kaydedilmiş, sonradan yok sayma kurallarına eklenmişse, sonraki Değişiklikler/Kaydet ekranlarında "silinen" olarak görünür. Yalnızca kökteki kural dosyaları okunur; alt klasörlerdeki `.gitignore` dosyaları okunmaz.
+- **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır farkı için 16 MB ya da 1 milyon satır, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir. İkili (binary) dosyaların satır farkı gösterilmez (harici bir editör/dosya yöneticisi kullanılabilir). Gömülü düzenleyici dosyanın satır sonlarını ve sekmelerini olduğu gibi korur; değiştirmeden geri yazamayacağı dosyaları (ikili ya da UTF-8 olmayan, satır sonları karışık ya da denetim karakterli dosyalar ve terminalde 10 000 satırdan uzunlar) açmaz.
 - **Sembolik bağlantılar ve dosya izinleri saklanmaz.** Sembolik bağlantılar izlenmez; çalıştırılabilirlik izni (`chmod +x`) kayda girmez.
 
 ---
@@ -413,7 +419,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.0.0",
+  "version":     "2.2.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -464,6 +470,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.2.0 | "düzeltir #no" diyen kayıt mesajı sorunu kapatır; yeni sorun, istek ve sürümler için bildirimler ve "yeni" sayaçları; kodda arama (`deltax ara`, kod gezgininde `/`, masaüstünde arama kutusu); isteklerde satıra yorum; süzgeçli etiketler ve atananlar; masaüstünde dal günlüğü, grafik, kayıt uygulama ve satır geçmişi; imzasız kayıt ve olayları reddeden grup kuralı. Masaüstünde Markdown (README, sorun ve istek metinleri, yorumlar, sürüm notları). Alt klasörlerdeki `.gitignore` dosyaları okunur; kayıtlı bir dosya bir yok sayma kuralına uysa da izlenir (`deltax izlemeyi-birak` izlemeyi bırakır). Düzeltmeler: gömülü düzenleyiciler artık dosyayı değiştirmez (terminal düzenleyicisi sekmeleri boşluğa çeviriyor, CRLF satır sonlarını ikiye katlıyor, 10 000 satırdan sonrasını kesiyor ve 99 satırdan uzun dosyaya satır ekleyemiyordu; masaüstü düzenleyicisi CRLF dosyayı LF kaydediyor, ikili dosyayı bozabiliyordu); imzasız istek onaylanamaz (açan kendi isteğini onaylayabiliyordu); imzalar libp2p'siz doğrulanır (eklenti yaklaşık 6,5 MB küçüldü) |
 | 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`), kod gezgini (herhangi bir dal, etiket ya da kayıt, girdi başına son kayıt, README; `deltax agac`, `deltax goster kayıt:yol`), sürümler (etiket + önceki sürümden bu yana kayıtlardan oluşan notlar, kaynak kodu .zip; `deltax surum`, `deltax arsiv`) ve etkinlik sayfası (katkıda bulunanlar, haftalık kayıtlar, son etkinlik; `deltax etkinlik`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
 | 2.0.0 | git gibi: proje kullanıcının kendi klasöründe çalışır (`.gitignore` okunur, dal geçişi izlenmeyen dosyalara dokunmaz); `deltax` komut satırı (durum, fark, kaydet, günlük, dal, geçiş, birleştirme, etiket, saklama, satır geçmişi, kayıt uygulama, tersine çevirme, sıkıştırma, doğrulama); satır düzeyinde üç yönlü birleştirme (diff3), iptal ve uzaktakini alma; Myers farkı (2000 satır sınırı kalktı, ikili dosya tespiti); seçerek kaydetme, etiketler, son kaydı düzeltme, günlük grafiği; kayıtlar yazarın AND kimliğiyle imzalanır (`sign` izni, AND API 3); nesneler sıkıştırılır, durum değişmeyen dosyaları yeniden okumaz |
 | 1.8.0 | Arayüz kipi: AND masaüstünde DeltaX AND'ın bileşenleriyle açılır |
