@@ -401,6 +401,9 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax surum`, `surum yayinla tag [commit] [-t title] [-m notes]`, `surum goster tag`, `surum arsiv tag [-o folder]`, `surum sil tag` | `release` (`list`, `create`, `show`, `download`, `delete`) | Releases: list, publish or edit (notes from the commits since the previous release when empty), show with the commits since the previous release, write the source code as a .zip, delete (the tag stays) |
 | `deltax arsiv [commit] [-o folder]` | `archive` | Write a commit's files as a .zip archive |
 | `deltax etkinlik` | `activity` | Contributors, commits per week and recent activity |
+| `deltax and-ice-aktar git-folder` | `import-and` | Bring an existing Git repository's whole history, branches and tags into this project (see Git bridge) |
+| `deltax and-disa-aktar folder [--ciplak]` | `export-and [--bare]` | Write this project's whole history, branches and tags into a new Git repository (see Git bridge) |
+| `deltax and-uzak`, `deltax and-uzak kur [folder]` | `and-remote`, `and-remote install` | Print the project's `and://<group>/<project>` address; install the `git-remote-and` bridge so that `git clone and://…` works |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
 | `deltax yardim [command]` | `help` | Help |
 
@@ -422,6 +425,48 @@ parent) or `^2` (second parent) — e.g. `deltax show ana~2`.
   terminal; `NO_COLOR` turns color off. Text from group members (messages, authors, file paths and
   contents) is stripped of escape sequences before it reaches the terminal.
 - Exit code: `0` success, `1` error (including a merge with conflicts), `2` wrong usage.
+
+### Git bridge (and://)
+
+DeltaX and Git can work on the same history. Three commands connect them:
+
+- **Import:** `deltax and-ice-aktar <git-folder>` (`import-and`) brings an existing Git repository's
+  commits, branches and tags into the current project. The repository's active branch becomes the
+  project's active branch and the working folder is updated (unless that would overwrite uncommitted
+  changes). Running it again later moves the branches forward to Git's new commits.
+  A branch that already exists in the project is only moved forward: if the project's branch has commits
+  the Git branch doesn't contain, the import stops and **nothing changes** (the error names the branches).
+  A tag that already exists in the project is kept.
+- **Export:** `deltax and-disa-aktar <folder> [--ciplak]` (`export-and [--bare]`) writes the project's
+  whole history, branches and tags into a new Git repository. The folder must be empty or not exist yet;
+  `--ciplak` creates a bare repository (for example to host it on a server), otherwise the active branch is
+  checked out.
+- **Live remote:** `deltax and-uzak` (`and-remote`) prints the project's address, `and://<group>/<project>`.
+  `deltax and-uzak kur [folder]` (`and-remote install`) installs `git-remote-and` (a copy of the plugin) into
+  the folder, by default the plugin's own folder. Once that folder is on your `PATH`, Git itself works with
+  the project:
+
+```bash
+deltax and-uzak kur ~/bin            # once
+git clone and://<group>/<project>    # the address printed by: deltax and-uzak
+git pull                             # brings the project's new commits
+git push                             # writes your commits into the DeltaX project
+```
+
+How the bridge behaves:
+
+- It works on the DeltaX repository **on this computer** (AND's data folder, or `AND_DATA_DIR`). It doesn't
+  touch the network: sharing with the group is still done in DeltaX inside AND.
+- `git push` is rejected if it would drop commits from a DeltaX branch: `fetch first` when the project has
+  commits you haven't pulled, `non-fast-forward` when your branch is behind. Run `git pull`, then push again.
+  `git push --force` overwrites the branch on purpose; it is also the only way to move an existing tag.
+- Commits that arrive from Git are signed with your AND identity, the same way as `deltax kaydet` (AND
+  running, external connection on in Settings). If the group accepts only signed commits and signing isn't
+  possible, the push or import is rejected and no branch changes.
+- What doesn't carry over: Git signatures (GPG/SSH) and signed tags' signatures, e-mail addresses (DeltaX
+  keeps the author's name; on export the address becomes `<Peer ID>@and.local`), submodules, the executable
+  bit and symbolic links (a link becomes a file containing its target). Paths that aren't safe (`..`,
+  absolute paths) are skipped.
 
 ---
 
@@ -554,6 +599,7 @@ Source code: [this repository](.)
 | `klasor.go` | Linking the project to a folder the user picks, and folder checks |
 | `editor.go` | Built-in file listing/reading/writing/deleting |
 | `export.go` | Exporting a project as a `.zip` |
+| `and_kopru.go` | Git bridge: importing a Git repository, exporting to Git, the `and://` address and the `git-remote-and` remote helper (clone, fetch, pull, push) |
 | `ceviri.go` | Embeds the translations of the plugin's texts (`ceviri.json`); the interface opens in AND's language |
 
 ---

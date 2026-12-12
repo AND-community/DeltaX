@@ -79,6 +79,9 @@ var manifest = pluginapi.Manifest{
 }
 
 func main() {
+	if gitRemoteAndKomutuMu(os.Args[0]) {
+		os.Exit(gitRemoteAndMain(os.Args[1:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "--manifest" {
 		data, _ := json.Marshal(manifest)
 		fmt.Println(string(data))

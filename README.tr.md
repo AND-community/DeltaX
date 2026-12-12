@@ -335,6 +335,9 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax surum`, `surum yayinla etiket [kayıt] [-t başlık] [-m notlar]`, `surum goster etiket`, `surum arsiv etiket [-o klasör]`, `surum sil etiket` | `release` (`list`, `create`, `show`, `download`, `delete`) | Sürümler: listeler, yayınlar ya da düzenler (notlar boşsa önceki sürümden bu yana kayıtlardan), önceki sürümden bu yana kayıtlarla gösterir, kaynak kodunu .zip olarak yazar, siler (etiket kalır) |
 | `deltax arsiv [kayıt] [-o klasör]` | `archive` | Bir kaydın dosyalarını .zip arşivi olarak yazar |
 | `deltax etkinlik` | `activity` | Katkıda bulunanlar, haftalık kayıtlar ve son etkinlik |
+| `deltax and-ice-aktar git-klasörü` | `import-and` | Mevcut bir Git deposunun bütün geçmişini, dallarını ve etiketlerini bu projeye getir (bkz. Git köprüsü) |
+| `deltax and-disa-aktar klasör [--ciplak]` | `export-and [--bare]` | Bu projenin bütün geçmişini, dallarını ve etiketlerini yeni bir Git deposuna yaz (bkz. Git köprüsü) |
+| `deltax and-uzak`, `deltax and-uzak kur [klasör]` | `and-remote`, `and-remote install` | Projenin `and://<grup>/<proje>` adresini yaz; `git clone and://…` çalışsın diye `git-remote-and` köprüsünü kur |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
 | `deltax yardim [komut]` | `help` | Yardım |
 
@@ -346,6 +349,46 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 - Arayüzle aynı anda kullanılabilir: değiştiren her işlem projenin kilidini alır ve proje bilgisini diskten taze okur; arayüz de her işlemde ve proje paneline dönüşte diskten tazelenir.
 - Çıktı AND'ın dilindedir (`AND_DIL`, yoksa AND'da seçili dil). Terminalde renklidir; `NO_COLOR` rengi kapatır. Grup üyelerinden gelen metinler (mesaj, yazar, dosya yolu ve içeriği) terminale basılmadan önce kaçış dizilerinden temizlenir.
 - Çıkış kodu: `0` başarı, `1` hata (çakışmalı birleştirme dahil), `2` yanlış kullanım.
+
+### Git köprüsü (and://)
+
+DeltaX ile Git aynı geçmiş üzerinde çalışabilir. Bunları üç komut bağlar:
+
+- **İçe aktarma:** `deltax and-ice-aktar <git-klasörü>` (`import-and`), mevcut bir Git deposunun kayıtlarını,
+  dallarını ve etiketlerini açık projeye getirir. Deponun etkin dalı projenin etkin dalı olur ve çalışma klasörü
+  güncellenir (kaydedilmemiş değişiklikleri ezecekse güncellenmez). Sonra yeniden çalıştırılırsa dallar Git'teki
+  yeni kayıtlara ileri taşınır. Projede zaten olan bir dal yalnızca
+  ileri taşınır: projedeki dalda Git dalının içermediği kayıtlar varsa içe aktarma durur ve **hiçbir şey
+  değişmez** (hata, dalların adını söyler). Projede zaten olan bir etiket korunur.
+- **Dışa aktarma:** `deltax and-disa-aktar <klasör> [--ciplak]` (`export-and [--bare]`), projenin bütün
+  geçmişini, dallarını ve etiketlerini yeni bir Git deposuna yazar. Klasör boş olmalı ya da henüz olmamalı;
+  `--ciplak` çıplak (bare) depo oluşturur (ör. bir sunucuda barındırmak için), yoksa etkin dal çıkarılır.
+- **Canlı uzak:** `deltax and-uzak` (`and-remote`), projenin adresini yazar: `and://<grup>/<proje>`.
+  `deltax and-uzak kur [klasör]` (`and-remote install`), `git-remote-and` dosyasını (eklentinin bir kopyası)
+  klasöre kurar, varsayılan klasör eklentinin kendi klasörüdür. O klasör `PATH` içindeyse Git'in kendisi
+  projeyle çalışır:
+
+```bash
+deltax and-uzak kur ~/bin            # bir kez
+git clone and://<grup>/<proje>       # adres: deltax and-uzak
+git pull                             # projenin yeni kayıtlarını getirir
+git push                             # kayıtlarını DeltaX projesine yazar
+```
+
+Köprü nasıl davranır:
+
+- **Bu bilgisayardaki** DeltaX deposunda çalışır (AND'ın veri klasörü ya da `AND_DATA_DIR`). Ağa çıkmaz:
+  grupla paylaşmak yine AND'ın içinde DeltaX'ten yapılır.
+- `git push`, bir DeltaX dalından kayıt düşürecekse reddedilir: projede henüz çekmediğin kayıtlar varsa
+  `fetch first`, dalın gerideyse `non-fast-forward`. `git pull` yapıp yeniden gönder. `git push --force` dalı
+  bilerek ezer; var olan bir etiketi taşımanın da tek yolu budur.
+- Git'ten gelen kayıtlar `deltax kaydet` gibi AND kimliğinle imzalanır (AND açık, Ayarlar'da harici bağlantı
+  açık). Grup yalnızca imzalı kayıt kabul ediyorsa ve imzalanamıyorsa push ya da içe aktarma reddedilir ve
+  hiçbir dal değişmez.
+- Taşınmayanlar: Git imzaları (GPG/SSH) ve imzalı etiketlerin imzaları, e-posta adresleri (DeltaX yazarın
+  adını tutar; dışa aktarmada adres `<Peer ID>@and.local` olur), alt modüller, çalıştırılabilirlik izni ve
+  sembolik bağlantılar (bağlantı, hedefini içeren bir dosya olur). Güvenli olmayan yollar (`..`, mutlak
+  yollar) atlanır.
 
 ---
 
@@ -462,6 +505,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `klasor.go` | Projeyi kullanıcının seçtiği klasöre bağlama ve klasör denetimi |
 | `editor.go` | Gömülü dosya listeleme/okuma/yazma/silme |
 | `export.go` | Projeyi `.zip` olarak dışa aktarma |
+| `and_kopru.go` | Git köprüsü: Git deposunu içe aktarma, Git'e dışa aktarma, `and://` adresi ve `git-remote-and` uzak yardımcısı (clone, fetch, pull, push) |
 | `ceviri.go` | Eklentinin metinlerinin çevirilerini (`ceviri.json`) gömer; arayüz AND'ın dilinde açılır |
 
 ---

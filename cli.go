@@ -138,6 +138,9 @@ func init() {
 		{adlar: []string{"uzaklar", "remotes"}, aciklama: dil.K("üyelerden gelen uçları ve yeni kayıt sayılarını gösterir"), calistir: cliUzaklar},
 		{adlar: []string{"sikistir", "gc"}, aciklama: dil.K("depodaki sıkıştırılmamış (eski) nesneleri sıkıştırır"), calistir: cliSikistir},
 		{adlar: []string{"dogrula", "fsck"}, aciklama: dil.K("deponun bütünlüğünü denetler: bozuk ya da eksik nesneleri bulur"), calistir: cliDogrula},
+		{adlar: []string{"and-ice-aktar", "import-and"}, kullanim: dil.K("<klasör>"), aciklama: dil.K("mevcut bir Git deposunun tüm geçmişini, dallarını ve etiketlerini bu DeltaX projesine aktarır"), calistir: cliAndIceAktar},
+		{adlar: []string{"and-disa-aktar", "export-and"}, kullanim: dil.K("<klasör> [--ciplak]"), aciklama: dil.K("bu DeltaX projesinin tüm geçmişini, dallarını ve etiketlerini yeni bir Git deposuna dışa aktarır"), calistir: cliAndDisaAktar},
+		{adlar: []string{"and-uzak", "and-remote"}, kullanim: dil.K("[adres] ya da kur [klasör]"), aciklama: dil.K("bu projenin and:// uzak adresini gösterir ya da git-remote-and köprüsünü kurar"), projesiz: true, calistir: cliAndUzak},
 		{adlar: []string{"projeler", "projects"}, aciklama: dil.K("bu bilgisayardaki DeltaX projelerini ve klasörlerini listeler"), projesiz: true, calistir: cliProjeler},
 		{adlar: []string{"yardim", "help"}, kullanim: dil.K("[komut]"), aciklama: dil.K("bu yardımı gösterir"), projesiz: true, calistir: cliYardim},
 	}
@@ -1491,4 +1494,83 @@ func cliDogrula(o *cliOturum, args []string) error {
 	}
 	o.yaz(dil.F("%d sorun bulundu; eksik nesneler bir üyeden yeniden çekilerek tamamlanabilir.", len(sonuc.sorunlar)))
 	return errSessiz
+}
+
+func cliAndIceAktar(o *cliOturum, args []string) error {
+	if len(args) != 1 {
+		return kullanimHatasi{}
+	}
+	kaynak := args[0]
+	if !filepath.IsAbs(kaynak) {
+		kaynak = filepath.Join(o.cwd, kaynak)
+	}
+	ozet, err := andIceAktar(o.dataDir, o.p.ID, kaynak)
+	if err != nil {
+		return err
+	}
+	o.yaz(o.boya(renkYesil, dil.F("Git geçmişi DeltaX'e aktarıldı: %d kayıt, %d dal, %d etiket (etkin dal: %s).", ozet.KayitSayisi, ozet.DalSayisi, ozet.EtiketSayisi, safe(ozet.AktifDal))))
+	return nil
+}
+
+func cliAndDisaAktar(o *cliOturum, args []string) error {
+	sec, kalan, err := secenekleriAyir(args, nil, []string{"--ciplak", "--bare"})
+	if err != nil {
+		return err
+	}
+	if len(kalan) != 1 {
+		return kullanimHatasi{}
+	}
+	hedef := kalan[0]
+	if !filepath.IsAbs(hedef) {
+		hedef = filepath.Join(o.cwd, hedef)
+	}
+	_, ciplak := ilkVar(sec, "--ciplak", "--bare")
+	ozet, err := andDisaAktar(o.dataDir, o.p.ID, hedef, ciplak)
+	if err != nil {
+		return err
+	}
+	o.yaz(o.boya(renkYesil, dil.F("DeltaX projesi Git deposuna dışa aktarıldı (%s): %d kayıt, %d dal, %d etiket.", safe(hedef), ozet.KayitSayisi, ozet.DalSayisi, ozet.EtiketSayisi)))
+	return nil
+}
+
+func cliAndUzak(o *cliOturum, args []string) error {
+	alt := "adres"
+	if len(args) > 0 {
+		alt = args[0]
+	}
+	switch alt {
+	case "adres", "url":
+		if len(args) > 1 {
+			return kullanimHatasi{}
+		}
+		p, err := cliProjeBul(o.cliOrtam)
+		if err != nil {
+			return err
+		}
+		g, _ := grupOku(o.dataDir, p.GrupID)
+		adres := andProjeURL(g, p)
+		o.yaz(o.boya(renkSari, safe(adres)))
+		o.yaz(dil.F("Klonlamak için: git clone %s", safe(adres)))
+		return nil
+	case "kur", "install":
+		if len(args) > 2 {
+			return kullanimHatasi{}
+		}
+		hedefDir := ""
+		if len(args) == 2 {
+			hedefDir = args[1]
+			if !filepath.IsAbs(hedefDir) {
+				hedefDir = filepath.Join(o.cwd, hedefDir)
+			}
+		}
+		yol, err := gitRemoteAndKur(hedefDir)
+		if err != nil {
+			return err
+		}
+		o.yaz(o.boya(renkYesil, dil.F("git-remote-and köprüsü kuruldu: %s", safe(yol))))
+		o.yaz(dil.T("Bu klasör PATH içindeyse 'git clone and://<grup>/<proje>' doğrudan çalışır."))
+		return nil
+	default:
+		return kullanimHatasi{}
+	}
 }
