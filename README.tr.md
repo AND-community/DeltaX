@@ -119,6 +119,30 @@ geçmiş değişmez, onay ister); `t` (**Etiketle**) kayda bir etiket (ör. `v1.
 **Farklar** uzun dosyalarda yalnızca değişen yerleri ve çevresindeki üç satırı gösterir; aradaki
 değişmeyen bölümler "⋯ 42 satır aynı" olarak katlanır. Üstte eklenen ve silinen satır sayısı yazar.
 
+### Zengin proje sayfası (masaüstü)
+
+AND masaüstünde (arayüz protokolü 4 ve sonrası) proje, kod barındırma sitelerindeki gibi düzenlenmiş
+zengin bir sayfa olarak açılır: grup ve proje adı, kopyalama düğmesiyle projenin `and://` adresi ve
+**Kod**, **Değişiklikler**, **Geçmiş**, **Sorunlar**, **Çekme İstekleri**, **Sürümler**, **Etkinlik**
+ve **Ayarlar** sekmeleri (sekmelerde değişiklik, açık sorun ve istek, sürüm sayısı görünür).
+
+- **Kod**: dal ya da etiket seç, klasörlerde gez; her girdiyi son değiştiren kaydı ve klasörün
+  Markdown olarak çizilmiş README'sini gör. Dosya satır numaraları ve sözdizimi renklendirmesiyle açılır
+  (Go, JavaScript/TypeScript, Python, Rust, C/C++, C#, Java, Kotlin, Swift, PHP, Ruby, Lua, Dart,
+  kabuk, PowerShell, SQL, HTML, CSS, JSON, YAML, TOML, Markdown ve daha fazlası).
+- **Geçmiş**: bütün dalların ve etiketlerin grafiği (en yeni 400 kayıt; imzalı kayıtlar işaretli) ve
+  bir kaydın mesajı, imzası, önceki kayıtları ve değiştirdiği dosyalar. Dosya farkı yan yana ya da
+  birleşik gösterilir; uzun değişmeyen bölümler katlanır.
+- **Etkinlik**: son bir yılın günlük kayıt ısı haritası, katkıda bulunanlar ve son etkinlik.
+- **Ayarlar**: projenin adresi ve git ile nasıl klonlanacağı (bkz. Git köprüsü).
+- **Değişiklikler**, **Sorunlar**, **Çekme İstekleri** ve **Sürümler** şimdilik klasik görünümde açılır.
+
+Araç çubuğundaki **Klasik görünüm** düğmesi projeyi AND'ın bileşenlerine geçirir (**Zengin görünüm**
+geri döner); menüler, diyaloglar ve öbür ekranlar hep AND'ın bileşenleriyle kalır. Sayfa AND'ın
+korumalı alanında çalışır: ağa erişemez, projeyi yalnızca DeltaX üzerinden okur. Dosyaları eklentiye
+gömülüdür ve DeltaX açılırken eklentinin yanına, `assets/ui` klasörüne yazılır (oradaki, DeltaX'in
+yazmadığı bir klasöre — ör. bir geliştirme kopyası — dokunulmaz).
+
 ### İmzalı kayıtlar
 
 Her kayıt, yazarının AND kimliğiyle imzalanır: kayıt, yazarın Peer ID'sini ve kaydın içeriğinin imzasını taşır. İmzayı AND atar (`sign` izni); AND veriyi bir alan ayırıcıyla sardığı için bu imza AND'ın kendi mesajlarının (forum, sohbet, moderasyon) yerine geçemez. Doğrulamak için anahtar dağıtmak gerekmez: Peer ID, yazarın açık anahtarını içerir. Günlük'te ve kaydın ayrıntısında imza durumu görünür:
@@ -462,15 +486,18 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.2.0",
+  "version":     "2.3.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
+  "category":    "development",
+  "ui":          1,
+  "web_ui":      "index.html",
   "requires":    []
 }
 ```
 
-İlk açılışta `dm` (grup mesajları), `file` (proje paketleri) ve `sign` (kayıtları kimliğinle imzalama) izinlerini ister.
+İlk açılışta `dm` (grup mesajları), `file` (proje paketleri) ve `sign` (kayıtları kimliğinle imzalama) izinlerini ister. `ui`, AND masaüstünün DeltaX'i bileşenleriyle açmasını sağlar; `web_ui` zengin proje sayfasıdır (bkz. Zengin proje sayfası).
 
 ---
 
@@ -507,6 +534,10 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `export.go` | Projeyi `.zip` olarak dışa aktarma |
 | `and_kopru.go` | Git köprüsü: Git deposunu içe aktarma, Git'e dışa aktarma, `and://` adresi ve `git-remote-and` uzak yardımcısı (clone, fetch, pull, push) |
 | `ceviri.go` | Eklentinin metinlerinin çevirilerini (`ceviri.json`) gömer; arayüz AND'ın dilinde açılır |
+| `webui.go` | Zengin proje sayfası: `assets/ui`'nin gömülmesi ve yazılması, sayfanın ne zaman gösterileceği, klasik/zengin görünüm geçişi, sayfayla mesajlaşma |
+| `webui_veri.go` | Sayfanın salt okunur istekleri: klasör içeriği, dosya, dal grafiği, kayıt, fark, etkinlik |
+| `webui_metin.go` | Sayfanın AND'ın dilindeki metinleri (çoğul biçimleriyle) |
+| `assets/ui/` | Sayfanın kendisi: `index.html`, `app.js` (sekmeler), `vurgu.js` (sözdizimi renklendirme), `md.js` (Markdown), `app.css` |
 
 ---
 
@@ -514,6 +545,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.3.0 | Masaüstünde kod barındırma siteleri gibi düzenlenmiş zengin proje sayfası: Kod (sözdizimi renklendirme, README), Geçmiş (dal grafiği, yan yana fark), Etkinlik (yıllık ısı haritası) ve Ayarlar (`and://` adresi, git ile klonlama); klasik görünüme geçiş. Masaüstünde kayıt, dal değişimi ya da çekmeden sonra proje özeti tazelenir |
 | 2.2.0 | "düzeltir #no" diyen kayıt mesajı sorunu kapatır; yeni sorun, istek ve sürümler için bildirimler ve "yeni" sayaçları; kodda arama (`deltax ara`, kod gezgininde `/`, masaüstünde arama kutusu); isteklerde satıra yorum; süzgeçli etiketler ve atananlar; masaüstünde dal günlüğü, grafik, kayıt uygulama ve satır geçmişi; imzasız kayıt ve olayları reddeden grup kuralı. Masaüstünde Markdown (README, sorun ve istek metinleri, yorumlar, sürüm notları). Alt klasörlerdeki `.gitignore` dosyaları okunur; kayıtlı bir dosya bir yok sayma kuralına uysa da izlenir (`deltax izlemeyi-birak` izlemeyi bırakır). Düzeltmeler: gömülü düzenleyiciler artık dosyayı değiştirmez (terminal düzenleyicisi sekmeleri boşluğa çeviriyor, CRLF satır sonlarını ikiye katlıyor, 10 000 satırdan sonrasını kesiyor ve 99 satırdan uzun dosyaya satır ekleyemiyordu; masaüstü düzenleyicisi CRLF dosyayı LF kaydediyor, ikili dosyayı bozabiliyordu); imzasız istek onaylanamaz (açan kendi isteğini onaylayabiliyordu); imzalar libp2p'siz doğrulanır (eklenti yaklaşık 6,5 MB küçüldü) |
 | 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`), kod gezgini (herhangi bir dal, etiket ya da kayıt, girdi başına son kayıt, README; `deltax agac`, `deltax goster kayıt:yol`), sürümler (etiket + önceki sürümden bu yana kayıtlardan oluşan notlar, kaynak kodu .zip; `deltax surum`, `deltax arsiv`) ve etkinlik sayfası (katkıda bulunanlar, haftalık kayıtlar, son etkinlik; `deltax etkinlik`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |
 | 2.0.0 | git gibi: proje kullanıcının kendi klasöründe çalışır (`.gitignore` okunur, dal geçişi izlenmeyen dosyalara dokunmaz); `deltax` komut satırı (durum, fark, kaydet, günlük, dal, geçiş, birleştirme, etiket, saklama, satır geçmişi, kayıt uygulama, tersine çevirme, sıkıştırma, doğrulama); satır düzeyinde üç yönlü birleştirme (diff3), iptal ve uzaktakini alma; Myers farkı (2000 satır sınırı kalktı, ikili dosya tespiti); seçerek kaydetme, etiketler, son kaydı düzeltme, günlük grafiği; kayıtlar yazarın AND kimliğiyle imzalanır (`sign` izni, AND API 3); nesneler sıkıştırılır, durum değişmeyen dosyaları yeniden okumaz |

@@ -69,13 +69,15 @@ func describeErr(err error) string {
 var manifest = pluginapi.Manifest{
 	Name:        "DeltaX",
 	Label:       "DeltaX",
-	Version:     "2.2.0",
+	Version:     "2.3.0",
 	Description: "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
 	Author:      "AND",
 	Permissions: []string{pluginapi.IzinDM, pluginapi.IzinDosya, pluginapi.IzinImza},
 	// UI: AND masaüstünde terminal yerine AND'ın bileşenleriyle açılır (bkz.
 	// arayuz.go).
 	UI: arayuz.Surum,
+	// WebUI: proje görünümünün zengin sayfası (bkz. webui.go).
+	WebUI: "index.html",
 }
 
 func main() {
@@ -132,7 +134,9 @@ func main() {
 
 	m := newModel(client, identity, dataDir)
 	if arayuz.Etkin() {
-		// AND masaüstü: ekran AND'ın bileşenleriyle çizilir (bkz. arayuz.go).
+		// AND masaüstü: ekran AND'ın bileşenleriyle çizilir (bkz. arayuz.go);
+		// proje görünümünün zengin sayfası exe'nin yanına çıkarılır (webui.go).
+		m.web.kok = eklentiKlasoru()
 		if err := arayuz.Calistir(m); err != nil {
 			fmt.Fprintln(os.Stderr, "DeltaX:", err)
 			os.Exit(1)

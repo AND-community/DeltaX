@@ -164,13 +164,13 @@ func (m model) projeAraclari() []arayuz.Oge {
 		}
 		araclar = append(araclar, arayuz.Secim("dal", "", p.AktifDal, secenekler, arayuz.Aninda, arayuz.DevreDisiIse(m.pending)))
 	}
-	return append(araclar,
+	return append(append(araclar,
 		arayuz.Dugme("gonder", dil.T("Gönder"), arayuz.IleIkon("gonder"), arayuz.DevreDisiIse(m.pending)),
 		arayuz.Dugme("cek", dil.T("Çek"), arayuz.IleIkon("asagi"), arayuz.DevreDisiIse(m.pending)),
 		arayuz.Dugme("disaAktar", dil.T("Dışa aktar"), arayuz.Hayalet, arayuz.IleIkon("belge")),
 		arayuz.Dugme("klasoruAc", dil.T("Klasörü aç"), arayuz.Hayalet, arayuz.IleIkon("dis")),
 		arayuz.Dugme("klasoruDegistir", dil.T("Klasörü değiştir"), arayuz.Hayalet, arayuz.IleIkon("ayarlar"), arayuz.DevreDisiIse(m.pending)),
-	)
+	), m.gorunumDugmesi()...)
 }
 
 // ozetSatiri, projenin üst satırıdır: etkin dal, son kayıt, bekleyen

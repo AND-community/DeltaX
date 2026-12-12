@@ -44,16 +44,22 @@ type Etkinlik struct {
 	Sinirli     bool // kayıt sınırına ulaşıldı: sayılar en yeni kayıtlarındır
 	Katkilar    []Katki
 	Haftalar    []HaftaEtkinligi // eskiden yeniye
-	Akis        []AkisGirdisi    // yeniden eskiye
-	Dal, Etiket int
-	AcikSorun   int
-	AcikIstek   int
-	Surum       int
+	// GunBaslangic ve Gunler: etkinlikGunHaftasi haftalık günlük kayıt
+	// sayıları (ısı haritası); Gunler[i], GunBaslangic'tan i gün sonrasıdır
+	// (bugüne kadar).
+	GunBaslangic time.Time
+	Gunler       []int
+	Akis         []AkisGirdisi // yeniden eskiye
+	Dal, Etiket  int
+	AcikSorun    int
+	AcikIstek    int
+	Surum        int
 }
 
 const (
 	etkinlikKayitSiniri = 3000
 	etkinlikHaftaSayisi = 12
+	etkinlikGunHaftasi  = 53
 	etkinlikAkisSiniri  = 40
 )
 
@@ -62,6 +68,15 @@ func haftaBasi(t time.Time) time.Time {
 	t = t.Local()
 	gun := (int(t.Weekday()) + 6) % 7 // pazartesi 0
 	return time.Date(t.Year(), t.Month(), t.Day()-gun, 0, 0, 0, 0, time.Local)
+}
+
+// gunNo, t'nin (yerel saatle) bas gününden kaç gün sonra olduğudur; yaz
+// saati geçişlerinde de tam gün sayar.
+func gunNo(bas, t time.Time) int {
+	t = t.Local()
+	a := time.Date(bas.Year(), bas.Month(), bas.Day(), 0, 0, 0, 0, time.UTC)
+	b := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	return int(b.Sub(a).Hours() / 24)
 }
 
 // etkinlikHesapla, projenin etkinliğini bütün dallardaki kayıtlardan ve
@@ -103,6 +118,9 @@ func etkinlikHesapla(dataDir string, p Proje, g Grup, simdi time.Time) Etkinlik 
 	for i := range etkinlikHaftaSayisi {
 		e.Haftalar = append(e.Haftalar, HaftaEtkinligi{Baslangic: ilkHafta.AddDate(0, 0, 7*i)})
 	}
+	e.GunBaslangic = haftaBasi(simdi).AddDate(0, 0, -7*(etkinlikGunHaftasi-1))
+	bugun := gunNo(e.GunBaslangic, simdi)
+	e.Gunler = make([]int, bugun+1)
 	agaclar := map[string]map[string]AgacGirdi{}
 	agac := func(kayit string) map[string]AgacGirdi {
 		c, err := commitOku(dataDir, p.ID, kayit)
@@ -147,6 +165,9 @@ func etkinlikHesapla(dataDir string, p Proje, g Grup, simdi time.Time) Etkinlik 
 				once = agac(c.Ebeveynler[0])
 			}
 			kt.Dosya += len(agacFarki(once, agac(k.Hash)))
+		}
+		if g := gunNo(e.GunBaslangic, c.TS); g >= 0 && g < len(e.Gunler) {
+			e.Gunler[g]++
 		}
 		if hafta := haftaBasi(c.TS); !hafta.Before(ilkHafta) {
 			if i := int(hafta.Sub(ilkHafta).Hours()/24+0.5) / 7; i >= 0 && i < len(e.Haftalar) {

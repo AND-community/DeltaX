@@ -14,7 +14,7 @@ import (
 // (üye, grup ve kayıt adları) özel addır.
 func TestGorunum_HerDilde(t *testing.T) {
 	denetci := diltest.YeniDenetci(t,
-		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya"}, append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...)...),
+		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Proje Ekibi"}, append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...)...),
 		diltest.Oku(t, "ceviri.json", ceviriVerisi))
 	diltest.HerDilde(t, func(kod string) {
 		for _, boyut := range [][2]int{{80, 24}, {140, 40}} {

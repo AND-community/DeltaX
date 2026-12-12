@@ -66,6 +66,7 @@ func (m model) Arayuz() arayuz.Ekran {
 		govde = arayuz.Bolunmus(arayuz.Yigin(sol...), arayuz.Yigin(sag...))
 		e.Durum = safe(m.identity.Name)
 	}
+	e.WebGizle = !m.webGoster()
 	e.Diyalog = m.diyalogu()
 	if bildirim := m.bildirimOgesi(); bildirim != nil {
 		if e.Diyalog != nil && m.isErr {

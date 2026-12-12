@@ -235,7 +235,9 @@ type disaAktarSonucu struct {
 // projeOzeti, proje panelinin üst kartıdır: aktif dalın son kaydı,
 // çalışma klasörünün durumu ve her uzak uçta yerelde olmayan kayıt sayısı.
 type projeOzeti struct {
-	projeID  string
+	projeID string
+	// bas, özetin hesaplandığı etkin dal ucudur (bkz. projeOzetiGeldi).
+	bas      string
 	son      *LogGirdisi
 	durum    DurumSonucu
 	uzakYeni map[string]int
@@ -405,6 +407,10 @@ type model struct {
 	// arayuzKipi: DeltaX AND masaüstünde arayüz kipinde çalışıyor (bkz.
 	// arayuz.go); AND'ın merhaba mesajıyla açılır.
 	arayuzKipi bool
+	// arayuzSurum: AND'ın merhabada bildirdiği arayüz protokolü sürümü.
+	arayuzSurum int
+	// web: zengin proje sayfasının (Web UI) durumu (bkz. webui.go).
+	web webDurumu
 	// sonSekme: arayüzde proje görünümünün son açılan sekmesi (ekDurum,
 	// ekGunluk…); proje yeniden açılınca ya da bir işlemden sonra o açılır.
 	sonSekme ekran
@@ -715,7 +721,7 @@ func projeOzetiCmd(dataDir string, p Proje, calismaDir string) tea.Cmd {
 		uzaklar[k] = v
 	}
 	return func() tea.Msg {
-		oz := projeOzeti{projeID: p.ID, uzakYeni: map[string]int{}}
+		oz := projeOzeti{projeID: p.ID, bas: head, uzakYeni: map[string]int{}}
 		headTree, err := headTreeOf(dataDir, p.ID, head)
 		if err != nil {
 			oz.hata = describeErr(err)

@@ -24,6 +24,16 @@ import (
 // sayılar ve son kayıtlar güncellenir. Böylece her alt ekranın dönüş yolu
 // bunu ayrı ayrı hatırlamak zorunda kalmaz.
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	sonuc, cmd := m.ekranGuncelle(msg)
+	if y, ok := sonuc.(model); ok && y.arayuzKipi {
+		return y.webIlet(cmd)
+	}
+	return sonuc, cmd
+}
+
+// ekranGuncelle, mesajı işler ve yeni girilen ekranın özetini tazeler (bkz.
+// Update).
+func (m model) ekranGuncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	onceki := m.ekran
 	sonuc, cmd := m.guncelle(msg)
 	yeni, ok := sonuc.(model)
@@ -134,9 +144,11 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		return m.tusaBasildi(msg)
 	case arayuz.Merhaba:
-		m.arayuzKipi = true
-		m.gruplar = gruplariListele(m.dataDir)
-		return m, nil
+		return m.merhabaGeldi(msg)
+	case webUIKurulduMsg:
+		return m.webUIKuruldu(msg)
+	case arayuz.WebMesaj:
+		return m.webMesajGeldi(msg.Veri)
 	case arayuz.Olay:
 		return m.olayIsle(msg)
 	case arayuz.Gorunurluk:
@@ -470,6 +482,11 @@ func degisiklikListesi(d DurumSonucu) []DosyaDegisikligi {
 func (m model) projeOzetiGeldi(msg projeOzetiSonucu) (tea.Model, tea.Cmd) {
 	if m.aktifProje == nil || msg.ozet.projeID != m.aktifProje.ID {
 		return m, nil
+	}
+	if p := m.aktifProje; msg.ozet.bas != p.Dallar[p.AktifDal] {
+		// Hesaplanırken dalın ucu değişti (kayıt, dal değişimi, çekme): bu
+		// özet eskidir; yenisinden sonra gelip onu ezmesin, yeniden hesaplansın.
+		return m, projeOzetiCmd(m.dataDir, *p, m.calismaDir())
 	}
 	oz := msg.ozet
 	m.ozet = &oz

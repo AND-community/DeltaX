@@ -132,6 +132,30 @@ change (git revert — the history is not rewritten; asks for confirmation); `t`
 in between are folded as "⋯ 42 lines unchanged". The numbers of added and deleted lines are shown at
 the top.
 
+### Rich project page (desktop)
+
+On AND's desktop (UI protocol 4 or later) a project opens as a rich page laid out like a
+code-hosting site: the group and project name, the project's `and://` address with a copy button, and
+the tabs **Code**, **Changes**, **History**, **Issues**, **Pull requests**, **Releases**, **Activity**
+and **Settings** (the tabs show the number of changes, open issues and pull requests, and releases).
+
+- **Code**: pick a branch or tag, walk the folders, see the last commit that changed each entry and
+  the folder's README rendered as Markdown. A file opens with line numbers and syntax highlighting
+  (Go, JavaScript/TypeScript, Python, Rust, C/C++, C#, Java, Kotlin, Swift, PHP, Ruby, Lua, Dart,
+  shell, PowerShell, SQL, HTML, CSS, JSON, YAML, TOML, Markdown and more).
+- **History**: the graph of every branch and tag (the newest 400 commits; signed commits are marked)
+  and, for a commit, its message, signature, parents and changed files. A file's diff is shown side
+  by side or unified, with long unchanged stretches folded.
+- **Activity**: a heatmap of commits per day over the last year, the contributors and recent activity.
+- **Settings**: the project's address and how to clone it with git (see Git bridge).
+- **Changes**, **Issues**, **Pull requests** and **Releases** open in the classic view for now.
+
+The **Classic view** button in the toolbar switches the project to AND's components (**Rich view**
+switches back); menus, dialogs and the other screens always use AND's components. The page runs in
+AND's sandbox: it has no network access and reads the project only through DeltaX. Its files are
+embedded in the plugin and written next to it, to `assets/ui`, when DeltaX starts (a folder there
+that DeltaX didn't write, e.g. a development copy, is left alone).
+
 ### Signed commits
 
 Every commit is signed with its author's AND identity: it carries the author's Peer ID and a signature
@@ -554,17 +578,21 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.2.0",
+  "version":     "2.3.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
+  "category":    "development",
+  "ui":          1,
+  "web_ui":      "index.html",
   "requires":    []
 }
 ```
 
 It asks for the `dm` (group messages), `file` (project packets) and `sign` (signing commits with your identity) permissions the first time it is
 opened. (The description in the manifest is in Turkish; AND shows it translated in the other
-interface languages.)
+interface languages.) `ui` lets AND's desktop open DeltaX with its components; `web_ui` is the rich
+project page (see Rich project page).
 
 ---
 
@@ -601,6 +629,10 @@ Source code: [this repository](.)
 | `export.go` | Exporting a project as a `.zip` |
 | `and_kopru.go` | Git bridge: importing a Git repository, exporting to Git, the `and://` address and the `git-remote-and` remote helper (clone, fetch, pull, push) |
 | `ceviri.go` | Embeds the translations of the plugin's texts (`ceviri.json`); the interface opens in AND's language |
+| `webui.go` | The rich project page: embedding and writing out `assets/ui`, when the page is shown, the classic/rich view switch, messages with the page |
+| `webui_veri.go` | The page's read-only requests: folder listing, file, branch graph, commit, diff, activity |
+| `webui_metin.go` | The page's texts in AND's language (with plural forms) |
+| `assets/ui/` | The page itself: `index.html`, `app.js` (tabs), `vurgu.js` (syntax highlighting), `md.js` (Markdown), `app.css` |
 
 ---
 
@@ -608,6 +640,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.3.0 | Rich project page on the desktop, laid out like a code-hosting site: Code (syntax highlighting, README), History (branch graph, side-by-side diff), Activity (yearly heatmap) and Settings (`and://` address, cloning with git); a switch back to the classic view. The project summary is refreshed after a commit, branch switch or pull on the desktop |
 | 2.2.0 | A commit message that says "fixes #no" closes the issue; notifications and "new" counters for new issues, pull requests and releases; code search (`deltax ara`, `/` in the code browser, the search box on the desktop); line comments on pull requests; labels and assignees with filters; branch log, graph, cherry-pick and blame on the desktop; a per-group rule that rejects unsigned commits and events. Markdown on the desktop (README, issue and pull request texts, comments, release notes). `.gitignore` files in subfolders are read, and a committed file stays tracked even if it matches an ignore rule (`deltax izlemeyi-birak` stops tracking it). Fixes: the built-in editors no longer change files (the terminal editor turned tabs into spaces, doubled CRLF line breaks, cut files over 10,000 lines and couldn't add lines to files over 99 lines; the desktop editor saved CRLF files as LF and could corrupt binary files); an unsigned pull request can't be approved (its author could approve it); signatures are verified without libp2p (the plugin is about 6.5 MB smaller) |
 | 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`), a code browser (any branch, tag or commit, last commit per entry, README; `deltax agac`, `deltax goster commit:path`), releases (tag + notes generated from the commits since the previous release, source code .zip; `deltax surum`, `deltax arsiv`) and an activity page (contributors, weekly commits, recent activity; `deltax etkinlik`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |
 | 2.0.0 | Like git: a project works in your own folder (`.gitignore` is read, switching branches leaves untracked files alone); the `deltax` command line (status, diff, commit, log, branch, switch, merge, tag, stash, blame, cherry-pick, revert, gc, fsck); line-level three-way merge (diff3), abort and take-remote; Myers diff (2000-line limit gone, binary detection); staging, tags, amend, log graph; commits are signed with the author's AND identity (`sign` permission, AND API 3); objects are compressed, status doesn't re-read unchanged files |

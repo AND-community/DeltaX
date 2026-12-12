@@ -183,6 +183,9 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		return m.sekmeyiAc(m.sonSekme)
 	case "dal":
 		return m.dalDegistirmeyiSor(o.Deger), nil
+	case "gorunum":
+		m.web.klasik = !m.web.klasik
+		return m, nil
 
 	// Değişiklikler
 	case "degisiklikler", "geriAl", "uzaktakiniAl", "hazirla", "hazirliktanCikar":
