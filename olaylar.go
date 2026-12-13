@@ -165,6 +165,9 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	if y, c, islendi := m.dalKorumaOlayi(o); islendi {
 		return y, c
 	}
+	if y, c, islendi := m.cakismaOlayi(o); islendi {
+		return y, c
+	}
 	if y, c, islendi := m.konuEtiketOlayi(o); islendi {
 		return y, c
 	}

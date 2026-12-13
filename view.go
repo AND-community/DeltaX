@@ -143,6 +143,8 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewDalKoruma(w)
 	case ekIstekYontem:
 		return m.viewIstekYontem(w)
+	case ekCakisma:
+		return m.viewCakisma(w)
 	case ekDiff:
 		return m.viewDiff()
 	case ekGonderSecim:
@@ -210,6 +212,7 @@ var ekranAdlari = map[ekran][]string{
 	ekGezginSonuc:     {dil.K("Kod"), dil.K("Arama sonuçları")},
 	ekIstekSatirYorum: {dil.K("İstekler"), dil.K("Satıra yorum")},
 	ekIstekYontem:     {dil.K("İstekler"), dil.K("Birleştirme yöntemi")},
+	ekCakisma:         {dil.K("Değişiklikler"), dil.K("Çakışmalar")},
 	ekKonuEtiket:      {dil.K("Sorunlar"), dil.K("Etiketler")},
 	ekGrafik:          {dil.K("Günlük"), dil.K("Grafik")},
 	ekDalKoruma:       {dil.K("Dallar"), dil.K("Koruma")},
@@ -221,7 +224,7 @@ func projeEkraniMi(e ekran) bool {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
 		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
-		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik, ekDalKoruma, ekIstekYontem:
+		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik, ekDalKoruma, ekIstekYontem, ekCakisma:
 		return true
 	}
 	return false
@@ -829,7 +832,7 @@ func (m model) viewDurum(w int) (string, []ui.Hint) {
 	b.WriteString(pencereli(satirlar, m.durumIdx, m.govdeYuksekligi()-ust) + "\n")
 	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("fark")), ui.H(dil.T("boşluk"), dil.T("hazırla")), ui.H("g", dil.T("geri al")), ui.H("c", dil.T("kaydet")), ui.H("s", dil.T("sakla"))}
 	if m.birlesme.var_ {
-		ipuclari = append(ipuclari, ui.H("u", dil.T("uzaktakini al")), ui.H("a", dil.T("iptal")))
+		ipuclari = append(ipuclari, ui.H("z", dil.T("çöz")), ui.H("u", dil.T("uzaktakini al")), ui.H("a", dil.T("iptal")))
 	}
 	return b.String(), append(ipuclari, ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri")))
 }

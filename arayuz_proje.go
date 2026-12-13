@@ -41,7 +41,7 @@ var projeSekmeleri = []struct {
 // sekmesi, proje görünümünde açık olan sekmenin kodudur.
 func (m model) sekmesi(e ekran) string {
 	switch e {
-	case ekDurum, ekCommitMesaj:
+	case ekDurum, ekCommitMesaj, ekCakisma:
 		return "degisiklikler"
 	case ekGunluk, ekKayit, ekEtiketOlustur, ekGrafik:
 		return "gecmis"
@@ -240,6 +240,9 @@ func (m model) projeGorunumu(arka ekran) arayuz.Oge {
 }
 
 func (m model) degisikliklerSekmesi(arka ekran) arayuz.Oge {
+	if arka == ekCakisma {
+		return m.cakismaGorunumu()
+	}
 	liste := degisiklikListesi(m.durum)
 	secili := ""
 	if arka == ekDiff && m.diffGeri == ekDurum {
@@ -260,6 +263,9 @@ func (m model) degisikliklerSekmesi(arka ekran) arayuz.Oge {
 		if m.birlesme.var_ && slices.Contains(m.birlesme.catismalar, d.Yol) {
 			if slices.Contains(m.birlesme.isaretli, d.Yol) {
 				oge.Rozetler = append(oge.Rozetler, arayuz.Rozet{Metin: dil.T("çakışma"), Renk: "hata"})
+			}
+			if slices.Contains(m.birlesme.isaretli, d.Yol) {
+				oge.Dugmeler = append(oge.Dugmeler, arayuz.Dugme("cakismaCoz", dil.T("Çöz"), arayuz.IleIkon("kod")))
 			}
 			oge.Dugmeler = append(oge.Dugmeler, arayuz.Dugme("uzaktakiniAl", dil.T("Uzaktakini al"), arayuz.Hayalet))
 		}

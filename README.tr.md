@@ -93,7 +93,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 
 | Tuş | İşlem | Açıklama |
 |-----|-------|----------|
-| `d` | Değişiklikler | Kaydedilmemiş dosyalar; `enter` farkı gösterir, `g` değişikliği geri alır (dosya son kayıttaki hâline döner, yeni dosya silinir; onay ister), `boşluk` dosyayı kayda hazırlar ya da hazırlıktan çıkarır, `c` kaydeder, `s` değişiklikleri saklar, `p` en son saklananı geri getirir |
+| `d` | Değişiklikler | Kaydedilmemiş dosyalar; `enter` farkı gösterir, `g` değişikliği geri alır (dosya son kayıttaki hâline döner, yeni dosya silinir; onay ister), `boşluk` dosyayı kayda hazırlar ya da hazırlıktan çıkarır, `c` kaydeder, `s` değişiklikleri saklar, `p` en son saklananı geri getirir; birleştirme sürerken `z` çakışan dosyayı çakışma çözücüde açar |
 | `c` | Kaydet (Commit) | Anlık görüntüyü al, mesaj yazıp yeni bir kayıt oluştur; ekranda neyin kaydedileceği görünür |
 | `l` | Günlük | Etkin daldaki kayıtlar; `/` ile mesaj/yazar/hash'e göre ara, `d` başka bir dalın günlüğünü, `v` dal grafiğini gösterir, `enter` ile **kaydın ayrıntısı** (`g` o kayıttaki dosyalara gözatar, `u` başka daldaki bir kaydı etkin dala uygular — cherry-pick) |
 | `g` | Kod | Bir dalın, etiketin ya da kaydın kayıtlı dosyalarını gez (bkz. Kod gezgini) |
@@ -135,8 +135,8 @@ ve **Ayarlar** sekmeleri (sekmelerde değişiklik, açık sorun ve istek, sürü
   birleşik gösterilir; uzun değişmeyen bölümler katlanır.
 - **Değişiklikler**: kaydedilmemiş dosyalar (yeni, değişen, silinen ve birleştirme sırasındaki
   çakışmalar) ve yanında seçili dosyanın son kayda göre farkı. Dosyayı hazırla ya da hazırlıktan çıkar,
-  geri al, çakışan dosyada uzaktakini al, mesajı yazıp kaydet, değişiklikleri sakla ya da saklananı geri
-  getir.
+  geri al, çakışan dosyada uzaktakini al ya da çakışmalarını bölge bölge çöz, mesajı yazıp kaydet,
+  değişiklikleri sakla ya da saklananı geri getir.
 - **Sorunlar** ve **Çekme İstekleri**: arama ve süzgeçli (etiket, bana atananlar, benim açtıklarım)
   açık ve kapalı listeler. Sorun ya da istek; yorumları ve olaylarıyla imzalarını gösteren zaman
   çizelgesi, yorum kutusu, kapatma ve yeniden açma, yan panelde etiketler ve atananlarla açılır. Çekme
@@ -368,8 +368,9 @@ Birleştirme git'teki gibi satır düzeyindedir: iki taraf aynı dosyanın **far
 ```
 
 - Aynı işaretler ve aynı akış, çakışan bir **kayıt uygulama** (`deltax uygula`, cherry-pick) ve **tersine çevirme** (`deltax tersine-cevir`, revert) için de geçerlidir; üçü de bekleyen işlem olarak durur ve her birinin `--iptal` seçeneği vardır. Bekleyen işlem varken dal değiştirilmez.
-- Dosyayı düzenleyip işaretleri kaldırdıktan sonra **Kaydet (Commit)** ile birleştirmeyi tamamla. Kayıt mesajı hazır gelir ("Birleştirme: …"); işaretler hâlâ duran bir dosya varsa kayıt yapılmaz ve hangi dosyalar olduğu yazılır.
+- Dosyayı düzenleyip işaretleri kaldırdıktan ya da tarafları çözücüde (aşağıda) seçtikten sonra **Kaydet (Commit)** ile birleştirmeyi tamamla. Kayıt mesajı hazır gelir ("Birleştirme: …"); işaretler hâlâ duran bir dosya varsa kayıt yapılmaz ve hangi dosyalar olduğu yazılır.
 - Değişiklikler ekranında birleştirme sürerken çakışan dosyalar işaretlenir; `u` (masaüstünde **Uzaktakini al**) seçili dosyanın uzaktaki sürümünü alır, `a` (**Birleştirmeyi iptal et**) birleştirmeden vazgeçer: birleştirmenin değiştirdiği dosyalar son kayda döner, izlenmeyen dosyalar kalır.
+- **Çakışma çözücü**: çakışan dosyada `z` (masaüstünde ve zengin sayfada **Çöz**) dosyanın çakışma bölgelerini tek tek, yerel ve uzak satırları çevresindeki en çok üç bağlam satırıyla gösterir. Her bölge için yerel tarafı (`y`), uzak tarafı (`u`) ya da ikisini (`i`, önce yerel; `x` seçimi kaldırır) al ve `enter` ile kaydet. Seçilmeyen bölgelerin işaretleri kalır; dosya birkaç seferde ya da elle bitirilebilir. Yalnızca bekleyen işlemin çakışan olarak listelediği dosyalar yazılır; dosya bu arada değiştiyse (bölge sayısı tutmuyorsa) hiçbir şey yazılmaz. İkili dosyalar, 2 MiB'tan büyük dosyalar ve işaretleri elle bozulmuş dosyalar çözücüde açılmaz: bir tarafı al ya da bir düzenleyicide düzelt.
 - **İkili ya da çok büyük dosyada** işaret yazılmaz: yerel sürüm kalır, dosya çakışan olarak listelenir; gerekirse uzaktakini al.
 - Bir taraf dosyayı silip diğeri değiştirdiyse değiştirilmiş sürüm kalır ve dosya çakışan olarak listelenir.
 - Çakışmasız birleştirmenin kaydı, birleşik ağaçtır: çalışma klasöründeki izlenmeyen dosyalar kayda girmez.
@@ -573,6 +574,8 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `vcs.go` | İçerik-adresli nesne deposu, dal/commit/diff/birleştirme, günlük araması |
 | `fark.go` | Satır farkı (Myers, doğrusal bellek), ikili dosya tespiti |
 | `birlestir.go` | Üç yönlü birleştirme (dosya ve satır düzeyinde, diff3), bekleyen birleştirme, iptal, uzaktakini alma |
+| `cakisma.go` | Bir dosyanın çakışma işaretlerini bölgelere ayırma ve seçilen tarafları geri yazma |
+| `cakisma_ekran.go` | Çakışma çözücü: terminal ekranı, masaüstü görünümü ve zengin sayfanın verisi |
 | `etiket.go` | Etiketler, etiketlerin gönderilmesi ve alınması, son kaydı düzeltme, günlük süslemeleri |
 | `hazirlik.go` | Seçerek kaydetme: kayda hazırlama, hazırlıktan çıkarma, hazırlanandan ağaç |
 | `sakla.go` | Saklama (stash), satır geçmişi (blame), günlük grafiği |
@@ -604,7 +607,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
-| 2.6.0 | GitHub'daki birleştirme düğmesi gibi istek birleştirme yöntemleri: birleştirme kaydı oluştur (varsayılan), sıkıştırarak birleştir (mesajı isteğin kayıtlarının mesajlarını taşıyan tek kayıt; her üyede birleşmiş tanınır, içeriği tam olarak birleşimse korunan dala da girer) ya da ileri sar; terminalde `b` seçimi açar, masaüstünde pencere, zengin sayfada Birleştir'in yanında seçim, komut satırında `deltax istek birlestir --sikistir/--ileri` |
+| 2.6.0 | GitHub'daki birleştirme düğmesi gibi istek birleştirme yöntemleri: birleştirme kaydı oluştur (varsayılan), sıkıştırarak birleştir (mesajı isteğin kayıtlarının mesajlarını taşıyan tek kayıt; her üyede birleşmiş tanınır, içeriği tam olarak birleşimse korunan dala da girer) ya da ileri sar; terminalde `b` seçimi açar, masaüstünde pencere, zengin sayfada Birleştir'in yanında seçim, komut satırında `deltax istek birlestir --sikistir/--ileri`. Görsel çakışma çözücü: birleştirme, kayıt uygulama ya da tersine çevirme sırasında bir dosyanın her çakışma bölgesi yerel taraf, uzak taraf ya da ikisi alınarak çözülür (Değişiklikler'de `z`, masaüstünde ve zengin sayfada **Çöz**); seçilmeyen bölgelerin işaretleri kalır |
 | 2.5.0 | Dal koruması: grubun kurucusu ya da bir yönetici bir dalı korur (Dallar'da `p`, masaüstünde düğme ve pencere, zengin sayfada Ayarlar); korunan dal silinemez, geçmişi yeniden yazılamaz ve birleştirme isteği, belli sayıda onay (0–10) ve grup üyelerinin imzaladığı kayıtlar isteyebilir. Kurallar üye listesiyle yayılır ve her üye onları kaydederken, birleştirirken, çekerken ve Git push alırken uygular; istekler hâlâ gereken onayları gösterir |
 | 2.4.0 | Zengin proje sayfası klasik görünüm yerine kendi Değişiklikler (hazırla, geri al, kaydet, sakla), Sorunlar ve Çekme İstekleri (zaman çizelgesi, yorumlar, etiketler ve atananlar, farkta satır yorumu, onaylama ve birleştirme) ve Sürümler sekmelerini aldı; sayfa yeni projeyi Kod ile açar, klasik görünümden dönünce sekmesini hatırlar. Düzeltmeler: formların kaydet düğmesi kaydın "Kaydet"i yerine "Değişiklikleri kaydet" der; sorunların açık/kapalı durumu çevrilir; ileri sarılarak birleşen bir istek kayıt göstermiyor ve "dosya değiştirmiyor" diyordu — istek artık her zaman birleştirme kaydıyla birleşir, birleşme sonraki bir kayıtta fark edilse de isteğin tabanı bulunur, ileri sarmalar onu yapan bilgisayarda hatırlanır |
 | 2.3.0 | Masaüstünde kod barındırma siteleri gibi düzenlenmiş zengin proje sayfası: Kod (sözdizimi renklendirme, README), Geçmiş (dal grafiği, yan yana fark), Etkinlik (yıllık ısı haritası) ve Ayarlar (`and://` adresi, git ile klonlama); klasik görünüme geçiş. Masaüstünde kayıt, dal değişimi ya da çekmeden sonra proje özeti tazelenir |

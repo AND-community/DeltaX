@@ -453,3 +453,17 @@ label.secenek input { accent-color: var(--vurgu); margin: 0; }
 .kayit-ozeti:first-child { border-top: 0; }
 .kayit-ozeti .mesaj { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kayit-ozeti .soluk { font-size: 12.5px; white-space: nowrap; }
+
+/* Görsel çakışma çözücü (Değişiklikler sekmesi). */
+.cakisma-kutusu .ipucu { margin-bottom: 10px; }
+.cakisma-baglam { padding: 2px 10px; color: var(--yazi-2, var(--yazi)); opacity: .75; white-space: pre; overflow-x: auto; }
+.cakisma-bolge { margin: 8px 0; border: 1px solid color-mix(in srgb, var(--uyari) 55%, transparent); border-radius: var(--yaricap); }
+.cakisma-bolge.cozuldu { border-color: color-mix(in srgb, var(--iyi) 55%, transparent); }
+.cakisma-bolge-ust { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--cizgi); }
+.cakisma-yanyana { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 700px) { .cakisma-yanyana { grid-template-columns: minmax(0, 1fr); } }
+.cakisma-taraf { min-width: 0; border-left: 3px solid transparent; }
+.cakisma-taraf + .cakisma-taraf { border-left-color: var(--cizgi); }
+.cakisma-taraf.secili { border-left-color: var(--iyi); background: color-mix(in srgb, var(--iyi) 9%, transparent); }
+.cakisma-taraf-ust { display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 13px; }
+.cakisma-satirlar { padding: 4px 10px 8px; white-space: pre; overflow-x: auto; }

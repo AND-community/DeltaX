@@ -105,7 +105,7 @@ in the list.
 
 | Key | Action | Description |
 |-----|-------|----------|
-| `d` | Changes | Uncommitted files; `enter` shows the diff, `g` reverts the change (the file goes back to its state in the last commit, a new file is deleted; asks for confirmation), `space` stages or unstages the file, `c` commits, `s` stashes the changes, `p` brings back the latest stash |
+| `d` | Changes | Uncommitted files; `enter` shows the diff, `g` reverts the change (the file goes back to its state in the last commit, a new file is deleted; asks for confirmation), `space` stages or unstages the file, `c` commits, `s` stashes the changes, `p` brings back the latest stash; during a merge `z` opens the conflict resolver for a conflicting file |
 | `c` | Commit | Take a snapshot, write a message and create a new commit; the screen shows what will be committed |
 | `l` | Log | Commits on the active branch; `/` searches by message/author/hash, `d` shows another branch's log, `v` draws the branch graph, `enter` shows the **commit details** (`g` browses the files at that commit, `u` applies a commit from another branch to the active branch — cherry-pick) |
 | `g` | Code | Browse the committed files of a branch, tag or commit (see Code browser) |
@@ -148,7 +148,8 @@ and **Settings** (the tabs show the number of changes, open issues and pull requ
   by side or unified, with long unchanged stretches folded.
 - **Changes**: the uncommitted files (new, changed, deleted, and conflicts during a merge) beside the
   selected file's diff against the last commit. Stage or unstage a file, revert it, take the remote
-  version of a conflicted file, write the message and commit, stash the changes or bring the stash back.
+  version of a conflicted file or resolve its conflicts region by region, write the message and commit,
+  stash the changes or bring the stash back.
 - **Issues** and **Pull requests**: open and closed lists with search and filters (label, assigned to
   me, opened by me). An issue or request shows its timeline — comments and events with their
   signatures — a comment box, close and reopen, and labels and assignees in the side panel. A pull
@@ -425,12 +426,20 @@ remote; lines both sides share at the start and end stay outside the markers):
 - The same markers and flow apply to a conflicting **cherry-pick** (`deltax uygula`) and **revert**
   (`deltax tersine-cevir`); all three stay as a pending operation, each has an `--abort` option, and
   branches can't be switched while one is pending.
-- Edit the file, remove the markers and complete the merge with **Commit**. The commit message is
-  prefilled ("Birleştirme: …"); while any file still has markers the commit is refused and the files
+- Edit the file and remove the markers, or pick the sides in the resolver (below), then complete the
+  merge with **Commit**. The commit message is prefilled ("Birleştirme: …"); while any file still has markers the commit is refused and the files
   are listed.
 - During a merge the Changes screen marks the conflicting files; `u` (**Take remote** on the desktop)
   takes the remote version of the selected file, and `a` (**Abort merge**) gives up the merge: the files
   it changed return to the latest commit, untracked files stay.
+- **Conflict resolver**: `z` on a conflicting file (**Resolve** on the desktop and on the rich page)
+  shows its conflict regions one at a time, the local and the remote lines with up to three lines of
+  context around them. For each region take the local side (`y`), the remote side (`u`) or both (`i`,
+  local first; `x` clears the choice) and save with `enter`. Regions left unpicked keep their markers,
+  so a file can be finished in several passes or by hand. Only the files the pending operation lists as
+  conflicting are written, and if the file changed in the meantime (its number of regions differs)
+  nothing is written. Binary files, files over 2 MiB and files whose markers were broken by hand can't
+  be opened in the resolver: take one side, or fix them in an editor.
 - **Binary or very large files** get no markers: the local version stays and the file is listed as
   conflicting; take the remote one if needed.
 - If one side deleted a file and the other changed it, the changed version stays and the file is listed
@@ -671,6 +680,8 @@ Source code: [this repository](.)
 | `vcs.go` | Content-addressed object store, branch/commit/diff/merge, log search |
 | `fark.go` | Line diff (Myers, linear space), binary file detection |
 | `birlestir.go` | Three-way merge (file and line level, diff3), pending merge, abort, taking the remote version |
+| `cakisma.go` | Reading a file's conflict markers into regions and writing the chosen sides back |
+| `cakisma_ekran.go` | The conflict resolver: the terminal screen, the desktop view and the rich page's data |
 | `etiket.go` | Tags, sending and receiving them, amending the latest commit, log decorations |
 | `hazirlik.go` | Staging: stage, unstage, build the tree from staged files |
 | `sakla.go` | Stashing, line history (blame), log graph |
@@ -702,7 +713,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
-| 2.6.0 | Pull request merge methods, like GitHub's merge button: create a merge commit (the default), squash and merge (one commit whose message carries the request's commits' messages; recognized as merged on every member, accepted on protected branches when its contents are exactly the merge) or fast-forward; `b` opens the choice in the terminal, a dialog on the desktop, a select next to Merge on the rich page, `deltax istek birlestir --sikistir/--ileri` on the command line |
+| 2.6.0 | Pull request merge methods, like GitHub's merge button: create a merge commit (the default), squash and merge (one commit whose message carries the request's commits' messages; recognized as merged on every member, accepted on protected branches when its contents are exactly the merge) or fast-forward; `b` opens the choice in the terminal, a dialog on the desktop, a select next to Merge on the rich page, `deltax istek birlestir --sikistir/--ileri` on the command line. A visual conflict resolver: during a merge, cherry-pick or revert each conflict region of a file is resolved by taking the local side, the remote side or both (`z` in Changes, **Resolve** on the desktop and the rich page); unpicked regions keep their markers |
 | 2.5.0 | Branch protection: the group's founder or an admin protects a branch (`p` in Branches, a button and a dialog on the desktop, Settings in the rich page); a protected branch can't be deleted or have its history rewritten, and can require pull requests, a number of approvals (0–10) and commits signed by group members. The rules travel with the member list and every member enforces them when committing, merging, pulling and receiving a Git push; pull requests show the approvals still needed |
 | 2.4.0 | The rich project page gets its own Changes (stage, revert, commit, stash), Issues and Pull requests (timeline, comments, labels and assignees, line comments on the diff, approve and merge) and Releases tabs instead of the classic view; the page opens a new project on Code and remembers its tab when switching back from the classic view. Fixes: save buttons of forms say "Save changes" instead of the commit's "Save"; the open/closed state of issues is translated; a pull request merged by fast-forward showed no commits and "changes no files" — merging a request now always creates a merge commit, a merged request's base is found even when the merge was noticed after a later commit, and a fast-forward merge is remembered on the computer that did it |
 | 2.3.0 | Rich project page on the desktop, laid out like a code-hosting site: Code (syntax highlighting, README), History (branch graph, side-by-side diff), Activity (yearly heatmap) and Settings (`and://` address, cloning with git); a switch back to the classic view. The project summary is refreshed after a commit, branch switch or pull on the desktop |

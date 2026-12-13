@@ -33,6 +33,7 @@ func webMetinleri() map[string]string {
 		"%d açık":             webCogul(func(n int) string { return dil.N(n, "%d açık", webSayiYeri) }),
 		"%d değişmeyen satır": webCogul(func(n int) string { return dil.N(n, "%d değişmeyen satır", webSayiYeri) }),
 		"%d dosya":            webCogul(func(n int) string { return dil.N(n, "%d dosya", webSayiYeri) }),
+		"⋯ %d satır":          webCogul(func(n int) string { return dil.N(n, "⋯ %d satır", webSayiYeri) }),
 		"%d dosya kayda hazır: kaydet yalnız bunları kaydeder.": webCogul(func(n int) string {
 			return dil.N(n, "%d dosya kayda hazır: kaydet yalnız bunları kaydeder.", webSayiYeri)
 		}),
@@ -63,6 +64,14 @@ func webMetinleri() map[string]string {
 		"birleşti":                          dil.T("birleşti"),
 		"Birleştir":                         dil.T("Birleştir"),
 		"Birleştirme yöntemi":               dil.T("Birleştirme yöntemi"),
+		"Bunu al":                           dil.T("Bunu al"),
+		"Çakışma %d":                        dil.T("Çakışma %d"),
+		"Çöz":                               dil.T("Çöz"),
+		"Çözülen çakışma: %d/%d":            dil.T("Çözülen çakışma: %d/%d"),
+		"Çözümü kaydet":                     dil.T("Çözümü kaydet"),
+		"Her çakışma için bir taraf seç; seçmediklerin işaretleriyle kalır. Bütün dosyalar çözülünce kaydet.": dil.T("Her çakışma için bir taraf seç; seçmediklerin işaretleriyle kalır. Bütün dosyalar çözülünce kaydet."),
+		"İkisini de al": dil.T("İkisini de al"),
+		"(boş)":         dil.T("(boş)"),
 		"Birleştirmek için önce isteğin hedef dalına geç: %s":                             dil.T("Birleştirmek için önce isteğin hedef dalına geç: %s"),
 		"Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste.": dil.T("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste."),
 		"Bu istek birleştirilebilir.":                                                     dil.T("Bu istek birleştirilebilir."),

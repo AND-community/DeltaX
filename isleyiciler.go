@@ -97,6 +97,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.projeOlusturuldu(msg)
 	case klasorDegistirSonucu:
 		return m.klasorDegisti(msg)
+	case cakismaSonucu:
+		return m.cakismaYazildi(msg)
 	case birlesmeIslemSonucu:
 		return m.birlesmeIslemiBitti(msg)
 	case uygulamaSonucu:

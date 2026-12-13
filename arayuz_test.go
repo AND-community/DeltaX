@@ -440,6 +440,7 @@ func TestArayuz_HerDilde(t *testing.T) {
 		ornekIstekEkle(t, m)
 		m = ornekSurumEkle(t, m)
 		m.arayuzKipi = true
+		cakisma := ornekCakisma(t, 140, 40, true)
 		grup := bas(t, m, "esc")
 		ana := bas(t, grup, "esc", "esc")
 		ekranlar := map[string]model{
@@ -464,6 +465,8 @@ func TestArayuz_HerDilde(t *testing.T) {
 			"istekler":      bas(t, m, "i"),
 			"istek":         bas(t, m, "i", "enter"),
 			"istek-yontem":  bas(t, m, "i", "enter", "b"),
+			"cakisma-liste": cakisma,
+			"cakisma":       bas(t, cakisma, "z", "i"),
 			"istek-yeni":    bas(t, m, "i", "n"),
 			"kod":           bas(t, m, "g"),
 			"kod-dosya":     bas(t, m, "g", "enter"),

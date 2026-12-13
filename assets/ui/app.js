@@ -126,7 +126,7 @@
     gecmis: { secili: "", dosya: "", liste: null },
     konu: { sorun: yeniKonuDurumu(), istek: yeniKonuDurumu() },
     surum: { secili: "" },
-    degisiklik: { secili: "" },
+    degisiklik: { secili: "", cozum: null },
     farkGorunum: "yan",
     // taslak: yazılan ama gönderilmemiş metinler (yorum, satır yorumu, kayıt
     // mesajı); sayfa yeniden çizilince alanlara geri konur.
@@ -1052,6 +1052,7 @@
         d.hazir ? el("span", { class: "rozet iyi" }, t("hazır")) : null,
         d.cakisma ? el("span", { class: "rozet " + (d.isaretli ? "hata" : "uyari") }, t("çakışma")) : null,
         el("div", { class: "satir-dugmeleri" },
+          d.isaretli ? el("button", { class: "dugme kucuk birincil eylem", on: { click: () => { S.secili = d.yol; govdeCiz(true); } } }, t("Çöz")) : null,
           d.cakisma ? el("button", { class: "dugme kucuk eylem", on: { click: () => islem("uzaktakiniAl", { deger: d.yol }) } }, t("Uzaktakini al")) : null,
           el("button", { class: "dugme kucuk eylem", on: { click: () => islem(d.hazir ? "hazirliktanCikar" : "hazirla", { deger: d.yol }) } },
             d.hazir ? t("Çıkar") : t("Hazırla")),
@@ -1085,15 +1086,67 @@
     else {
       try {
         const yol = S.secili;
-        const f = await iste("calismaFarki", { yol });
-        if (!guncel()) return;
-        sag = farkKutusu(f, yol);
+        const secilen = v.dosyalar.find((d) => d.yol === yol);
+        if (secilen && secilen.isaretli) {
+          const c = await iste("cakisma", { yol });
+          if (!guncel()) return;
+          sag = cakismaKutusu(S, c);
+        } else {
+          const f = await iste("calismaFarki", { yol });
+          if (!guncel()) return;
+          sag = farkKutusu(f, yol);
+        }
       } catch (e) {
         if (!guncel()) return;
         sag = hataKutusu(e);
       }
     }
     kap.replaceChildren(...notlar, el("div", { class: "bolmeli" }, el("div", { class: "sol-sutun" }, liste, kayit), sag));
+  }
+
+  // cakismaKutusu, işaretli bir dosyanın görsel çakışma çözücüsüdür: her
+  // çakışmada yerel ve uzak hâl yan yana; bir tarafı ya da ikisini seç, sonra
+  // çözümü kaydet. Seçimler dosya ve bölge sayısı değişmedikçe korunur;
+  // seçilmeyen çakışmalar işaretleriyle kalır.
+  function cakismaKutusu(S, c) {
+    if (!S.cozum || S.cozum.yol !== c.yol || S.cozum.secimler.length !== c.bolge) S.cozum = { yol: c.yol, secimler: new Array(c.bolge).fill("") };
+    const sec = S.cozum.secimler;
+    const kap = el("div");
+    const ciz = () => {
+      const cozulen = sec.filter(Boolean).length;
+      let i = 0;
+      const parcalar = c.parcalar.map((p, j) => {
+        if (!p.cakisma) {
+          // Uzun düz bölümlerin yalnızca çakışmalara komşu satırları görünür.
+          const once = j > 0, sonra = j < c.parcalar.length - 1;
+          const s = p.metin;
+          const bas = sonra ? s.slice(-3) : [], son = once ? s.slice(0, 3) : [];
+          const gizli = s.length - bas.length - son.length;
+          const satirlar = gizli > 0 ? [...son, null, ...bas] : s;
+          return el("div", { class: "cakisma-baglam kod-yazi" }, satirlar.map((x) => x === null
+            ? el("div", { class: "soluk" }, tf("⋯ %d satır", gizli)) : el("div", null, x || "\u00a0")));
+        }
+        const n = i++;
+        const secim = sec[n];
+        const taraf = (ad, satirlar, deger) => el("div", { class: "cakisma-taraf" + (secim === deger || secim === "ikisi" ? " secili" : "") },
+          el("div", { class: "cakisma-taraf-ust" }, el("strong", null, ad), el("div", { class: "bosluk" }),
+            el("button", { class: "dugme kucuk eylem", "aria-pressed": String(secim === deger), on: { click: () => { sec[n] = secim === deger ? "" : deger; ciz(); } } }, t("Bunu al"))),
+          el("div", { class: "kod-yazi cakisma-satirlar" }, satirlar.length ? satirlar.map((x) => el("div", null, x || "\u00a0")) : el("div", { class: "soluk" }, t("(boş)"))));
+        return el("div", { class: "cakisma-bolge" + (secim ? " cozuldu" : "") },
+          el("div", { class: "cakisma-bolge-ust" }, simge("sorun"), " ", el("strong", null, tf("Çakışma %d", n + 1)), el("div", { class: "bosluk" }),
+            el("button", { class: "dugme kucuk eylem", "aria-pressed": String(secim === "ikisi"), on: { click: () => { sec[n] = secim === "ikisi" ? "" : "ikisi"; ciz(); } } }, t("İkisini de al"))),
+          el("div", { class: "cakisma-yanyana" }, taraf(p.yerelAd, p.yerel, "yerel"), taraf(p.uzakAd, p.uzak, "uzak")));
+      });
+      kap.replaceChildren(el("section", { class: "kutu cakisma-kutusu" },
+        el("div", { class: "kutu-ust" }, simge("sorun"), el("strong", { class: "kod-yazi kirp" }, c.yol), el("div", { class: "bosluk" }),
+          el("span", { class: "soluk" }, tf("Çözülen çakışma: %d/%d", cozulen, c.bolge))),
+        el("div", { class: "ipucu" }, t("Her çakışma için bir taraf seç; seçmediklerin işaretleriyle kalır. Bütün dosyalar çözülünce kaydet.")),
+        parcalar,
+        el("div", { class: "dugme-satiri" }, el("div", { class: "bosluk" }),
+          el("button", { class: "dugme birincil eylem", disabled: !cozulen, on: { click: () => islem("cakismaFormu", { degerler: { yol: c.yol, bolge: String(c.bolge), secimler: sec.join(",") } }) } }, simge("tamam"), t("Çözümü kaydet")))));
+    };
+    ciz();
+    return kap;
   }
 
   // ── Sorunlar ve çekme istekleri ─────────────────────────────────────────

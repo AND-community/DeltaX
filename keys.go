@@ -3,6 +3,7 @@ package main
 // keys.go — tüm ekranlar için klavye olayı işleyicileri.
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -56,6 +57,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyDalKoruma(msg)
 	case ekIstekYontem:
 		return m.keyIstekYontem(msg)
+	case ekCakisma:
+		return m.keyCakisma(msg)
 	case ekDiff:
 		return m.keyDiff(msg)
 	case ekGonderSecim:
@@ -716,6 +719,16 @@ func (m model) keyDurum(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		_, hazir := m.hazir[yol]
 		m.pending = true
 		return m, pendingCmd(m, hazirlikCmd(m.dataDir, p.ID, yol, hazir))
+	case "z":
+		if !m.birlesme.var_ || len(liste) == 0 || m.pending {
+			return m, nil
+		}
+		yol := liste[m.durumIdx].Yol
+		if !slices.Contains(m.birlesme.catismalar, yol) {
+			m.notice, m.isErr = dil.F("%s çakışan bir dosya değil", safe(yol)), true
+			return m, nil
+		}
+		return m.cakismayiAc(yol), nil
 	case "u":
 		if !m.birlesme.var_ || len(liste) == 0 || m.pending {
 			return m, nil

@@ -131,6 +131,8 @@ func webIstekYanitla(b webBaglam, ne string, ist webIstegi) (any, error) {
 		return webSurum(b, ist.Etiket)
 	case "calismaFarki":
 		return webCalismaFarki(b, ist.Yol)
+	case "cakisma":
+		return webCakisma(b, ist.Yol)
 	}
 	return nil, errors.New(dil.T("bilinmeyen istek"))
 }

@@ -73,6 +73,7 @@ const (
 	ekGrafik
 	ekDalKoruma
 	ekIstekYontem
+	ekCakisma
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -368,6 +369,8 @@ type model struct {
 	// dalKaynak: yeni dalın başlayacağı kayıt; boşsa aktif dalın son kaydı.
 	dalKaynak string
 	koruma    korumaTaslagi // dal koruması ekranında düzenlenen kural
+	// cakisma, çakışma çözücüde açık dosyadır (bkz. cakisma_ekran.go).
+	cakisma cakismaTaslagi
 
 	diffVP      viewport.Model
 	diffBaslik  string
@@ -628,7 +631,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 	case ekDurum:
 		ks := []kisayol{{"↑/↓", dil.T("dosya seç")}, {"enter", dil.T("farkı göster")}, {dil.T("boşluk"), dil.T("kayda hazırla ya da hazırlıktan çıkar")}, {"g", dil.T("değişikliği geri al")}, {"c", dil.T("kaydet (commit)")}}
 		if m.birlesme.var_ {
-			ks = append(ks, kisayol{"u", dil.T("uzaktaki sürümü al")}, kisayol{"a", dil.T("bekleyen işlemi iptal et")})
+			ks = append(ks, kisayol{"z", dil.T("çakışmaları çözücüde çöz")}, kisayol{"u", dil.T("uzaktaki sürümü al")}, kisayol{"a", dil.T("bekleyen işlemi iptal et")})
 		}
 		ks = append(ks, kisayol{"s", dil.T("değişiklikleri sakla")}, kisayol{"p", dil.T("en son saklananı geri getir")})
 		return append(ks, kisayol{"r", dil.T("yenile")}, kisayol{"esc", dil.T("geri")})
@@ -665,6 +668,8 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"f, enter", dil.T("isteğin bütün farkı")}, {"y", dil.T("yorum yaz")}, {"o", dil.T("onayla")}, {"l", dil.T("bir dosyanın satırına yorum yaz")}, {"e", dil.T("etiketleri değiştir")}, {"a", dil.T("kendini ata ya da atamayı kaldır")}, {"b", dil.T("etkin dala birleştir")}, {"x", dil.T("isteği kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekDallar:
 		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"p", dil.T("koruma")}, {"esc", dil.T("geri")}}
+	case ekCakisma:
+		return []kisayol{{"y", dil.T("yerel hâli al")}, {"u", dil.T("uzaktaki hâli al")}, {"i", dil.T("ikisini de al (önce yerel)")}, {"x", dil.T("seçimi kaldır")}, {"← →", dil.T("önceki ya da sonraki çakışma")}, {"enter", dil.T("çözümü kaydet")}, {"esc", dil.T("geri")}}
 	case ekIstekYontem:
 		return []kisayol{{"↑/↓", dil.T("yöntem seç")}, {"enter", dil.T("birleştir")}, {"esc", dil.T("geri")}}
 	case ekDalKoruma:
