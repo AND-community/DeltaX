@@ -484,12 +484,12 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 | Kanal | Kullanım |
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Küçük kontrol mesajları — davet, üye/yönetici listesi güncellemesi, push bildirimi, pull isteği, gruptan ayrılma, grup kapatma. `AND-PROJEAG/1\|`-önekli base64 JSON olarak taşınır (önek: `protokol.DeltaXOnEki`); AND bu önekli mesajları okunmamış sayısına katmaz, Özel Chat göstermez. Grup durumunu değiştirenler (davet ve yanıtı, üye listesi, ayrılma, kapatma) giden kutusuyla gönderilir; push bildirimi ve pull isteği doğrudan gider, çünkü dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir. Gelenler AND'ın DM geçmişinden okunur (bkz. Kalıcılık). |
-| Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin, sorun, istek ve sürüm olaylarının ve bunların işaret ettiği kayıtların `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. |
+| Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin, sorun, istek ve sürüm olaylarının ve bunların işaret ettiği kayıtların `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. Paket yalnızca alıcıda olmayanı taşır: alıcının zaten sahip olduğu kayıtların (yeni kayıtların üstüne kurulduğu kayıtların) dosyaları pakete girmez; küçük bir değişiklikten sonraki gönderim bütün anlık görüntüyü değil o değişikliği taşır. DeltaX'i deltayı okuyabildiğini bildiren bir üyeye (gönderim bildiriminin ya da çekme isteğinin `yetenekler` alanı, 2.7.0 ve sonrası), 256 bayttan büyük değişen bir dosya, aynı yoldaki önceki sürümüne göre ikili delta olarak gider — eski sürümden kopyalanacak aralıklar ve yeni baytlar — yeter ki dosyanın yarısından küçük olsun; 64 MiB'tan büyük dosyalar her zaman bütün gider. Eski sürümler bu alanı göndermez ve bütün dosya almaya devam eder. |
 
 ### Güvenlik modeli
 
 - **Grup sırrı:** Her grubun 32 baytlık rastgele bir AES anahtarı vardır; yalnızca davet edilen üyelere DM ile iletilir. Paketler bu anahtarla şifrelenir — grubun dışındaki hiç kimse (aynı AND ağına bağlı olsa bile) içeriği çözemez.
-- **Bütünlük:** Paket içindeki her nesnenin adı kendi sha256 hash'idir; açılırken hash yeniden hesaplanıp doğrulanır, uyuşmayan girdiler sessizce atlanır.
+- **Bütünlük:** Paket içindeki her nesnenin adı kendi sha256 hash'idir; açılırken hash yeniden hesaplanıp doğrulanır, uyuşmayan girdiler sessizce atlanır. Delta girdisi önce tabanından kurulur (bozuk delta da aynı şekilde atlanır) ve sonuç adıyla doğrulanır; taban alan tarafta yoksa paketin uygulanması, kaydı eksik bırakmak yerine hatayla durur.
 - **İmzalı kayıtlar:** Her kayıt, yazarın AND kimliğiyle imzalanır (bkz. İmzalı kayıtlar); kaydın gerçekten o eşten çıktığı ve sonradan değiştirilmediği, yalnızca kayıttaki "Yazar" adına güvenmeden görülür.
 - **İmzalı sorunlar ve istekler:** Olayları da aynı biçimde imzalanır; kapatma ve yeniden açma yalnızca açanın, kurucunun ya da bir yöneticinin, onay ve birleştirme yalnızca bir grup üyesinin, isteği güncelleme yalnızca isteği açanın geçerli imzasını taşıyorsa uygulanır (bkz. Sorunlar, Birleştirme istekleri).
 - **Otomatik dosya onayı yalnızca grup üyelerinden:** AND'ın dosya aktarım onay akışı korunur. `projeag-` önekli bir dosya yalnızca gönderenin libp2p tarafından doğrulanmış Peer ID'si (`FileConsentReq.SenderID` — sahtecilik yapılamaz) yerel olarak bilinen bir grubun üyesiyse otomatik kabul edilir; aksi halde her zamanki gibi elle onay istenir.
@@ -516,6 +516,7 @@ DeltaX/
   projeler/<projeID>/ISLEM.json      (çakışmalı bir birleştirme, uygulama ya da tersine çevirme beklerken: türü, karşı taraf, çakışan dosyalar, önerilen mesaj; birleştirmede yanında MERGE_HEAD)
   bekleyen_davetler.json             (sana gelen, henüz yanıtlamadığın davetler)
   gonderilen_davetler.json           (senin gönderdiğin, yanıt bekleyen davetler)
+  es_yetenekleri.json                (her üyenin DeltaX'inin paketlerde okuyabildiğini bildirdiği ekler, ör. delta)
   dm_imleci.json                     (AND'ın DM geçmişinde nereye kadar işlendiği)
   kimlik.json                        (adın ve Peer ID'n — komut satırı kayıtlarda yazar olarak kullanır)
 ```
@@ -541,7 +542,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.6.0",
+  "version":     "2.7.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -576,6 +577,8 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `birlestir.go` | Üç yönlü birleştirme (dosya ve satır düzeyinde, diff3), bekleyen birleştirme, iptal, uzaktakini alma |
 | `cakisma.go` | Bir dosyanın çakışma işaretlerini bölgelere ayırma ve seçilen tarafları geri yazma |
 | `cakisma_ekran.go` | Çakışma çözücü: terminal ekranı, masaüstü görünümü ve zengin sayfanın verisi |
+| `delta.go` | İkili delta: bir nesnenin bir tabana göre kopyala/ekle komutlarıyla kodlanması ve sınır denetimiyle yeniden kurulması |
+| `paket_delta.go` | Artımlı paketler: alıcının bildiği kayıtlardaki nesnelerin dışarıda bırakılması, delta girdileri, üyelerin bildirdiği yetenekler |
 | `etiket.go` | Etiketler, etiketlerin gönderilmesi ve alınması, son kaydı düzeltme, günlük süslemeleri |
 | `hazirlik.go` | Seçerek kaydetme: kayda hazırlama, hazırlıktan çıkarma, hazırlanandan ağaç |
 | `sakla.go` | Saklama (stash), satır geçmişi (blame), günlük grafiği |
@@ -607,6 +610,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.7.0 | Büyük depolar için daha küçük paketler: gönderim ve çekme yalnızca alıcıda olmayanı taşır — eskiden ilkinden sonraki her paket anlık görüntünün değişmeyen bütün dosyalarını da taşıyordu — ve değişen bir dosya, alıcıdaki sürümüne göre ikili delta olarak gider; delta yalnızca DeltaX'i deltayı okuyabildiğini bildiren üyelere gider (eski sürümler bütün dosya almaya devam eder) |
 | 2.6.0 | GitHub'daki birleştirme düğmesi gibi istek birleştirme yöntemleri: birleştirme kaydı oluştur (varsayılan), sıkıştırarak birleştir (mesajı isteğin kayıtlarının mesajlarını taşıyan tek kayıt; her üyede birleşmiş tanınır, içeriği tam olarak birleşimse korunan dala da girer) ya da ileri sar; terminalde `b` seçimi açar, masaüstünde pencere, zengin sayfada Birleştir'in yanında seçim, komut satırında `deltax istek birlestir --sikistir/--ileri`. Görsel çakışma çözücü: birleştirme, kayıt uygulama ya da tersine çevirme sırasında bir dosyanın her çakışma bölgesi yerel taraf, uzak taraf ya da ikisi alınarak çözülür (Değişiklikler'de `z`, masaüstünde ve zengin sayfada **Çöz**); seçilmeyen bölgelerin işaretleri kalır |
 | 2.5.0 | Dal koruması: grubun kurucusu ya da bir yönetici bir dalı korur (Dallar'da `p`, masaüstünde düğme ve pencere, zengin sayfada Ayarlar); korunan dal silinemez, geçmişi yeniden yazılamaz ve birleştirme isteği, belli sayıda onay (0–10) ve grup üyelerinin imzaladığı kayıtlar isteyebilir. Kurallar üye listesiyle yayılır ve her üye onları kaydederken, birleştirirken, çekerken ve Git push alırken uygular; istekler hâlâ gereken onayları gösterir |
 | 2.4.0 | Zengin proje sayfası klasik görünüm yerine kendi Değişiklikler (hazırla, geri al, kaydet, sakla), Sorunlar ve Çekme İstekleri (zaman çizelgesi, yorumlar, etiketler ve atananlar, farkta satır yorumu, onaylama ve birleştirme) ve Sürümler sekmelerini aldı; sayfa yeni projeyi Kod ile açar, klasik görünümden dönünce sekmesini hatırlar. Düzeltmeler: formların kaydet düğmesi kaydın "Kaydet"i yerine "Değişiklikleri kaydet" der; sorunların açık/kapalı durumu çevrilir; ileri sarılarak birleşen bir istek kayıt göstermiyor ve "dosya değiştirmiyor" diyordu — istek artık her zaman birleştirme kaydıyla birleşir, birleşme sonraki bir kayıtta fark edilse de isteğin tabanı bulunur, ileri sarmalar onu yapan bilgisayarda hatırlanır |

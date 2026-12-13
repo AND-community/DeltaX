@@ -103,12 +103,17 @@ type pushBildirPayload struct {
 	HeadHash    string `json:"head_hash"`
 	NesneSayisi int    `json:"nesne_sayisi"`
 	DosyaAdi    string `json:"dosya_adi"`
+	// Yetenekler, gönderenin okuyabildiği paket ekleridir (bkz.
+	// paket_delta.go); eski sürümler göndermez ve yok sayar.
+	Yetenekler []string `json:"yetenekler,omitempty"`
 }
 
 type pullIstekPayload struct {
 	Dal         string `json:"dal"`
 	BilinenHash string `json:"bilinen_hash"`
 	Isteyen     Uye    `json:"isteyen"`
+	// Yetenekler, pushBildirPayload'dakiyle aynıdır.
+	Yetenekler []string `json:"yetenekler,omitempty"`
 }
 
 type ayrilPayload struct {
@@ -291,14 +296,24 @@ func paketOlustur(dataDir, projeID string, manifest paketManifest, bilinenNesnel
 // paketOlusturKoklu, paketOlustur gibidir; ek olarak ekKokler'den (ör.
 // birleştirme isteklerinin uçları) ulaşılabilen nesneleri de toplar.
 func paketOlusturKoklu(dataDir, projeID string, manifest paketManifest, bilinenNesneler map[string]bool, ekKokler, olaylar []string) ([]byte, int, error) {
-	kokCommit := manifest.HeadHash
+	return paketYap(dataDir, projeID, manifest, bilinenNesneler, ekKokler, olaylar, false)
+}
+
+// paketYap, paketOlusturKoklu'dur. Bilinen kayıtların sınırındaki ağaçlar ve
+// dosyalar pakete girmez (bkz. paketSiniriBul); deltaIle ise değişen dosyalar
+// sınırdaki eski sürümlerine göre delta olarak gider — alıcı yetenekDelta'yı
+// bildirmiş olmalıdır.
+func paketYap(dataDir, projeID string, manifest paketManifest, bilinenNesneler map[string]bool, ekKokler, olaylar []string, deltaIle bool) ([]byte, int, error) {
+	kokler := append([]string{manifest.HeadHash}, ekKokler...)
+	sinir := paketSiniriBul(dataDir, projeID, kokler, bilinenNesneler)
 	toplanan := map[string]bool{}
+	yollar := map[string]string{} // dosya hash'i → ağaçtaki yolu (delta tabanı için)
 	var sirali []string
-	kuyruk := append([]string{kokCommit}, ekKokler...)
+	kuyruk := slices.Clone(kokler)
 	for len(kuyruk) > 0 {
 		h := kuyruk[0]
 		kuyruk = kuyruk[1:]
-		if h == "" || toplanan[h] || bilinenNesneler[h] {
+		if h == "" || toplanan[h] || bilinenNesneler[h] || sinir.nesneler[h] {
 			continue
 		}
 		toplanan[h] = true
@@ -329,6 +344,9 @@ func paketOlusturKoklu(dataDir, projeID string, manifest paketManifest, bilinenN
 			if json.Unmarshal(payload, &t) == nil {
 				for _, girdi := range t.Girdiler {
 					kuyruk = append(kuyruk, girdi.Hash)
+					if _, varMi := yollar[girdi.Hash]; !varMi {
+						yollar[girdi.Hash] = girdi.Yol
+					}
 				}
 			}
 		}
@@ -368,7 +386,13 @@ func paketOlusturKoklu(dataDir, projeID string, manifest paketManifest, bilinenN
 			// ederdi, oysa nesne pakete hiç yazılmamış olurdu.
 			return nil, 0, fmt.Errorf(dil.T("nesne %s okunamadı: %w"), h, err)
 		}
-		if err := tw.WriteHeader(&tar.Header{Name: h, Size: int64(len(data)), Mode: 0o600, ModTime: time.Now()}); err != nil {
+		ad := h
+		if deltaIle {
+			if icerik, ok := deltaGirdisi(dataDir, projeID, sinir.tabanlar[yollar[h]], data); ok {
+				ad, data = h+deltaEki, icerik
+			}
+		}
+		if err := tw.WriteHeader(&tar.Header{Name: ad, Size: int64(len(data)), Mode: 0o600, ModTime: time.Now()}); err != nil {
 			return nil, 0, err
 		}
 		if _, err := tw.Write(data); err != nil {
@@ -434,18 +458,29 @@ func paketUygula(dataDir, projeID string, veriler []byte) (paketManifest, int, e
 			_ = json.Unmarshal(data, &manifest)
 			continue
 		}
-		if !reHex64.MatchString(hdr.Name) || len(data) < 1 {
+		ad := hdr.Name
+		if h, ok := deltaAdiMi(ad); ok {
+			ham, ok, err := deltaGirdisiniCoz(dataDir, projeID, h, data)
+			if err != nil {
+				return manifest, sayac, err
+			}
+			if !ok {
+				continue // bozuk delta — atla
+			}
+			ad, data = h, ham
+		}
+		if !reHex64.MatchString(ad) || len(data) < 1 {
 			continue
 		}
 		sum := sha256.Sum256(data)
-		if hex.EncodeToString(sum[:]) != hdr.Name {
+		if hex.EncodeToString(sum[:]) != ad {
 			continue // bütünlük hatası — atla
 		}
 		if _, err := nesneYaz(dataDir, projeID, data[0], data[1:]); err != nil {
 			return manifest, sayac, err
 		}
 		if data[0] == olayNesnesi {
-			olaylar = append(olaylar, hdr.Name)
+			olaylar = append(olaylar, ad)
 		}
 		sayac++
 	}
@@ -534,7 +569,7 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 	if head != "" {
 		manifest.Etiketler = gonderilecekEtiketler(dataDir, p, head)
 	}
-	paket, nesneSayisi, err := paketOlusturKoklu(dataDir, p.ID, manifest, bilinen, yeniKokler, olaylar[olayBasi:])
+	paket, nesneSayisi, err := paketYap(dataDir, p.ID, manifest, bilinen, yeniKokler, olaylar[olayBasi:], esDeltaAlirMi(dataDir, hedefUye.PeerID))
 	if err != nil {
 		return 0, err
 	}
@@ -564,7 +599,7 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 	// Yalnızca olay taşıyan paket için bildirim DM'i yok: alan taraf paketi
 	// işleyince kendisi bildirir.
 	if head != "" {
-		bp, err := json.Marshal(pushBildirPayload{Dal: p.AktifDal, HeadHash: head, NesneSayisi: nesneSayisi, DosyaAdi: dosyaAdi})
+		bp, err := json.Marshal(pushBildirPayload{Dal: p.AktifDal, HeadHash: head, NesneSayisi: nesneSayisi, DosyaAdi: dosyaAdi, Yetenekler: deltaxYetenekleri})
 		if err != nil {
 			return nesneSayisi, err
 		}
@@ -604,7 +639,7 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 
 func pullIste(c istemci, hedefUye Uye, g Grup, p Proje, kendi Uye) error {
 	bilinen := p.Dallar[p.AktifDal]
-	payload, err := json.Marshal(pullIstekPayload{Dal: p.AktifDal, BilinenHash: bilinen, Isteyen: kendi})
+	payload, err := json.Marshal(pullIstekPayload{Dal: p.AktifDal, BilinenHash: bilinen, Isteyen: kendi, Yetenekler: deltaxYetenekleri})
 	if err != nil {
 		return err
 	}

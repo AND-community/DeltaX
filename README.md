@@ -583,12 +583,12 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 | Channel | Use |
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Small control messages — invitation, member/admin list update, push notice, pull request, leaving a group, closing a group. They travel as base64 JSON prefixed with `AND-PROJEAG/1\|` (prefix: `protokol.DeltaXOnEki`); AND doesn't count messages with this prefix as unread, and Özel Chat doesn't show them. Messages that change the group state (invitation and its answer, member list, leaving, closing) go through the outbox; the push notice and the pull request go directly, because the file transfer needs both sides to be online. Incoming messages are read from AND's DM history (see Persistence). |
-| File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue, pull request and release events and the commits they point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. |
+| File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue, pull request and release events and the commits they point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. A packet carries only what the receiver lacks: the files of the commits it already has (the ones the new commits build on) are left out, so a push after a small change carries that change, not the whole snapshot. To a member whose DeltaX said it can read them (the `yetenekler` field of its push notice or pull request, 2.7.0 and later), a changed file over 256 bytes goes as a binary delta against its previous version at the same path — copy ranges from the old version plus the new bytes — when that is less than half the file; files over 64 MiB always go whole. Older versions don't send the field and keep getting whole files. |
 
 ### Security model
 
 - **Group secret:** every group has a random 32-byte AES key that is sent by DM only to invited members. Packets are encrypted with this key — nobody outside the group (even if connected to the same AND network) can decrypt the content.
-- **Integrity:** the name of every object in a packet is its own sha256 hash; when unpacking, the hash is recomputed and checked, and entries that don't match are silently skipped.
+- **Integrity:** the name of every object in a packet is its own sha256 hash; when unpacking, the hash is recomputed and checked, and entries that don't match are silently skipped. A delta entry is first rebuilt from its base (a broken delta is skipped the same way) and the result is checked against its name; if the base is missing on the receiving side, applying the packet stops with an error instead of leaving the commit incomplete.
 - **Signed commits:** every commit is signed with its author's AND identity (see Signed commits); you can see that a commit really came from that peer and was not changed afterwards, without trusting the "Author" name in it.
 - **Signed issues and pull requests:** their events are signed the same way; closing and reopening is applied only when validly signed by the author, the founder or an admin, approving and merging only when signed by a group member, updating a pull request only when signed by its author (see Issues, Pull requests).
 - **Automatic file consent only from group members:** AND's file-transfer consent flow is preserved. A file with the `projeag-` prefix is accepted automatically only if the sender's Peer ID as verified by libp2p (`FileConsentReq.SenderID` — it can't be spoofed) belongs to a member of a group known locally; otherwise manual consent is requested as usual.
@@ -615,6 +615,7 @@ DeltaX/
   projeler/<projectID>/ISLEM.json      (while a conflicting merge, cherry-pick or revert is pending: its type, the other side, the conflicting files, the suggested message; MERGE_HEAD next to it for a merge)
   bekleyen_davetler.json               (invitations you received and haven't answered yet)
   gonderilen_davetler.json             (invitations you sent that are waiting for an answer)
+  es_yetenekleri.json                  (what each member's DeltaX said it can read in packets, e.g. deltas)
   dm_imleci.json                       (how far AND's DM history has been processed)
   kimlik.json                          (your name and Peer ID — the command line uses them as commit author)
 ```
@@ -644,7 +645,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.6.0",
+  "version":     "2.7.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -682,6 +683,8 @@ Source code: [this repository](.)
 | `birlestir.go` | Three-way merge (file and line level, diff3), pending merge, abort, taking the remote version |
 | `cakisma.go` | Reading a file's conflict markers into regions and writing the chosen sides back |
 | `cakisma_ekran.go` | The conflict resolver: the terminal screen, the desktop view and the rich page's data |
+| `delta.go` | Binary delta: encoding an object as copy/insert commands against a base, and rebuilding it with bounds checks |
+| `paket_delta.go` | Incremental packets: leaving out what the receiver's known commits already hold, delta entries, the members' advertised capabilities |
 | `etiket.go` | Tags, sending and receiving them, amending the latest commit, log decorations |
 | `hazirlik.go` | Staging: stage, unstage, build the tree from staged files |
 | `sakla.go` | Stashing, line history (blame), log graph |
@@ -713,6 +716,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.7.0 | Smaller packets for large repositories: a push or pull carries only what the receiver lacks — before, every packet after the first also carried every unchanged file of the snapshot — and a changed file goes as a binary delta against the version the receiver has, to members whose DeltaX says it can read deltas (older versions keep getting whole files) |
 | 2.6.0 | Pull request merge methods, like GitHub's merge button: create a merge commit (the default), squash and merge (one commit whose message carries the request's commits' messages; recognized as merged on every member, accepted on protected branches when its contents are exactly the merge) or fast-forward; `b` opens the choice in the terminal, a dialog on the desktop, a select next to Merge on the rich page, `deltax istek birlestir --sikistir/--ileri` on the command line. A visual conflict resolver: during a merge, cherry-pick or revert each conflict region of a file is resolved by taking the local side, the remote side or both (`z` in Changes, **Resolve** on the desktop and the rich page); unpicked regions keep their markers |
 | 2.5.0 | Branch protection: the group's founder or an admin protects a branch (`p` in Branches, a button and a dialog on the desktop, Settings in the rich page); a protected branch can't be deleted or have its history rewritten, and can require pull requests, a number of approvals (0–10) and commits signed by group members. The rules travel with the member list and every member enforces them when committing, merging, pulling and receiving a Git push; pull requests show the approvals still needed |
 | 2.4.0 | The rich project page gets its own Changes (stage, revert, commit, stash), Issues and Pull requests (timeline, comments, labels and assignees, line comments on the diff, approve and merge) and Releases tabs instead of the classic view; the page opens a new project on Code and remembers its tab when switching back from the classic view. Fixes: save buttons of forms say "Save changes" instead of the commit's "Save"; the open/closed state of issues is translated; a pull request merged by fast-forward showed no commits and "changes no files" — merging a request now always creates a merge commit, a merged request's base is found even when the merge was noticed after a later commit, and a fast-forward merge is remembered on the computer that did it |

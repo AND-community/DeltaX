@@ -1269,6 +1269,7 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 	case mPushBildir:
 		var bp pushBildirPayload
 		if json.Unmarshal(z.Payload, &bp) == nil {
+			uyeYetenekleriniAl(m.dataDir, z.GrupID, verifiedSender, bp.Yetenekler)
 			m = m.bildirGuncelle(dil.F("Bir üye değişiklik gönderiyor (%s, %d nesne) — kabul edilince Uzak Dallar'da görünecek.", safe(bp.Dal), bp.NesneSayisi), false)
 		}
 		return m, nil
@@ -1281,6 +1282,7 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 		if pp.Isteyen.PeerID != verifiedSender {
 			return m, nil
 		}
+		uyeYetenekleriniAl(m.dataDir, z.GrupID, verifiedSender, pp.Yetenekler)
 		// Gönderim, isteyenin şu an çevrimiçi olmasını gerektirir: DeltaX
 		// kapalıyken gelmiş eski bir istek yanıtlanmaz.
 		if time.Since(alindi) > pullGecerlilik {
