@@ -178,6 +178,13 @@ func (o *cliOturum) istekYaz(k Konu) {
 		}
 		o.yaz(o.boya(renkYesil, dil.F("Onaylayanlar: %s", safe(strings.Join(adlar, ", ")))))
 	}
+	if metin, yeterli := istekOnayDurumu(o.g, o.p.ID, k); metin != "" && k.Durum == durumAcik {
+		renk := renkYesil
+		if !yeterli {
+			renk = renkSari
+		}
+		o.yaz(o.boya(renk, metin))
+	}
 	oz := istekOzetiCikar(o.dataDir, o.p.ID, o.p, k)
 	if oz.eksik {
 		o.yaz(o.boya(renkSari, dil.T("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste.")))

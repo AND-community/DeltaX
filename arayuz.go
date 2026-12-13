@@ -323,6 +323,8 @@ func (m model) diyalogu() *arayuz.Diyalog {
 				arayuz.Girdi("ad", dil.T("Ad"), m.etiketIn.Value(), arayuz.Odakli, arayuz.Zorunlu, arayuz.IleEnUzun(60), arayuz.IleYerTutucu("v1.0")),
 				arayuz.Girdi("mesaj", dil.T("Mesaj (isteğe bağlı)"), m.etiketMesajIn.Value(), arayuz.IleEnUzun(200))),
 			dil.T("Etiketle"))
+	case ekDalKoruma:
+		return m.dalKorumaDiyalogu()
 	case ekYeniDal:
 		aciklama := ""
 		if m.dalKaynak != "" {

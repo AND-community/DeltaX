@@ -474,9 +474,19 @@ type webProje struct {
 	Bildirim   string         `json:"bildirim,omitempty"`
 	Hata       bool           `json:"hata,omitempty"`
 	ImzaKurali bool           `json:"imzaKurali,omitempty"`
+	// Korumalar, korunan dallardır; KorumaYetkisi, kullanıcının onları
+	// değiştirebildiğidir (bkz. dal_koruma.go).
+	Korumalar     []webDalKorumasi `json:"korumalar"`
+	KorumaYetkisi bool             `json:"korumaYetkisi,omitempty"`
 	// Veri, sekmelerdeki verinin damgasıdır (bkz. webVeriDamgasi): değişince
 	// sayfa açık sekmesini yeniler.
 	Veri string `json:"veri"`
+}
+
+// webDalKorumasi, korunan bir dal ve kuralının açıklamasıdır.
+type webDalKorumasi struct {
+	Dal   string `json:"dal"`
+	Metin string `json:"metin"`
 }
 
 // webRef, bir dal ya da etiket ve gösterdiği kayıttır.
@@ -491,12 +501,16 @@ func (m model) webProjeOzeti() webProje {
 		return webProje{}
 	}
 	o := webProje{ID: p.ID, Ad: safe(p.Ad), Dal: safe(p.AktifDal), Mesgul: m.pending,
-		Dallar: []webRef{}, Etiketler: []webRef{}}
+		Dallar: []webRef{}, Etiketler: []webRef{}, Korumalar: []webDalKorumasi{}}
 	if g := m.aktifGrup; g != nil {
 		o.Grup = safe(g.Ad)
 		o.Adres = andProjeURL(*g, *p)
 		o.Uye = len(g.Uyeler)
 		o.ImzaKurali = g.ImzaZorunlu
+		o.KorumaYetkisi = g.yetkiliMi(m.identity.PeerID)
+		for _, k := range g.projeKurallari(p.ID) {
+			o.Korumalar = append(o.Korumalar, webDalKorumasi{Dal: safe(k.Dal), Metin: dalKuraliMetni(k)})
+		}
 	}
 	for _, d := range dalAnahtarlari(p.Dallar) {
 		o.Dallar = append(o.Dallar, webRef{Ad: safe(d), Kayit: p.Dallar[d]})

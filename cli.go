@@ -890,6 +890,9 @@ func cliDal(o *cliOturum, args []string) error {
 			if ad == p.AktifDal {
 				satir = o.boya(renkYesil, isaret+safe(ad)) + strings.TrimPrefix(satir, isaret+safe(ad))
 			}
+			if k, ok := o.g.dalKurali(p.ID, ad); ok {
+				satir += "  " + o.boya(renkSari, "["+dil.T("korumalı")+": "+dalKuraliMetni(k)+"]")
+			}
 			o.yaz(satir)
 		}
 		return nil

@@ -546,6 +546,9 @@ func kayitUygulaIslemi(dataDir, projeID, hash, yazar string, tersine bool) (birl
 	if is, bekliyor := bekleyenIslemOku(dataDir, projeID); bekliyor {
 		return b, errIslemVar(is)
 	}
+	if err := dogrudanKayitEngeli(dataDir, p); err != nil {
+		return b, err
+	}
 	if err := hazirlikEngeli(dataDir, projeID); err != nil {
 		return b, err
 	}
@@ -603,6 +606,11 @@ func kayitUygulaIslemi(dataDir, projeID, hash, yazar string, tersine bool) (birl
 	yeni, err := commitOlustur(dataDir, projeID, agac, ebeveynler, yazar, mesaj)
 	if err != nil {
 		return b, err
+	}
+	if g, _, ok := projeDalKurali(dataDir, p, p.AktifDal); ok {
+		if err := dalKorumaDenetle(dataDir, p, g, p.AktifDal, head, yeni); err != nil {
+			return b, err
+		}
 	}
 	p.Dallar[p.AktifDal] = yeni
 	b.yeniKayit = yeni

@@ -103,6 +103,8 @@ type Grup struct {
 	// ImzaZorunlu, grupta yalnızca imzalı kayıt ve olayların kabul edildiğidir
 	// (bkz. imza_kurali.go).
 	ImzaZorunlu bool `json:"imza_zorunlu,omitempty"`
+	// DalKurallari, projelerin korunan dallarıdır (bkz. dal_koruma.go).
+	DalKurallari []DalKurali `json:"dal_kurallari,omitempty"`
 }
 
 func (g *Grup) benKurucuMuyum(kendiPeerID string) bool { return g.KurucuPeer == kendiPeerID }

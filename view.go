@@ -139,6 +139,8 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewDallar(w)
 	case ekYeniDal:
 		return m.viewYeniDal()
+	case ekDalKoruma:
+		return m.viewDalKoruma(w)
 	case ekDiff:
 		return m.viewDiff()
 	case ekGonderSecim:
@@ -207,6 +209,7 @@ var ekranAdlari = map[ekran][]string{
 	ekIstekSatirYorum: {dil.K("İstekler"), dil.K("Satıra yorum")},
 	ekKonuEtiket:      {dil.K("Sorunlar"), dil.K("Etiketler")},
 	ekGrafik:          {dil.K("Günlük"), dil.K("Grafik")},
+	ekDalKoruma:       {dil.K("Dallar"), dil.K("Koruma")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -215,7 +218,7 @@ func projeEkraniMi(e ekran) bool {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
 		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
-		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik:
+		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik, ekDalKoruma:
 		return true
 	}
 	return false
@@ -944,12 +947,24 @@ func (m model) viewDallar(w int) (string, []ui.Hint) {
 		adlar = append(adlar, safe(d))
 	}
 	adW := enGenis(adlar, 30)
+	g := m.grup()
+	korunan := map[string]bool{}
+	for _, k := range g.projeKurallari(m.aktifProje.ID) {
+		korunan[k.Dal] = true
+	}
 	for i, d := range m.dallar {
 		segs := []ui.Seg{{Text: sutun(safe(d), adW), Bold: true}}
 		if d == m.aktifProje.AktifDal {
 			segs = append(segs, ui.Seg{Text: dil.T("  ● etkin"), Color: ui.P.Success, Fixed: true})
 		} else {
 			segs = append(segs, ui.T(strings.Repeat(" ", lipgloss.Width(dil.T("  ● etkin"))))) // etkin dalla hizalı
+		}
+		if len(korunan) > 0 {
+			if korunan[d] {
+				segs = append(segs, ui.Seg{Text: dil.T("  korumalı"), Color: ui.P.Warning, Fixed: true})
+			} else {
+				segs = append(segs, ui.T(strings.Repeat(" ", lipgloss.Width(dil.T("  korumalı")))))
+			}
 		}
 		if k, ok := m.dalSon[d]; ok {
 			segs = append(segs, ui.M("  "+kisa7(k.Hash)+" "+safe(ilkSatir(k.Commit.Mesaj))+" · "+goreliZaman(k.Commit.TS, simdi())))
@@ -959,7 +974,7 @@ func (m model) viewDallar(w int) (string, []ui.Hint) {
 		satirlar[i] = ui.Row(w, i == m.dalIdx, segs...)
 	}
 	b.WriteString(pencereli(satirlar, m.dalIdx, m.govdeYuksekligi()) + "\n")
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("dala geç")), ui.H("n", dil.T("yeni dal")), ui.H("d", dil.T("sil")), ui.H("esc", dil.T("geri"))}
+	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("dala geç")), ui.H("n", dil.T("yeni dal")), ui.H("d", dil.T("sil")), ui.H("p", dil.T("koruma")), ui.H("esc", dil.T("geri"))}
 }
 
 func (m model) viewYeniDal() (string, []ui.Hint) {
@@ -1141,6 +1156,10 @@ func (m model) onayMetni() (baslik string, satirlar []string) {
 		satirlar = []string{safe(m.geriAlYol),
 			dil.T("Dosya son kayıttaki hâline döner; son kayıtta yoksa silinir."),
 			dil.T("Kaydedilmemiş değişiklik kalıcı olarak kaybolur.")}
+	case onayKorumaKaldir:
+		baslik = dil.T("Dalın korumasını kaldır")
+		satirlar = []string{dil.F("⎇ %s dalının koruması kalkar.", safe(m.koruma.kural.Dal)),
+			dil.T("Değişiklik grubun bütün üyelerine gider.")}
 	case onayDalSil:
 		ad := ""
 		if m.dalIdx < len(m.dallar) {

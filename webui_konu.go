@@ -167,6 +167,10 @@ type webIstekAyrintisi struct {
 	Onaylayanlar    []string            `json:"onaylayanlar"`
 	Kapanacak       []webKonuBaglantisi `json:"kapanacak"`
 	BirlesenKayit   string              `json:"birlesenKayit,omitempty"`
+	// OnayDurumu, hedef dal onay istiyorsa "Gereken onaylar: 1/2" metnidir;
+	// OnayEksik, onaylar yetmediği için birleştirilemediğidir (bkz. dal_koruma.go).
+	OnayDurumu string `json:"onayDurumu,omitempty"`
+	OnayEksik  bool   `json:"onayEksik,omitempty"`
 }
 
 type webKonuCevabi struct {
@@ -234,7 +238,10 @@ func webKonu(b webBaglam, id string) (webKonuCevabi, error) {
 	}
 	out.Istek = ia
 	out.Yetki.Onayla = izin(olayOnay)
-	out.Yetki.Birlestir = k.Durum == durumAcik && !oz.eksik && ia.Hedefte
+	if metin, yeterli := istekOnayDurumu(b.g, b.p.ID, k); metin != "" && k.Durum == durumAcik {
+		ia.OnayDurumu, ia.OnayEksik = metin, !yeterli
+	}
+	out.Yetki.Birlestir = k.Durum == durumAcik && !oz.eksik && ia.Hedefte && !ia.OnayEksik
 	return out, nil
 }
 

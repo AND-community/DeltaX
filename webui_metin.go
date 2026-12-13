@@ -189,5 +189,10 @@ func webMetinleri() map[string]string {
 		"Yorum yap":                        dil.T("Yorum yap"),
 		"Yorumun…":                         dil.T("Yorumun…"),
 		"Yönet":                            dil.T("Yönet"),
+		"Ayrıntı":                          dil.T("Ayrıntı"),
+		"Dal koruması":                     dil.T("Dal koruması"),
+		"Dalı koru":                        dil.T("Dalı koru"),
+		"Korunan dal yok. Korunan dal silinemez ve geçmişi yeniden yazılamaz; istersen değişiklikler ona yalnızca onaylı birleştirme istekleriyle girer.": dil.T("Korunan dal yok. Korunan dal silinemez ve geçmişi yeniden yazılamaz; istersen değişiklikler ona yalnızca onaylı birleştirme istekleriyle girer."),
+		"Koru": dil.T("Koru"),
 	}
 }

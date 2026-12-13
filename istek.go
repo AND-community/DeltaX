@@ -162,6 +162,9 @@ func istekBirlestir(dataDir, projeID string, g Grup, k Konu, ben Uye) (birlestir
 	if p.AktifDal != k.HedefDal {
 		return b, fmt.Errorf(dil.T("önce isteğin hedef dalına geç: %s"), k.HedefDal)
 	}
+	if err := istekOnayEngeli(g, projeID, k); err != nil {
+		return b, err
+	}
 	if !nesneVarMi(dataDir, projeID, k.Uc) {
 		return b, errors.New(dil.T("isteğin kayıtları bu bilgisayarda yok — isteği açan üyeden çek iste"))
 	}

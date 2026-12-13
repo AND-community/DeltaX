@@ -71,6 +71,7 @@ const (
 	ekIstekSatirYorum
 	ekKonuEtiket
 	ekGrafik
+	ekDalKoruma
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -91,6 +92,7 @@ const (
 	onayBirlesmeIptal // bekleyen işlemi (birleştirme, uygulama, tersine çevirme) iptal et
 	onayTersineCevir  // açık kaydı (m.kayit) tersine çevir
 	onayUygula        // açık kaydı (m.kayit) etkin dala uygula (cherry-pick)
+	onayKorumaKaldir  // dalın korumasını kaldır (m.koruma)
 )
 
 // bekleyenDavet, kabul edilmemiş bir grup davetidir. store.go'daki
@@ -364,6 +366,7 @@ type model struct {
 	dalSon map[string]LogGirdisi
 	// dalKaynak: yeni dalın başlayacağı kayıt; boşsa aktif dalın son kaydı.
 	dalKaynak string
+	koruma    korumaTaslagi // dal koruması ekranında düzenlenen kural
 
 	diffVP      viewport.Model
 	diffBaslik  string
@@ -660,7 +663,9 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 	case ekIstek:
 		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"f, enter", dil.T("isteğin bütün farkı")}, {"y", dil.T("yorum yaz")}, {"o", dil.T("onayla")}, {"l", dil.T("bir dosyanın satırına yorum yaz")}, {"e", dil.T("etiketleri değiştir")}, {"a", dil.T("kendini ata ya da atamayı kaldır")}, {"b", dil.T("etkin dala birleştir")}, {"x", dil.T("isteği kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekDallar:
-		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"esc", dil.T("geri")}}
+		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"p", dil.T("koruma")}, {"esc", dil.T("geri")}}
+	case ekDalKoruma:
+		return []kisayol{{"i", dil.T("istek")}, {"+ -", dil.T("onay")}, {"s", dil.T("imza")}, {"enter", dil.T("kaydet")}, {"x", dil.T("korumayı kaldır")}, {"esc", dil.T("geri")}}
 	case ekDiff:
 		return []kisayol{{"↑/↓, pgup/pgdn", dil.T("kaydır")}, {"esc", dil.T("geri")}}
 	case ekGonderSecim:
@@ -898,6 +903,9 @@ func kabulCmd(c istemci, dataDir string, davet bekleyenDavet, kendi Uye, kabul b
 		}
 		if davet.Payload.ImzaZorunlu != nil {
 			g.ImzaZorunlu = *davet.Payload.ImzaZorunlu
+		}
+		if davet.Payload.DalKurallari != nil {
+			g.DalKurallari = dalKurallariniTemizle(*davet.Payload.DalKurallari)
 		}
 		g.uyeEkleGuncelle(kendi)
 		if err := grupKaydet(dataDir, g); err != nil {
@@ -1187,6 +1195,9 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 			g.Ad = dp.GrupAd
 			if dp.ImzaZorunlu != nil {
 				g.ImzaZorunlu = *dp.ImzaZorunlu
+			}
+			if dp.DalKurallari != nil {
+				g.DalKurallari = dalKurallariniTemizle(*dp.DalKurallari)
 			}
 			_ = grupKaydet(m.dataDir, g)
 			if m.aktifGrup != nil && m.aktifGrup.ID == g.ID {

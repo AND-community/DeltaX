@@ -109,7 +109,7 @@ in the list.
 | `c` | Commit | Take a snapshot, write a message and create a new commit; the screen shows what will be committed |
 | `l` | Log | Commits on the active branch; `/` searches by message/author/hash, `d` shows another branch's log, `v` draws the branch graph, `enter` shows the **commit details** (`g` browses the files at that commit, `u` applies a commit from another branch to the active branch — cherry-pick) |
 | `g` | Code | Browse the committed files of a branch, tag or commit (see Code browser) |
-| `b` | Branches | Lists the branches with their last commits; `enter` switches to a branch, `n` creates a branch, `d` deletes a branch (the active branch can't be deleted; its commits stay in the history) |
+| `b` | Branches | Lists the branches with their last commits; `enter` switches to a branch, `n` creates a branch, `d` deletes a branch (the active branch can't be deleted; its commits stay in the history), `p` sets the branch's protection (see Branch protection) |
 | `p` | Push | Send new commits as an encrypted packet to one member or (`a`) to everyone online; the last commit each member knows is shown |
 | `m` | Remote Branches (Merge) | Tips received from members, with **how many new commits** each has or whether it is "up to date"; `enter` merges three-way |
 | `u` | Request Pull from Member | Ask one member or (`a`) everyone online to send their changes |
@@ -256,6 +256,32 @@ branch's tip.
   approvals are dropped: they don't cover the new commits.
 - Like issues, every step is a signed event: approving and merging count only when validly signed by
   a group member, updating only when signed by the author.
+
+### Branch protection
+
+The group's founder or an admin can protect a project's branch, like GitHub's branch protection rules:
+`p` in Branches (the **Protection** button in the Branches tab on the desktop, or **Branch protection** in
+the rich page's Settings tab). A protected branch can't be deleted and its history can't be rewritten (no
+amending its last commit, no moving it to a commit that doesn't contain its current tip). On top of that,
+the rule can say:
+
+- **Changes come in only through pull requests:** nobody commits on the branch directly (commit, applying
+  a commit from another branch, merging an ordinary branch); a commit enters it only as part of a pull
+  request that targets the branch and isn't closed. A merge with conflicts can't be resolved on the
+  branch: merge the target branch into the source branch, resolve the conflicts there and update the
+  request.
+- **Required approvals (0–10):** a request is merged only after that many group members approved it; the
+  request shows "Required approvals: 1/2". Requiring approvals also requires pull requests.
+- **Only commits signed by group members:** every commit that enters the branch must carry a valid
+  signature of a group member (see Signed commits).
+
+The rules travel with the member list, so every member gets them; each member enforces them on their own
+computer when committing, merging, pulling a member's tip and receiving a push over the Git bridge (a
+push to a protected branch is rejected as "protected branch"). When a member's tip arrives, every commit
+on its first-parent line must come from an approved pull request or be a clean automatic merge of two such
+lines; anything else is refused with the offending commit named — if the request's approvals haven't
+arrived yet, pull first. A branch seen for the first time is accepted as it is. Older DeltaX versions and
+the VS Code extension don't enforce the rules.
 
 ### Releases
 
@@ -597,7 +623,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.4.0",
+  "version":     "2.5.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -637,6 +663,8 @@ Source code: [this repository](.)
 | `hazirlik.go` | Staging: stage, unstage, build the tree from staged files |
 | `sakla.go` | Stashing, line history (blame), log graph |
 | `imza.go` | Signing commits with the AND identity and verifying them (public key from the Peer ID) |
+| `dal_koruma.go` | Branch protection rules: storing and spreading them with the member list, checking commits, merges and incoming tips against them, merging trees without touching the working folder |
+| `dal_koruma_ekran.go` | The branch protection screen in the terminal and its dialog on the desktop |
 | `bakim.go` | Object compression (gc), repository verification (fsck), status cache |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
@@ -660,6 +688,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.5.0 | Branch protection: the group's founder or an admin protects a branch (`p` in Branches, a button and a dialog on the desktop, Settings in the rich page); a protected branch can't be deleted or have its history rewritten, and can require pull requests, a number of approvals (0–10) and commits signed by group members. The rules travel with the member list and every member enforces them when committing, merging, pulling and receiving a Git push; pull requests show the approvals still needed |
 | 2.4.0 | The rich project page gets its own Changes (stage, revert, commit, stash), Issues and Pull requests (timeline, comments, labels and assignees, line comments on the diff, approve and merge) and Releases tabs instead of the classic view; the page opens a new project on Code and remembers its tab when switching back from the classic view. Fixes: save buttons of forms say "Save changes" instead of the commit's "Save"; the open/closed state of issues is translated; a pull request merged by fast-forward showed no commits and "changes no files" — merging a request now always creates a merge commit, a merged request's base is found even when the merge was noticed after a later commit, and a fast-forward merge is remembered on the computer that did it |
 | 2.3.0 | Rich project page on the desktop, laid out like a code-hosting site: Code (syntax highlighting, README), History (branch graph, side-by-side diff), Activity (yearly heatmap) and Settings (`and://` address, cloning with git); a switch back to the classic view. The project summary is refreshed after a commit, branch switch or pull on the desktop |
 | 2.2.0 | A commit message that says "fixes #no" closes the issue; notifications and "new" counters for new issues, pull requests and releases; code search (`deltax ara`, `/` in the code browser, the search box on the desktop); line comments on pull requests; labels and assignees with filters; branch log, graph, cherry-pick and blame on the desktop; a per-group rule that rejects unsigned commits and events. Markdown on the desktop (README, issue and pull request texts, comments, release notes). `.gitignore` files in subfolders are read, and a committed file stays tracked even if it matches an ignore rule (`deltax izlemeyi-birak` stops tracking it). Fixes: the built-in editors no longer change files (the terminal editor turned tabs into spaces, doubled CRLF line breaks, cut files over 10,000 lines and couldn't add lines to files over 99 lines; the desktop editor saved CRLF files as LF and could corrupt binary files); an unsigned pull request can't be approved (its author could approve it); signatures are verified without libp2p (the plugin is about 6.5 MB smaller) |

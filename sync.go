@@ -88,6 +88,9 @@ type davetPayload struct {
 	// ImzaZorunlu, grubun imza kuralıdır; eski sürümler göndermez (nil:
 	// alıcı bildiğini korur).
 	ImzaZorunlu *bool `json:"imza_zorunlu,omitempty"`
+	// DalKurallari, grubun dal korumalarıdır; eski sürümler göndermez (nil:
+	// alıcı bildiğini korur). Kural yoksa boş liste gider.
+	DalKurallari *[]DalKurali `json:"dal_kurallari,omitempty"`
 }
 
 type davetYanitPayload struct {
@@ -147,13 +150,14 @@ func zarfCoz(metin string) (kontrolZarfi, bool) {
 
 func davetPayloadOlustur(g Grup, gonderen Uye) davetPayload {
 	return davetPayload{
-		GrupAd:      g.Ad,
-		Sir:         g.Sir,
-		Kurucu:      Uye{Ad: g.KurucuAd, PeerID: g.KurucuPeer},
-		Yoneticiler: g.Yoneticiler,
-		Uyeler:      g.Uyeler,
-		Gonderen:    gonderen,
-		ImzaZorunlu: &g.ImzaZorunlu,
+		GrupAd:       g.Ad,
+		Sir:          g.Sir,
+		Kurucu:       Uye{Ad: g.KurucuAd, PeerID: g.KurucuPeer},
+		Yoneticiler:  g.Yoneticiler,
+		Uyeler:       g.Uyeler,
+		Gonderen:     gonderen,
+		ImzaZorunlu:  &g.ImzaZorunlu,
+		DalKurallari: dalKurallariYukunu(g),
 	}
 }
 

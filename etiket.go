@@ -159,6 +159,9 @@ func kayitDuzelt(dataDir, projeID, yazar, mesaj string, zorla bool) (kayitBilgis
 	if head == "" {
 		return b, fmt.Errorf(dil.T("%s dalında henüz kayıt yok"), p.AktifDal)
 	}
+	if err := gecmisYazmaEngeli(dataDir, p); err != nil {
+		return b, err
+	}
 	if !zorla && paylasildiMi(dataDir, p, head) {
 		return b, errors.New(dil.T("son kayıt grup üyeleriyle paylaşıldı; düzeltmek geçmişleri ayırır (yine de yapmak için --zorla)"))
 	}

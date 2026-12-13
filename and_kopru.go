@@ -24,6 +24,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1319,6 +1320,18 @@ func gitFastExportOku(dataDir, projeID string, r *bufio.Reader, durum *kopruMark
 	}
 	for _, d := range cakisanDallar {
 		delete(guncelDallar, d)
+	}
+	// Korunan dallar (bkz. dal_koruma.go) Git'ten de yalnızca kurala uyan
+	// kayıtlarla ilerler: doğrudan push reddedilir, içe aktarma durur.
+	g, _ := grupOku(dataDir, p.GrupID)
+	for _, d := range slices.Sorted(maps.Keys(guncelDallar)) {
+		if kerr := dalKorumaDenetle(dataDir, p, g, d, p.Dallar[d], guncelDallar[d]); kerr != nil {
+			if !ayar.push {
+				return fastExportSonuc{}, errors.New(dil.F("İçe aktarma durduruldu, hiçbir dal değişmedi: %s", kerr.Error()))
+			}
+			reddedilen[dalRefleri[d]] = "protected branch"
+			delete(guncelDallar, d)
+		}
 	}
 	for d, h := range guncelDallar {
 		p.Dallar[d] = h

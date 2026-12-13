@@ -142,6 +142,9 @@ func dalSilIslemi(dataDir, projeID, ad string) error {
 		if _, varMi := p.Dallar[ad]; !varMi {
 			return fmt.Errorf(dil.T("böyle bir dal yok: %s"), ad)
 		}
+		if _, _, ok := projeDalKurali(dataDir, *p, ad); ok {
+			return fmt.Errorf(dil.T("%s dalı korumalı: silinemez"), ad)
+		}
 		delete(p.Dallar, ad)
 		return nil
 	})
@@ -253,7 +256,11 @@ func birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi string, kay
 	if len(engeller) > 0 {
 		return b, errors.New(dil.F("önce bu dosyalardaki değişiklikleri kaydet: %s", yolListesi(engeller)))
 	}
+	g, kural, korumali := projeDalKurali(dataDir, p, p.AktifDal)
 	if yerelHead == "" || (temel == yerelHead && !kayitZorunlu) {
+		if err := dalKorumaDenetle(dataDir, p, g, p.AktifDal, yerelHead, uzakHead); err != nil {
+			return b, err
+		}
 		if err := dalaGec(dataDir, projeID, calisma, yerelAgac, uzakCommit.Agac); err != nil {
 			return b, err
 		}
@@ -271,6 +278,25 @@ func birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi string, kay
 		return b, err
 	}
 	mesaj := dil.T("Birleştirme: ") + kaynakAdi
+	if korumali {
+		// Birleşim önce çalışma klasörüne dokunmadan hesaplanır: kayıt
+		// kurala uymazsa klasör ve dal olduğu gibi kalır.
+		sonuc, catisma, err := agacSafBirlestir(dataDir, projeID, temelAgac, yerelAgac, uzakCommit.Agac)
+		if err != nil {
+			return b, err
+		}
+		if !catisma {
+			return korumaliDalaBirlestir(dataDir, p, g, sonuc, yerelAgac, yerelHead, uzakHead, yazar, mesaj)
+		}
+		if kural.istekZorunlu() {
+			return b, fmt.Errorf(dil.T("%s dalı korumalı: birleştirme çakışıyor ve çakışmalar korumalı dalda çözülemez — hedef dalı kaynak dala birleştirip çakışmaları orada çöz"), kural.Dal)
+		}
+		// Doğrudan değişikliğe açık korunan dal: çakışmalar klasörde çözülür,
+		// kayıt kaydedilirken denetlenir; gelen kayıtların imzası şimdiden.
+		if err := dalImzaDenetle(dataDir, p, g, kural, uzakHead, yerelHead); err != nil {
+			return b, err
+		}
+	}
 	sonuc, catismalar, err := birlestirmeUygula(dataDir, projeID, calisma, temelAgac, yerelAgac, uzakCommit.Agac, p.AktifDal, kaynakAdi)
 	if err != nil {
 		return b, err
@@ -294,6 +320,30 @@ func birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi string, kay
 	return b, projeKaydet(dataDir, p)
 }
 
+// korumaliDalaBirlestir, korunan etkin dala çakışmasız birleşimin (sonuc)
+// birleştirme kaydını oluşturur; kayıt kurala uyarsa çalışma klasörünü ve
+// dalı ona taşır. Çağıran projenin kilidini tutar.
+func korumaliDalaBirlestir(dataDir string, p Proje, g Grup, sonuc map[string]AgacGirdi, yerelAgac, yerelHead, uzakHead, yazar, mesaj string) (birlestirmeBilgisi, error) {
+	var b birlestirmeBilgisi
+	yeniAgac, err := agacYaz(dataDir, p.ID, sonuc)
+	if err != nil {
+		return b, err
+	}
+	hash, err := commitOlustur(dataDir, p.ID, yeniAgac, []string{yerelHead, uzakHead}, yazar, mesaj)
+	if err != nil {
+		return b, err
+	}
+	if err := dalKorumaDenetle(dataDir, p, g, p.AktifDal, yerelHead, hash); err != nil {
+		return b, err
+	}
+	if err := dalaGec(dataDir, p.ID, p.calismaDizini(dataDir), yerelAgac, yeniAgac); err != nil {
+		return b, err
+	}
+	p.Dallar[p.AktifDal] = hash
+	b.yeniKayit = hash
+	return b, projeKaydet(dataDir, p)
+}
+
 // kayitOlusturSec, kayitOlustur'dur; hepsi, hazırlığı yok sayıp bütün
 // çalışma klasörünü kaydeder (git commit -a gibi).
 func kayitOlusturSec(dataDir, projeID, yazar, mesaj string, hepsi bool) (kayitBilgisi, error) {
@@ -305,6 +355,9 @@ func kayitOlusturSec(dataDir, projeID, yazar, mesaj string, hepsi bool) (kayitBi
 	defer birak()
 	p, err := projeOku(dataDir, projeID)
 	if err != nil {
+		return b, err
+	}
+	if err := dogrudanKayitEngeli(dataDir, p); err != nil {
 		return b, err
 	}
 	head := p.Dallar[p.AktifDal]
@@ -344,6 +397,11 @@ func kayitOlusturSec(dataDir, projeID, yazar, mesaj string, hepsi bool) (kayitBi
 	hash, err := commitOlustur(dataDir, projeID, agac, ebeveynler, yazar, mesaj)
 	if err != nil {
 		return b, err
+	}
+	if g, _, ok := projeDalKurali(dataDir, p, p.AktifDal); ok {
+		if err := dalKorumaDenetle(dataDir, p, g, p.AktifDal, head, hash); err != nil {
+			return b, err
+		}
 	}
 	p.Dallar[p.AktifDal] = hash
 	if err := projeKaydet(dataDir, p); err != nil {

@@ -52,6 +52,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyDallar(msg)
 	case ekYeniDal:
 		return m.keyYeniDal(msg)
+	case ekDalKoruma:
+		return m.keyDalKoruma(msg)
 	case ekDiff:
 		return m.keyDiff(msg)
 	case ekGonderSecim:
@@ -648,6 +650,10 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 }
 
 func (m model) commitEkraniniAc() (tea.Model, tea.Cmd) {
+	if err := dogrudanKayitEngeli(m.dataDir, *m.aktifProje); err != nil {
+		m.notice, m.isErr = describeErr(err), true
+		return m, nil
+	}
 	m.commitMsgIn.SetValue("")
 	if is, bekliyor := bekleyenIslemOku(m.dataDir, m.aktifProje.ID); bekliyor {
 		m.commitMsgIn.SetValue(is.Mesaj)
@@ -1001,6 +1007,11 @@ func (m model) keyDallar(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.onayTip, m.onayGeriEkran = onayDalSil, ekDallar
 		m.ekran = ekOnay
+	case "p", "P":
+		if len(m.dallar) == 0 || m.aktifGrup == nil {
+			return m, nil
+		}
+		return m.dalKorumasiniAc(m.dallar[m.dalIdx]), nil
 	case "enter":
 		if len(m.dallar) == 0 {
 			return m, nil
@@ -1277,6 +1288,9 @@ func (m model) keyOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.pending = false
 			m.ekran = ekDallar
 			return m.dalSil(m.dallar[m.dalIdx]), nil
+		case onayKorumaKaldir:
+			m.pending = false
+			return m.dalKorumasiniKaldir()
 		case onayBirlesmeIptal:
 			m.ekran = ekDurum
 			return m, pendingCmd(m, birlesmeIptalCmd(m.dataDir, m.aktifProje.ID))

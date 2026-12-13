@@ -83,6 +83,7 @@
     indir: "M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11",
     geri: "M5.5 3.5 2.5 6.5l3 3M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7",
     sil: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9",
+    kilit: "M4 7.5h8v6H4ZM5.8 7.5V5.2a2.2 2.2 0 0 1 4.4 0v2.3",
   };
   function simge(ad, sinif) {
     return svg("svg", { viewBox: "0 0 16 16", class: "simge " + (sinif || ""), fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" },
@@ -956,6 +957,7 @@
         satir(t("Etiketler"), sayi(p.etiketler.length)),
         satir(t("Üyeler"), sayi(p.uye)),
         satir(t("İmza kuralı"), p.imzaKurali ? t("Grupta yalnızca imzalı kayıtlar kabul edilir.") : t("İmzasız kayıtlar da kabul edilir."))),
+      dalKorumaBolumu(p, satir),
       el("section", { class: "kutu" },
         el("div", { class: "kutu-ust" }, el("strong", null, t("Git ile çalış"))),
         el("div", { class: "ayar-satiri" }, el("div", { class: "deger" },
@@ -968,6 +970,28 @@
             el("button", { class: "dugme", on: { click: () => klasigeGec("dallar") } }, simge("dal"), t("Dallar")),
             el("button", { class: "dugme", on: { click: () => klasigeGec("uzak") } }, t("Uzak")),
             el("button", { class: "dugme", on: { click: () => klasigeGec("dosyalar") } }, simge("dosya"), t("Dosyalar"))))));
+  }
+
+  // dalKorumaBolumu: korunan dallar ve (yetkiliyse) yeni koruma. Düğmeler
+  // AND diyaloğunu açar (bkz. dal_koruma_ekran.go).
+  function dalKorumaBolumu(p, satir) {
+    const korunan = new Set(p.korumalar.map((k) => k.dal));
+    const korumasiz = p.dallar.filter((d) => !korunan.has(d.ad));
+    let secilen = korumasiz.length ? korumasiz[0].ad : "";
+    const ac = (dal) => islem("dalKoruma", { deger: dal });
+    const satirlar = p.korumalar.length
+      ? p.korumalar.map((k) => satir(el("span", { class: "rozet dal" }, "⎇ " + k.dal),
+        el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+          el("span", { style: "flex:1;min-width:0" }, k.metin),
+          el("button", { class: "dugme kucuk", on: { click: () => ac(k.dal) } }, simge("kilit"), p.korumaYetkisi ? t("Düzenle") : t("Ayrıntı")))))
+      : [el("div", { class: "ayar-satiri" }, el("div", { class: "deger" }, t("Korunan dal yok. Korunan dal silinemez ve geçmişi yeniden yazılamaz; istersen değişiklikler ona yalnızca onaylı birleştirme istekleriyle girer.")))];
+    const yeni = p.korumaYetkisi && korumasiz.length ? el("div", { class: "ayar-satiri" },
+      el("div", { class: "ad" }, t("Dalı koru")),
+      el("div", { class: "deger", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+        el("select", { class: "secim", "aria-label": t("Dal"), on: { change: (e) => { secilen = e.target.value; } } },
+          korumasiz.map((d) => el("option", { value: d.ad }, "⎇ " + d.ad))),
+        el("button", { class: "dugme", on: { click: () => ac(secilen) } }, simge("kilit"), t("Koru")))) : null;
+    return el("section", { class: "kutu" }, el("div", { class: "kutu-ust" }, el("strong", null, t("Dal koruması"))), satirlar, yeni);
   }
 
   // ── Ortak parçalar (konular, sürümler) ───────────────────────────────────
@@ -1228,12 +1252,13 @@
     if (k.durum !== "acik") return null;
     const satirlar = [];
     if (ia.onaylayanlar.length) satirlar.push(el("div", { class: "imza-iyi" }, tf("Onaylayanlar: %s", ia.onaylayanlar.join(", "))));
+    if (ia.onayDurumu) satirlar.push(el("div", { class: ia.onayEksik ? "uyari-yazi" : "imza-iyi" }, simge("kilit"), " ", ia.onayDurumu));
     if (ia.kapanacak.length) satirlar.push(el("div", null, tf("Birleşince kapanacak sorunlar: %s", ia.kapanacak.map((s) => s.no + " " + s.baslik).join(", "))));
     if (ia.eksik) satirlar.push(el("div", { class: "uyari-yazi" }, t("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste.")));
     else if (!ia.hedefte) {
       satirlar.push(el("div", null, tf("Birleştirmek için önce isteğin hedef dalına geç: %s", k.hedef), " ",
         el("button", { class: "dugme kucuk eylem", on: { click: () => islem("hedefDalaGec", { konu: k.id }) } }, tf("⎇ %s dalına geç", k.hedef))));
-    } else satirlar.push(el("div", { class: "imza-iyi" }, t("Bu istek birleştirilebilir.")));
+    } else if (!ia.onayEksik) satirlar.push(el("div", { class: "imza-iyi" }, t("Bu istek birleştirilebilir.")));
     return el("div", { class: "birlesme-kutusu" }, durumSimgesi(k), el("div", { class: "icerik" }, satirlar,
       el("div", { class: "dugme-satiri" },
         el("button", { class: "dugme birincil eylem", disabled: !k.yetki.birlestir, on: { click: () => islem("istekBirlestir", { konu: k.id }) } }, simge("istek"), t("Birleştir")),

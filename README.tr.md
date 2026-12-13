@@ -97,7 +97,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `c` | Kaydet (Commit) | Anlık görüntüyü al, mesaj yazıp yeni bir kayıt oluştur; ekranda neyin kaydedileceği görünür |
 | `l` | Günlük | Etkin daldaki kayıtlar; `/` ile mesaj/yazar/hash'e göre ara, `d` başka bir dalın günlüğünü, `v` dal grafiğini gösterir, `enter` ile **kaydın ayrıntısı** (`g` o kayıttaki dosyalara gözatar, `u` başka daldaki bir kaydı etkin dala uygular — cherry-pick) |
 | `g` | Kod | Bir dalın, etiketin ya da kaydın kayıtlı dosyalarını gez (bkz. Kod gezgini) |
-| `b` | Dallar | Dalları son kayıtlarıyla listeler; `enter` dala geç, `n` yeni dal, `d` dalı sil (etkin dal silinemez; kayıtlar geçmişte kalır) |
+| `b` | Dallar | Dalları son kayıtlarıyla listeler; `enter` dala geç, `n` yeni dal, `d` dalı sil (etkin dal silinemez; kayıtlar geçmişte kalır), `p` dalın korumasını ayarla (bkz. Dal koruması) |
 | `p` | Gönder (Push) | Yeni kayıtları bir üyeye ya da (`a`) çevrimiçi herkese şifreli paket olarak gönder; her üyenin bildiği son kayıt görünür |
 | `m` | Uzak Dallar (Birleştir) | Üyelerden gelen uçlar, her birinde **kaç yeni kayıt** olduğu ya da "güncel" olduğu; `enter` üç yönlü birleştirir |
 | `u` | Üyeden Çek İste (Pull) | Bir üyeden ya da (`a`) çevrimiçi herkesten değişikliklerini göndermesini iste |
@@ -234,6 +234,29 @@ bir kaynak ve bir hedef dal belirtir (varsayılan: etkin dal → `ana`) ve kayna
   kayıtları kapsamazlar.
 - Sorunlarda olduğu gibi her adım imzalı bir olaydır: onay ve birleştirme yalnızca bir grup üyesinin,
   güncelleme yalnızca isteği açanın geçerli imzasıyla sayılır.
+
+### Dal koruması
+
+Grubun kurucusu ya da bir yönetici, GitHub'daki dal koruma kuralları gibi bir projenin dalını koruyabilir:
+Dallar'da `p` (masaüstünde Dallar sekmesindeki **Koruma** düğmesi ya da zengin sayfanın Ayarlar sekmesindeki
+**Dal koruması**). Korunan dal silinemez ve geçmişi yeniden yazılamaz (son kaydı düzeltilemez, şimdiki ucunu
+içermeyen bir kayda taşınamaz). Kural ayrıca şunları isteyebilir:
+
+- **Değişiklikler yalnızca birleştirme isteğiyle girer:** kimse dala doğrudan kayıt yapamaz (kaydetme, başka
+  daldaki bir kaydı uygulama, sıradan bir dalı birleştirme); bir kayıt dala ancak o dalı hedefleyen ve
+  kapatılmamış bir isteğin parçası olarak girer. Çakışan bir birleştirme dalda çözülemez: hedef dalı kaynak
+  dala birleştir, çakışmaları orada çöz ve isteği güncelle.
+- **Gereken onay (0–10):** istek ancak bu kadar grup üyesi onayladıktan sonra birleşir; istek "Gereken
+  onaylar: 1/2" diye gösterir. Onay istemek birleştirme isteğini de zorunlu kılar.
+- **Yalnızca grup üyelerinin imzaladığı kayıtlar:** dala giren her kayıt bir grup üyesinin geçerli imzasını
+  taşımalıdır (bkz. İmzalı kayıtlar).
+
+Kurallar üye listesiyle yayılır, böylece her üyeye ulaşır; her üye onları kendi bilgisayarında kaydederken,
+birleştirirken, bir üyenin ucunu çekerken ve Git köprüsünden push alırken uygular (korunan dala push
+"protected branch" diye reddedilir). Bir üyenin ucu geldiğinde ilk-ebeveyn çizgisindeki her kayıt onaylı bir
+istekten gelmeli ya da bu tür iki çizginin temiz, kendiliğinden birleşmesi olmalıdır; değilse sorunlu kayıt
+adıyla reddedilir — isteğin onayları henüz gelmediyse önce çek. İlk kez görülen bir dal olduğu gibi kabul
+edilir. Eski DeltaX sürümleri ve VS Code eklentisi kuralları uygulamaz.
 
 ### Sürümler
 
@@ -506,7 +529,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.4.0",
+  "version":     "2.5.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -543,6 +566,8 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `hazirlik.go` | Seçerek kaydetme: kayda hazırlama, hazırlıktan çıkarma, hazırlanandan ağaç |
 | `sakla.go` | Saklama (stash), satır geçmişi (blame), günlük grafiği |
 | `imza.go` | Kayıtların AND kimliğiyle imzalanması ve doğrulanması (Peer ID'den açık anahtar) |
+| `dal_koruma.go` | Dal koruma kuralları: saklanmaları ve üye listesiyle yayılmaları, kayıtların, birleştirmelerin ve gelen uçların kurallara göre denetlenmesi, çalışma klasörüne dokunmadan ağaç birleştirme |
+| `dal_koruma_ekran.go` | Terminaldeki dal koruma ekranı ve masaüstündeki penceresi |
 | `bakim.go` | Nesne sıkıştırma (gc), depo doğrulama (fsck), durum önbelleği |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
@@ -566,6 +591,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.5.0 | Dal koruması: grubun kurucusu ya da bir yönetici bir dalı korur (Dallar'da `p`, masaüstünde düğme ve pencere, zengin sayfada Ayarlar); korunan dal silinemez, geçmişi yeniden yazılamaz ve birleştirme isteği, belli sayıda onay (0–10) ve grup üyelerinin imzaladığı kayıtlar isteyebilir. Kurallar üye listesiyle yayılır ve her üye onları kaydederken, birleştirirken, çekerken ve Git push alırken uygular; istekler hâlâ gereken onayları gösterir |
 | 2.4.0 | Zengin proje sayfası klasik görünüm yerine kendi Değişiklikler (hazırla, geri al, kaydet, sakla), Sorunlar ve Çekme İstekleri (zaman çizelgesi, yorumlar, etiketler ve atananlar, farkta satır yorumu, onaylama ve birleştirme) ve Sürümler sekmelerini aldı; sayfa yeni projeyi Kod ile açar, klasik görünümden dönünce sekmesini hatırlar. Düzeltmeler: formların kaydet düğmesi kaydın "Kaydet"i yerine "Değişiklikleri kaydet" der; sorunların açık/kapalı durumu çevrilir; ileri sarılarak birleşen bir istek kayıt göstermiyor ve "dosya değiştirmiyor" diyordu — istek artık her zaman birleştirme kaydıyla birleşir, birleşme sonraki bir kayıtta fark edilse de isteğin tabanı bulunur, ileri sarmalar onu yapan bilgisayarda hatırlanır |
 | 2.3.0 | Masaüstünde kod barındırma siteleri gibi düzenlenmiş zengin proje sayfası: Kod (sözdizimi renklendirme, README), Geçmiş (dal grafiği, yan yana fark), Etkinlik (yıllık ısı haritası) ve Ayarlar (`and://` adresi, git ile klonlama); klasik görünüme geçiş. Masaüstünde kayıt, dal değişimi ya da çekmeden sonra proje özeti tazelenir |
 | 2.2.0 | "düzeltir #no" diyen kayıt mesajı sorunu kapatır; yeni sorun, istek ve sürümler için bildirimler ve "yeni" sayaçları; kodda arama (`deltax ara`, kod gezgininde `/`, masaüstünde arama kutusu); isteklerde satıra yorum; süzgeçli etiketler ve atananlar; masaüstünde dal günlüğü, grafik, kayıt uygulama ve satır geçmişi; imzasız kayıt ve olayları reddeden grup kuralı. Masaüstünde Markdown (README, sorun ve istek metinleri, yorumlar, sürüm notları). Alt klasörlerdeki `.gitignore` dosyaları okunur; kayıtlı bir dosya bir yok sayma kuralına uysa da izlenir (`deltax izlemeyi-birak` izlemeyi bırakır). Düzeltmeler: gömülü düzenleyiciler artık dosyayı değiştirmez (terminal düzenleyicisi sekmeleri boşluğa çeviriyor, CRLF satır sonlarını ikiye katlıyor, 10 000 satırdan sonrasını kesiyor ve 99 satırdan uzun dosyaya satır ekleyemiyordu; masaüstü düzenleyicisi CRLF dosyayı LF kaydediyor, ikili dosyayı bozabiliyordu); imzasız istek onaylanamaz (açan kendi isteğini onaylayabiliyordu); imzalar libp2p'siz doğrulanır (eklenti yaklaşık 6,5 MB küçüldü) |

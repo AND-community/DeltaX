@@ -381,6 +381,13 @@ func (m model) istekSatirlari(k Konu, w int) []string {
 		}
 		satirlar = append(satirlar, ui.S.Success.Render(dil.F("Onaylayanlar: %s", safe(strings.Join(adlar, ", ")))))
 	}
+	if metin, yeterli := istekOnayDurumu(m.grup(), m.aktifProje.ID, k); metin != "" && k.Durum == durumAcik {
+		stil := ui.S.Success
+		if !yeterli {
+			stil = ui.S.Warning
+		}
+		satirlar = append(satirlar, stil.Render(metin))
+	}
 	if metin := strings.TrimSpace(k.Metin); metin != "" {
 		satirlar = append(satirlar, "")
 		satirlar = append(satirlar, strings.Split(ui.Wrap(safe(metin), ui.Measure(w)-2), "\n")...)
@@ -510,6 +517,13 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 			adlar = append(adlar, m.uyeAdi(peer))
 		}
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(dil.F("Onaylayanlar: %s", safe(strings.Join(adlar, ", "))), arayuz.IleStil("iyi")))
+	}
+	if metin, yeterli := istekOnayDurumu(g, p.ID, k); metin != "" && k.Durum == durumAcik {
+		stil := "iyi"
+		if !yeterli {
+			stil = "uyari"
+		}
+		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(metin, arayuz.IleStil(stil)))
 	}
 	if kapanacak := kapatacagiSorunlar(m.sorun.konular, oz.kayitlar); len(kapanacak) > 0 && k.Durum == durumAcik {
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(dil.F("Birleşince kapanacak sorunlar: %s", safe(konuListesiMetni(kapanacak))), arayuz.IleStil("iyi")))

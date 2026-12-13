@@ -58,7 +58,7 @@ func (m model) sekmesi(e ekran) string {
 			return "gecmis"
 		}
 		return "dallar"
-	case ekDallar:
+	case ekDallar, ekDalKoruma:
 		return "dallar"
 	case ekUzakDallar:
 		return "uzak"
@@ -380,6 +380,8 @@ func (m model) gecmisSekmesi(arka ekran) arayuz.Oge {
 }
 
 func (m model) dallarSekmesi() arayuz.Oge {
+	g := m.grup()
+	yetkili := m.korumaYetkisi()
 	var ogeler []arayuz.ListeOgesi
 	for _, d := range m.dallar {
 		o := arayuz.ListeOgesi{ID: d, Baslik: "⎇ " + safe(d), Alt: dil.T("Henüz kayıt yok.")}
@@ -389,7 +391,18 @@ func (m model) dallarSekmesi() arayuz.Oge {
 		if d == m.aktifProje.AktifDal {
 			o.Rozetler = []arayuz.Rozet{{Metin: dil.T("etkin"), Renk: "iyi"}}
 		} else {
-			o.Dugmeler = []arayuz.Oge{arayuz.Dugme("dalaGec", dil.T("Geç")), arayuz.Dugme("dalSil", dil.T("Sil"), arayuz.Tehlikeli)}
+			o.Dugmeler = []arayuz.Oge{arayuz.Dugme("dalaGec", dil.T("Geç"))}
+		}
+		kural, korumali := g.dalKurali(m.aktifProje.ID, d)
+		if korumali {
+			o.Rozetler = append(o.Rozetler, arayuz.Rozet{Metin: dil.T("korumalı"), Renk: "uyari"})
+			o.Alt += " · " + dalKuraliMetni(kural)
+		}
+		if korumali || yetkili {
+			o.Dugmeler = append(o.Dugmeler, arayuz.Dugme("dalKoruma", dil.T("Koruma"), arayuz.Hayalet, arayuz.IleIkon("kilit")))
+		}
+		if d != m.aktifProje.AktifDal && !korumali {
+			o.Dugmeler = append(o.Dugmeler, arayuz.Dugme("dalSil", dil.T("Sil"), arayuz.Tehlikeli))
 		}
 		ogeler = append(ogeler, o)
 	}
