@@ -171,6 +171,16 @@ type webIstekAyrintisi struct {
 	// OnayEksik, onaylar yetmediği için birleştirilemediğidir (bkz. dal_koruma.go).
 	OnayDurumu string `json:"onayDurumu,omitempty"`
 	OnayEksik  bool   `json:"onayEksik,omitempty"`
+	// Yontemler, açık isteğin kullanılabilen birleştirme yöntemleridir
+	// (bkz. istek_yontem.go).
+	Yontemler []webIstekYontemi `json:"yontemler,omitempty"`
+}
+
+// webIstekYontemi, sayfanın birleştirme yöntemi seçimindeki bir seçenektir.
+type webIstekYontemi struct {
+	Deger    string `json:"deger"`
+	Ad       string `json:"ad"`
+	Aciklama string `json:"aciklama"`
 }
 
 type webKonuCevabi struct {
@@ -240,6 +250,14 @@ func webKonu(b webBaglam, id string) (webKonuCevabi, error) {
 	out.Yetki.Onayla = izin(olayOnay)
 	if metin, yeterli := istekOnayDurumu(b.g, b.p.ID, k); metin != "" && k.Durum == durumAcik {
 		ia.OnayDurumu, ia.OnayEksik = metin, !yeterli
+	}
+	if k.Durum == durumAcik && !oz.eksik {
+		for _, y := range istekYontemleri {
+			if y == yontemIleri && !istekIleriSarilirMi(b.dataDir, b.p, k) {
+				continue
+			}
+			ia.Yontemler = append(ia.Yontemler, webIstekYontemi{Deger: string(y), Ad: y.adi(), Aciklama: y.aciklamasi()})
+		}
 	}
 	out.Yetki.Birlestir = k.Durum == durumAcik && !oz.eksik && ia.Hedefte && !ia.OnayEksik
 	return out, nil

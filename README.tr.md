@@ -220,16 +220,26 @@ bir kaynak ve bir hedef dal belirtir (varsayılan: etkin dal → `ana`) ve kayna
   dosya farkının altındaki form, `deltax istek yorum <no> --dosya <yol> --satir <n> -m <metin>`. Satır, isteğin o
   anki ucundaki dosyaya göredir; zaman çizelgesi satırı alıntılar, yorumlar o dosyanın farkının altında da
   görünür (`deltax istek fark` dahil).
-- **Birleştirme** hedef dalda yapılır: o dala geç ve `b`'ye bas (masaüstünde **Birleştir**, komut
-  satırında `deltax istek birlestir`). Çakışma yoksa istek hemen birleşmiş olur; çakışma varsa
-  Değişiklikler'de çözüp kaydedince birleşmiş olur. İsteğin kayıtları hedef dala başka bir yoldan (ör.
+- **Birleştirme** hedef dalda yapılır: o dala geç, `b`'ye bas (masaüstünde ve zengin sayfada **Birleştir**,
+  komut satırında `deltax istek birlestir`) ve GitHub'daki birleştirme düğmesi gibi isteğin nasıl gireceğini
+  seç. DeltaX son seçimi açık kaldıkça hatırlar.
+  - **Birleştirme kaydı oluştur** (varsayılan): isteğin bütün kayıtları hedefe, hedef ileri sarılabilse de
+    bir birleştirme kaydıyla girer. Kaydın ilk ebeveyni hedefin birleşmeden önceki hâlidir; böylece
+    birleşmiş isteğin kayıtları ve değişen dosyaları her üyede görünmeye devam eder. Çakışma varsa
+    Değişiklikler'de çözüp kaydedince istek birleşmiş olur.
+  - **Sıkıştırarak birleştir** (`--sikistir`): isteğin değişiklikleri hedefe tek bir kayıt olarak girer;
+    isteğin kendi kayıtları hedefin geçmişine girmez. Kaydın mesajı isteğin başlığı ve numarasıyla altında
+    kayıtlarının mesajlarıdır; bu yüzden herhangi birindeki "düzeltir #a1b2" o sorunu yine kapatır. Kaydı,
+    birleştirenin olayı gelmeden çeken üye de isteği birleşmiş görür: kayıt numarasından ve içeriğinden
+    tanınır.
+  - **İleri sar** (`--ileri`): hedef dal isteğin ucuna taşınır, yeni kayıt oluşmaz; yalnızca hedefte
+    kaynağın içermediği kayıt yoksa olur. Birleşmiş isteğin kayıtlarını ve dosyalarını sonradan yalnızca
+    ileri sarmayı yapan bilgisayar gösterebilir; başka yerlerde istek, dosya değiştirmiyor demek yerine
+    değişikliklerinin gösterilemediğini söyler.
+
+  Hedefle çakışan bir istek yalnızca birleştirme kaydıyla birleşir; sıkıştırmak için hedef dalı kaynak dala
+  birleştir, çakışmaları orada çöz ve isteği güncelle. İsteğin kayıtları hedef dala başka bir yoldan (ör.
   sıradan bir birleştirmeyle) girerse istek yine birleşmiş sayılır.
-- GitHub'daki **Merge pull request** gibi, istek birleştirilirken hedef dal ileri sarılabilse de her
-  zaman bir birleştirme kaydı oluşur. Kaydın ilk ebeveyni hedefin birleşmeden önceki hâlidir; böylece
-  birleşmiş isteğin kayıtları ve değişen dosyaları her üyede görünmeye devam eder. İsteğin kayıtları
-  hedefe ileri sarmayla (sıradan bir dal birleştirmesiyle) girdiyse bunlar yalnızca ileri sarmayı
-  yapan bilgisayarda bulunur; başka yerlerde istek, dosya değiştirmiyor demek yerine değişikliklerinin
-  gösterilemediğini söyler.
 - İsteği açan kaynak dala yeni kayıtlar ekleyince istek yeni uca taşınır ve önceki onaylar düşer: yeni
   kayıtları kapsamazlar.
 - Sorunlarda olduğu gibi her adım imzalı bir olaydır: onay ve birleştirme yalnızca bir grup üyesinin,
@@ -254,7 +264,8 @@ içermeyen bir kayda taşınamaz). Kural ayrıca şunları isteyebilir:
 Kurallar üye listesiyle yayılır, böylece her üyeye ulaşır; her üye onları kendi bilgisayarında kaydederken,
 birleştirirken, bir üyenin ucunu çekerken ve Git köprüsünden push alırken uygular (korunan dala push
 "protected branch" diye reddedilir). Bir üyenin ucu geldiğinde ilk-ebeveyn çizgisindeki her kayıt onaylı bir
-istekten gelmeli ya da bu tür iki çizginin temiz, kendiliğinden birleşmesi olmalıdır; değilse sorunlu kayıt
+istekten gelmeli (birleştirme kaydıyla, sıkıştırılarak ya da ileri sarılarak; sıkıştırma kaydının içeriği
+tam olarak ebeveyniyle isteğin ucunun birleşimi olmalıdır) ya da bu tür iki çizginin temiz, kendiliğinden birleşmesi olmalıdır; değilse sorunlu kayıt
 adıyla reddedilir — isteğin onayları henüz gelmediyse önce çek. İlk kez görülen bir dal olduğu gibi kabul
 edilir. Eski DeltaX sürümleri ve VS Code eklentisi kuralları uygulamaz.
 
@@ -398,7 +409,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Eski (sıkıştırılmamış) nesneleri sıkıştır; deponun bütünlüğünü denetle (bozuk ya da eksik nesneler) |
 | `deltax sorun [--hepsi] [--etiket e] [--bana]`, `sorun ac başlık [-m açıklama]`, `sorun etiket no etiketler`, `sorun ata no üyeler`, `sorun goster no`, `sorun yorum no -m metin`, `sorun kapat no [-m metin]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | Projenin sorunları: açık olanları listeler (`--hepsi`: hepsini), yenisini açar, yorumlarıyla gösterir, yorum yazar, kapatır, yeniden açar; `no`, listedeki numara (`#a1b2c3`) ya da başıdır |
-| `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya yol --satir n] -m metin`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı) birleştirir, kapatır, yeniden açar |
+| `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya yol --satir n] -m metin`, `istek onayla no`, `istek birlestir no [--sikistir] [--ileri]`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge [--squash] [--ff-only]`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı; birleştirme kaydıyla, sıkıştırarak ya da ileri sararak, bkz. Birleştirme istekleri) birleştirir, kapatır, yeniden açar |
 | `deltax surum`, `surum yayinla etiket [kayıt] [-t başlık] [-m notlar]`, `surum goster etiket`, `surum arsiv etiket [-o klasör]`, `surum sil etiket` | `release` (`list`, `create`, `show`, `download`, `delete`) | Sürümler: listeler, yayınlar ya da düzenler (notlar boşsa önceki sürümden bu yana kayıtlardan), önceki sürümden bu yana kayıtlarla gösterir, kaynak kodunu .zip olarak yazar, siler (etiket kalır) |
 | `deltax arsiv [kayıt] [-o klasör]` | `archive` | Bir kaydın dosyalarını .zip arşivi olarak yazar |
 | `deltax etkinlik` | `activity` | Katkıda bulunanlar, haftalık kayıtlar ve son etkinlik |
@@ -529,7 +540,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.5.0",
+  "version":     "2.6.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -568,6 +579,8 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `imza.go` | Kayıtların AND kimliğiyle imzalanması ve doğrulanması (Peer ID'den açık anahtar) |
 | `dal_koruma.go` | Dal koruma kuralları: saklanmaları ve üye listesiyle yayılmaları, kayıtların, birleştirmelerin ve gelen uçların kurallara göre denetlenmesi, çalışma klasörüne dokunmadan ağaç birleştirme |
 | `dal_koruma_ekran.go` | Terminaldeki dal koruma ekranı ve masaüstündeki penceresi |
+| `istek_yontem.go` | Birleştirme isteği yöntemleri: birleştirme kaydı, sıkıştırma (ve sıkıştırma kaydının sonradan tanınması), ileri sarma |
+| `istek_yontem_ekran.go` | Birleştirme yönteminin seçimi: terminal ekranı ve masaüstü penceresi |
 | `bakim.go` | Nesne sıkıştırma (gc), depo doğrulama (fsck), durum önbelleği |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
@@ -591,6 +604,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.6.0 | GitHub'daki birleştirme düğmesi gibi istek birleştirme yöntemleri: birleştirme kaydı oluştur (varsayılan), sıkıştırarak birleştir (mesajı isteğin kayıtlarının mesajlarını taşıyan tek kayıt; her üyede birleşmiş tanınır, içeriği tam olarak birleşimse korunan dala da girer) ya da ileri sar; terminalde `b` seçimi açar, masaüstünde pencere, zengin sayfada Birleştir'in yanında seçim, komut satırında `deltax istek birlestir --sikistir/--ileri` |
 | 2.5.0 | Dal koruması: grubun kurucusu ya da bir yönetici bir dalı korur (Dallar'da `p`, masaüstünde düğme ve pencere, zengin sayfada Ayarlar); korunan dal silinemez, geçmişi yeniden yazılamaz ve birleştirme isteği, belli sayıda onay (0–10) ve grup üyelerinin imzaladığı kayıtlar isteyebilir. Kurallar üye listesiyle yayılır ve her üye onları kaydederken, birleştirirken, çekerken ve Git push alırken uygular; istekler hâlâ gereken onayları gösterir |
 | 2.4.0 | Zengin proje sayfası klasik görünüm yerine kendi Değişiklikler (hazırla, geri al, kaydet, sakla), Sorunlar ve Çekme İstekleri (zaman çizelgesi, yorumlar, etiketler ve atananlar, farkta satır yorumu, onaylama ve birleştirme) ve Sürümler sekmelerini aldı; sayfa yeni projeyi Kod ile açar, klasik görünümden dönünce sekmesini hatırlar. Düzeltmeler: formların kaydet düğmesi kaydın "Kaydet"i yerine "Değişiklikleri kaydet" der; sorunların açık/kapalı durumu çevrilir; ileri sarılarak birleşen bir istek kayıt göstermiyor ve "dosya değiştirmiyor" diyordu — istek artık her zaman birleştirme kaydıyla birleşir, birleşme sonraki bir kayıtta fark edilse de isteğin tabanı bulunur, ileri sarmalar onu yapan bilgisayarda hatırlanır |
 | 2.3.0 | Masaüstünde kod barındırma siteleri gibi düzenlenmiş zengin proje sayfası: Kod (sözdizimi renklendirme, README), Geçmiş (dal grafiği, yan yana fark), Etkinlik (yıllık ısı haritası) ve Ayarlar (`and://` adresi, git ile klonlama); klasik görünüme geçiş. Masaüstünde kayıt, dal değişimi ya da çekmeden sonra proje özeti tazelenir |

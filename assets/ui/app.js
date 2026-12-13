@@ -1243,6 +1243,24 @@
       mdCiz(y.metin));
   }
 
+  // Birleştirme yöntemi: son seçilen hatırlanır; istekte kullanılamıyorsa
+  // ilk yöntem (birleştirme kaydı) seçilir.
+  let sonYontem = "birlestir";
+  function secilenYontem(ia) {
+    const y = ia.yontemler || [];
+    return y.some((s) => s.deger === sonYontem) ? sonYontem : (y[0] ? y[0].deger : "birlestir");
+  }
+  function yontemSecimi(ia) {
+    const y = ia.yontemler || [];
+    if (y.length < 2) return null;
+    const secili = secilenYontem(ia);
+    const s = el("select", { class: "secim", "aria-label": t("Birleştirme yöntemi"), on: { change: (e) => { sonYontem = e.target.value; s.title = aciklama(); } } },
+      y.map((o) => el("option", { value: o.deger, selected: o.deger === secili }, o.ad)));
+    const aciklama = () => (y.find((o) => o.deger === s.value) || {}).aciklama || "";
+    s.title = aciklama();
+    return s;
+  }
+
   function birlesmeKutusu(k) {
     const ia = k.istek;
     if (k.durum === "birlesti") {
@@ -1260,8 +1278,8 @@
         el("button", { class: "dugme kucuk eylem", on: { click: () => islem("hedefDalaGec", { konu: k.id }) } }, tf("⎇ %s dalına geç", k.hedef))));
     } else if (!ia.onayEksik) satirlar.push(el("div", { class: "imza-iyi" }, t("Bu istek birleştirilebilir.")));
     return el("div", { class: "birlesme-kutusu" }, durumSimgesi(k), el("div", { class: "icerik" }, satirlar,
-      el("div", { class: "dugme-satiri" },
-        el("button", { class: "dugme birincil eylem", disabled: !k.yetki.birlestir, on: { click: () => islem("istekBirlestir", { konu: k.id }) } }, simge("istek"), t("Birleştir")),
+      el("div", { class: "dugme-satiri" }, yontemSecimi(ia),
+        el("button", { class: "dugme birincil eylem", disabled: !k.yetki.birlestir, on: { click: () => islem("istekBirlestir", { konu: k.id, deger: secilenYontem(ia) }) } }, simge("istek"), t("Birleştir")),
         k.yetki.onayla ? el("button", { class: "dugme eylem", on: { click: () => islem("istekOnayla", { konu: k.id }) } }, simge("tamam"), t("Onayla")) : null)));
   }
 

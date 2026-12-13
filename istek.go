@@ -145,9 +145,10 @@ func kayitlarArasiDosyaFarki(dataDir, projeID, eskiKayit, yeniKayit, yol string)
 }
 
 // istekBirlestir, açık bir isteği etkin dala (isteğin hedef dalı olmalı)
-// birleştirir. Çakışma yoksa istek hemen "birleşti" olur; çakışma varsa
-// dosyalar çözülüp kaydedilince (bkz. istekleriEsle).
-func istekBirlestir(dataDir, projeID string, g Grup, k Konu, ben Uye) (birlestirmeBilgisi, error) {
+// yontem'le birleştirir (bkz. istek_yontem.go). Çakışma yoksa istek hemen
+// "birleşti" olur; birleştirme kaydında çakışma varsa dosyalar çözülüp
+// kaydedilince (bkz. istekleriEsle).
+func istekBirlestir(dataDir, projeID string, g Grup, k Konu, ben Uye, yontem istekYontemi) (birlestirmeBilgisi, error) {
 	var b birlestirmeBilgisi
 	if k.Tur != olayIstek || k.Durum != durumAcik {
 		return b, errors.New(dil.T("yalnızca açık bir istek birleştirilebilir"))
@@ -168,10 +169,26 @@ func istekBirlestir(dataDir, projeID string, g Grup, k Konu, ben Uye) (birlestir
 	if !nesneVarMi(dataDir, projeID, k.Uc) {
 		return b, errors.New(dil.T("isteğin kayıtları bu bilgisayarda yok — isteği açan üyeden çek iste"))
 	}
-	// GitHub'daki "Merge pull request" gibi, dal ileri sarılabilse de
-	// birleştirme kaydı oluşur: ilk ebeveyni hedefin birleşmeden önceki
-	// ucudur, isteğin değişiklikleri birleştikten sonra da her üyede bulunur.
-	b, err = birlestirIslemiSec(dataDir, projeID, k.Uc, ben.Ad, konuNo(k.ID)+" ("+k.KaynakDal+")", true)
+	kaynakAdi := konuNo(k.ID) + " (" + k.KaynakDal + ")"
+	switch yontem {
+	case yontemSikistir:
+		b, err = istekSikistir(dataDir, projeID, k, ben.Ad)
+		if err != nil {
+			return b, err
+		}
+		if !b.zatenGuncel {
+			// Yazılamazsa (imza yok) istekleriEsle kaydı sonra tanır.
+			_, _ = konuyaOlayEkle(dataDir, projeID, g, k, ben.PeerID, Olay{Tur: olayBirlesti, Kayit: b.yeniKayit, Yazar: ben.Ad})
+		}
+	case yontemIleri:
+		b, err = birlestirIslemiSec(dataDir, projeID, k.Uc, ben.Ad, kaynakAdi, kipIleriSar)
+	default:
+		// GitHub'daki "Merge pull request" gibi, dal ileri sarılabilse de
+		// birleştirme kaydı oluşur: ilk ebeveyni hedefin birleşmeden önceki
+		// ucudur, isteğin değişiklikleri birleştikten sonra da her üyede
+		// bulunur.
+		b, err = birlestirIslemiSec(dataDir, projeID, k.Uc, ben.Ad, kaynakAdi, kipKayitli)
+	}
 	if err != nil || len(b.catismalar) > 0 {
 		return b, err
 	}
@@ -196,6 +213,11 @@ func istekleriEsle(dataDir, projeID string, g Grup, ben Uye) int {
 		}
 		if hu := p.Dallar[k.HedefDal]; hu != "" && (hu == k.Uc || atalariTopla(dataDir, projeID, hu)[k.Uc]) {
 			if _, err := konuyaOlayEkle(dataDir, projeID, g, k, ben.PeerID, Olay{Tur: olayBirlesti, Kayit: hu, Yazar: ben.Ad}); err == nil {
+				n++
+			}
+			continue
+		} else if s, ok := sikistirmaKaydiBul(dataDir, projeID, hu, k); ok {
+			if _, err := konuyaOlayEkle(dataDir, projeID, g, k, ben.PeerID, Olay{Tur: olayBirlesti, Kayit: s, Yazar: ben.Ad}); err == nil {
 				n++
 			}
 			continue

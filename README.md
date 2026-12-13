@@ -242,16 +242,27 @@ branch's tip.
   under a file's diff on the desktop, `deltax istek yorum <no> --dosya <path> --satir <n> -m <text>`. The line
   refers to the file in the request's tip at that moment; the timeline quotes it, and the comments appear
   under that file's diff (also in `deltax istek fark`).
-- **Merging** happens on the target branch: switch to it and press `b` (**Merge** on the desktop,
-  `deltax istek birlestir` on the command line). Without conflicts the request is marked merged at once;
-  with conflicts, resolve them in Changes and commit, and the request is marked merged then. A request
-  also counts as merged when its commits reach the target branch another way (e.g. a regular merge).
-- Like GitHub's **Merge pull request**, merging a request always creates a merge commit, even when the
-  target branch could be fast-forwarded. Its first parent is the target before the merge, so every
-  member keeps seeing a merged request's commits and changed files. If a request's commits reached the
-  target by a fast-forward (a regular branch merge), they are found only on the computer that did the
-  fast-forward; elsewhere the request says its changes can't be shown instead of claiming it changes
-  no files.
+- **Merging** happens on the target branch: switch to it and press `b` (**Merge** on the desktop and on
+  the rich page, `deltax istek birlestir` on the command line) and pick how the request goes in, like
+  GitHub's merge button. DeltaX remembers the last choice while it runs.
+  - **Create a merge commit** (the default): all of the request's commits reach the target through a
+    merge commit, even when the target could be fast-forwarded. Its first parent is the target before
+    the merge, so every member keeps seeing a merged request's commits and changed files. With
+    conflicts, resolve them in Changes and commit; the request is marked merged then.
+  - **Squash and merge** (`--sikistir`): the request's changes reach the target as a single commit; the
+    request's own commits stay out of the target's history. The commit's message is the request's title
+    and number followed by its commits' messages, so a "fixes #a1b2" in any of them still closes that
+    issue. A member who pulls the commit before the merger's event arrives sees the request as merged
+    too: the commit is recognized by its number and its contents.
+  - **Fast-forward** (`--ileri`): the target moves to the request's tip and no new commit is created;
+    only possible when the target has no commits the source lacks. Only the computer that did the
+    fast-forward can show a merged request's commits and files later; elsewhere the request says its
+    changes can't be shown instead of claiming it changes no files.
+
+  A request that conflicts with the target can only be merged with a merge commit; to squash it, merge
+  the target branch into the source branch, resolve the conflicts there and update the request. A
+  request also counts as merged when its commits reach the target branch another way (e.g. a regular
+  merge).
 - When the author commits more on the source branch, the request moves to the new tip and earlier
   approvals are dropped: they don't cover the new commits.
 - Like issues, every step is a signed event: approving and merging count only when validly signed by
@@ -278,8 +289,9 @@ the rule can say:
 The rules travel with the member list, so every member gets them; each member enforces them on their own
 computer when committing, merging, pulling a member's tip and receiving a push over the Git bridge (a
 push to a protected branch is rejected as "protected branch"). When a member's tip arrives, every commit
-on its first-parent line must come from an approved pull request or be a clean automatic merge of two such
-lines; anything else is refused with the offending commit named — if the request's approvals haven't
+on its first-parent line must come from an approved pull request (merged with a merge commit, squashed or
+fast-forwarded; a squash commit's contents must be exactly its parent merged with the request's tip) or be
+a clean automatic merge of two such lines; anything else is refused with the offending commit named — if the request's approvals haven't
 arrived yet, pull first. A branch seen for the first time is accepted as it is. Older DeltaX versions and
 the VS Code extension don't enforce the rules.
 
@@ -466,7 +478,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Compress old (uncompressed) objects; check the repository's integrity (corrupt or missing objects) |
 | `deltax sorun [--hepsi] [--etiket l] [--bana]`, `sorun ac title [-m description]`, `sorun etiket no labels`, `sorun ata no members`, `sorun goster no`, `sorun yorum no -m text`, `sorun kapat no [-m text]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | The project's issues: list the open ones (`--hepsi`: all), open one, show it with its comments, comment, close, reopen; `no` is the number in the list (`#a1b2c3`) or its start |
-| `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya path --satir n] -m text`, `istek onayla no`, `istek birlestir no`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch), close, reopen |
+| `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya path --satir n] -m text`, `istek onayla no`, `istek birlestir no [--sikistir] [--ileri]`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge [--squash] [--ff-only]`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch; with a merge commit, squashed or fast-forwarded, see Pull requests), close, reopen |
 | `deltax surum`, `surum yayinla tag [commit] [-t title] [-m notes]`, `surum goster tag`, `surum arsiv tag [-o folder]`, `surum sil tag` | `release` (`list`, `create`, `show`, `download`, `delete`) | Releases: list, publish or edit (notes from the commits since the previous release when empty), show with the commits since the previous release, write the source code as a .zip, delete (the tag stays) |
 | `deltax arsiv [commit] [-o folder]` | `archive` | Write a commit's files as a .zip archive |
 | `deltax etkinlik` | `activity` | Contributors, commits per week and recent activity |
@@ -623,7 +635,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.5.0",
+  "version":     "2.6.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -665,6 +677,8 @@ Source code: [this repository](.)
 | `imza.go` | Signing commits with the AND identity and verifying them (public key from the Peer ID) |
 | `dal_koruma.go` | Branch protection rules: storing and spreading them with the member list, checking commits, merges and incoming tips against them, merging trees without touching the working folder |
 | `dal_koruma_ekran.go` | The branch protection screen in the terminal and its dialog on the desktop |
+| `istek_yontem.go` | Pull request merge methods: merge commit, squash (and recognizing a squash commit later), fast-forward |
+| `istek_yontem_ekran.go` | Choosing the merge method: the terminal screen and the desktop dialog |
 | `bakim.go` | Object compression (gc), repository verification (fsck), status cache |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
@@ -688,6 +702,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.6.0 | Pull request merge methods, like GitHub's merge button: create a merge commit (the default), squash and merge (one commit whose message carries the request's commits' messages; recognized as merged on every member, accepted on protected branches when its contents are exactly the merge) or fast-forward; `b` opens the choice in the terminal, a dialog on the desktop, a select next to Merge on the rich page, `deltax istek birlestir --sikistir/--ileri` on the command line |
 | 2.5.0 | Branch protection: the group's founder or an admin protects a branch (`p` in Branches, a button and a dialog on the desktop, Settings in the rich page); a protected branch can't be deleted or have its history rewritten, and can require pull requests, a number of approvals (0–10) and commits signed by group members. The rules travel with the member list and every member enforces them when committing, merging, pulling and receiving a Git push; pull requests show the approvals still needed |
 | 2.4.0 | The rich project page gets its own Changes (stage, revert, commit, stash), Issues and Pull requests (timeline, comments, labels and assignees, line comments on the diff, approve and merge) and Releases tabs instead of the classic view; the page opens a new project on Code and remembers its tab when switching back from the classic view. Fixes: save buttons of forms say "Save changes" instead of the commit's "Save"; the open/closed state of issues is translated; a pull request merged by fast-forward showed no commits and "changes no files" — merging a request now always creates a merge commit, a merged request's base is found even when the merge was noticed after a later commit, and a fast-forward merge is remembered on the computer that did it |
 | 2.3.0 | Rich project page on the desktop, laid out like a code-hosting site: Code (syntax highlighting, README), History (branch graph, side-by-side diff), Activity (yearly heatmap) and Settings (`and://` address, cloning with git); a switch back to the classic view. The project summary is refreshed after a commit, branch switch or pull on the desktop |

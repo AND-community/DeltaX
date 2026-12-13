@@ -175,7 +175,7 @@ func (m model) keyIstek(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m.konuyaOlayYaz(k, Olay{Tur: tur})
 	case "b":
-		return m.istegiBirlestir(k)
+		return m.istekYonteminiAc(k), nil
 	}
 	return m, nil
 }
@@ -240,12 +240,13 @@ func (m model) yeniIstekAc(baslik, metin, kaynak, hedef string) (tea.Model, tea.
 // istekBirlestiSonucu, bir isteğin arka planda birleştirilmesinin sonucudur.
 type istekBirlestiSonucu struct {
 	projeID, konuID string
+	yontem          istekYontemi
 	bilgi           birlestirmeBilgisi
 	err             error
 }
 
-// istegiBirlestir, isteği etkin dala birleştirir (arka planda).
-func (m model) istegiBirlestir(k Konu) (tea.Model, tea.Cmd) {
+// istegiBirlestir, isteği etkin dala yontem'le birleştirir (arka planda).
+func (m model) istegiBirlestir(k Konu, yontem istekYontemi) (tea.Model, tea.Cmd) {
 	if m.pending || m.aktifProje == nil {
 		return m, nil
 	}
@@ -257,8 +258,8 @@ func (m model) istegiBirlestir(k Konu) (tea.Model, tea.Cmd) {
 	m.notice = ""
 	dataDir, projeID, g, ben := m.dataDir, m.aktifProje.ID, m.grup(), m.kendiUye()
 	return m, pendingCmd(m, func() tea.Msg {
-		b, err := istekBirlestir(dataDir, projeID, g, k, ben)
-		return istekBirlestiSonucu{projeID: projeID, konuID: k.ID, bilgi: b, err: err}
+		b, err := istekBirlestir(dataDir, projeID, g, k, ben, yontem)
+		return istekBirlestiSonucu{projeID: projeID, konuID: k.ID, yontem: yontem, bilgi: b, err: err}
 	})
 }
 
@@ -279,7 +280,16 @@ func (m model) istekBirlesti(msg istekBirlestiSonucu) (tea.Model, tea.Cmd) {
 		m.notice, m.isErr = dil.F("%s birleştirilirken %d dosyada çakışma çıktı — Değişiklikler'de çözüp kaydedince istek birleşmiş olur.", no, len(msg.bilgi.catismalar)), true
 		return m, nil
 	}
-	m.notice, m.isErr = dil.F("%s birleştirildi: %s", no, kisaHash(msg.bilgi.yeniKayit)), false
+	switch {
+	case msg.bilgi.zatenGuncel:
+		m.notice, m.isErr = dil.F("%s zaten güncel", safe(m.aktifProje.AktifDal)), false
+	case msg.yontem == yontemSikistir:
+		m.notice, m.isErr = dil.F("%s sıkıştırılarak birleştirildi: %s", no, kisaHash(msg.bilgi.yeniKayit)), false
+	case msg.bilgi.ileriSarma:
+		m.notice, m.isErr = dil.F("%s birleştirildi: %s dalı ileri sarıldı (%s).", no, safe(m.aktifProje.AktifDal), kisaHash(msg.bilgi.yeniKayit)), false
+	default:
+		m.notice, m.isErr = dil.F("%s birleştirildi: %s", no, kisaHash(msg.bilgi.yeniKayit)), false
+	}
 	return m, m.olaylariYayCmd()
 }
 
@@ -744,7 +754,18 @@ func (m model) istekOlayi(o arayuz.Olay) (tea.Model, tea.Cmd, bool) {
 		y, c := m.yeniIstekAc(o.Degerler["baslik"], o.Degerler["metin"], o.Degerler["kaynak"], o.Degerler["hedef"])
 		return y, c, true
 	case "istekBirlestir":
-		return tusla(ekIstek, "b")
+		if o.Deger == "" {
+			return tusla(ekIstek, "b")
+		}
+		// Zengin sayfa yöntemi kendi seçer.
+		y, c := m.yontemleBirlestir(o.Deger)
+		return y, c, true
+	case "istekYontemFormu":
+		if m.ekran != ekIstekYontem {
+			return m, nil, true
+		}
+		y, c := m.yontemleBirlestir(o.Degerler["yontem"])
+		return y, c, true
 	case "istekOnayla":
 		return tusla(ekIstek, "o")
 	case "istekDurumu":

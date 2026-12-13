@@ -208,13 +208,24 @@ type birlestirmeBilgisi struct {
 // birlestirIslemi, uzakHead'i etkin dala birleştirir. kaynakAdi, birleştirme
 // kaydının mesajında görünen addır (dal adı ya da "üye/dal").
 func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birlestirmeBilgisi, error) {
-	return birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi, false)
+	return birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi, kipOtomatik)
 }
 
-// birlestirIslemiSec, birlestirIslemi'dir; kayitZorunlu, dal ileri
-// sarılabilse de birleştirme kaydı oluşturur (git merge --no-ff). Boş bir dal
-// yine ileri sarılır: birleştirme kaydının ilk ebeveyni olacak kayıt yoktur.
-func birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi string, kayitZorunlu bool) (birlestirmeBilgisi, error) {
+// birlestirmeKipi, birleştirmenin ileri sarma ile birleştirme kaydı arasındaki
+// seçimidir.
+type birlestirmeKipi int
+
+const (
+	kipOtomatik birlestirmeKipi = iota // ileri sarılabiliyorsa ileri sar (git merge)
+	kipKayitli                         // her zaman birleştirme kaydı (git merge --no-ff)
+	kipIleriSar                        // yalnızca ileri sar (git merge --ff-only)
+)
+
+// birlestirIslemiSec, birlestirIslemi'dir; kip, dal ileri sarılabildiğinde ne
+// olacağını seçer. Boş bir dal kipKayitli'de de ileri sarılır: birleştirme
+// kaydının ilk ebeveyni olacak kayıt yoktur. kipIleriSar'da dal ileri
+// sarılamıyorsa hiçbir şey değişmez.
+func birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi string, kip birlestirmeKipi) (birlestirmeBilgisi, error) {
 	var b birlestirmeBilgisi
 	birak, err := projeKilitle(dataDir, projeID)
 	if err != nil {
@@ -256,8 +267,12 @@ func birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi string, kay
 	if len(engeller) > 0 {
 		return b, errors.New(dil.F("önce bu dosyalardaki değişiklikleri kaydet: %s", yolListesi(engeller)))
 	}
+	ileriSarilir := yerelHead == "" || temel == yerelHead
+	if kip == kipIleriSar && !ileriSarilir {
+		return b, fmt.Errorf(dil.T("%s dalı ileri sarılamaz: dalda birleştirilen uçta olmayan kayıtlar var"), p.AktifDal)
+	}
 	g, kural, korumali := projeDalKurali(dataDir, p, p.AktifDal)
-	if yerelHead == "" || (temel == yerelHead && !kayitZorunlu) {
+	if yerelHead == "" || (ileriSarilir && kip != kipKayitli) {
 		if err := dalKorumaDenetle(dataDir, p, g, p.AktifDal, yerelHead, uzakHead); err != nil {
 			return b, err
 		}

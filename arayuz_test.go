@@ -463,6 +463,7 @@ func TestArayuz_HerDilde(t *testing.T) {
 			"sorun-suzgec":  bas(t, m, "s", "b"),
 			"istekler":      bas(t, m, "i"),
 			"istek":         bas(t, m, "i", "enter"),
+			"istek-yontem":  bas(t, m, "i", "enter", "b"),
 			"istek-yeni":    bas(t, m, "i", "n"),
 			"kod":           bas(t, m, "g"),
 			"kod-dosya":     bas(t, m, "g", "enter"),

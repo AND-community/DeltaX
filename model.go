@@ -72,6 +72,7 @@ const (
 	ekKonuEtiket
 	ekGrafik
 	ekDalKoruma
+	ekIstekYontem
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -664,6 +665,8 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"f, enter", dil.T("isteğin bütün farkı")}, {"y", dil.T("yorum yaz")}, {"o", dil.T("onayla")}, {"l", dil.T("bir dosyanın satırına yorum yaz")}, {"e", dil.T("etiketleri değiştir")}, {"a", dil.T("kendini ata ya da atamayı kaldır")}, {"b", dil.T("etkin dala birleştir")}, {"x", dil.T("isteği kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekDallar:
 		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"p", dil.T("koruma")}, {"esc", dil.T("geri")}}
+	case ekIstekYontem:
+		return []kisayol{{"↑/↓", dil.T("yöntem seç")}, {"enter", dil.T("birleştir")}, {"esc", dil.T("geri")}}
 	case ekDalKoruma:
 		return []kisayol{{"i", dil.T("istek")}, {"+ -", dil.T("onay")}, {"s", dil.T("imza")}, {"enter", dil.T("kaydet")}, {"x", dil.T("korumayı kaldır")}, {"esc", dil.T("geri")}}
 	case ekDiff:

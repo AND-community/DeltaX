@@ -102,7 +102,7 @@ func TestIstekKapatacagiSorunlar(t *testing.T) {
 		if _, err := dalaGecIslemi(dataDir, p.ID, "ana"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := istekBirlestir(dataDir, p.ID, g, k, Uye{Ad: "kurucu", PeerID: kurucu.peerID}); err != nil {
+		if _, err := istekBirlestir(dataDir, p.ID, g, k, Uye{Ad: "kurucu", PeerID: kurucu.peerID}, yontemKayit); err != nil {
 			t.Fatal(err)
 		}
 	})

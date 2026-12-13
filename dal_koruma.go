@@ -271,6 +271,13 @@ func (d *korumaDenetcisi) hakli(uc string, derinlik int) error {
 		if err != nil {
 			return err
 		}
+		if d.sikistirmaMi(commit) {
+			// Onaylı bir isteğin sıkıştırılmış hâli: isteğin kayıtları dala
+			// girmez, yalnızca bu kayıt girer.
+			d.kabul[c] = true
+			c = commit.Ebeveynler[0]
+			continue
+		}
 		if derinlik >= enDerinBirlesme || !kendiligindenBirlesmeMi(d.dataDir, d.projeID, commit) {
 			return fmt.Errorf(dil.T("%s dalı korumalı: %s kaydı bu dala onaylı bir birleştirme isteği olmadan giriyor — isteğin onayları henüz gelmediyse önce çek"), d.dal, kisaHash(c))
 		}
@@ -283,6 +290,17 @@ func (d *korumaDenetcisi) hakli(uc string, derinlik int) error {
 	return nil
 }
 
+// sikistirmaMi, c'nin onaylı isteklerden birinin sıkıştırılmış hâli olup
+// olmadığıdır (bkz. sikistirmaKaydiMi).
+func (d *korumaDenetcisi) sikistirmaMi(c Commit) bool {
+	for uc := range d.onayli {
+		if sikistirmaKaydiMi(d.dataDir, d.projeID, c, uc) {
+			return true
+		}
+	}
+	return false
+}
+
 // kendiligindenBirlesmeMi, c'nin iki ebeveynli bir birleştirme kaydı ve
 // ağacının ebeveynlerinin çakışmasız, elle değiştirilmemiş birleşimi
 // olduğudur.
@@ -290,8 +308,24 @@ func kendiligindenBirlesmeMi(dataDir, projeID string, c Commit) bool {
 	if len(c.Ebeveynler) != 2 {
 		return false
 	}
+	return safBirlesimMi(dataDir, projeID, c.Agac, c.Ebeveynler[0], c.Ebeveynler[1])
+}
+
+// sikistirmaKaydiMi, c'nin tek ebeveynli ve ağacının ebeveyniyle uc'un
+// çakışmasız, elle değiştirilmemiş birleşimi olduğudur: uc'un sıkıştırılarak
+// (squash) birleştirilmesiyle oluşan kayıt.
+func sikistirmaKaydiMi(dataDir, projeID string, c Commit, uc string) bool {
+	if len(c.Ebeveynler) != 1 || uc == "" {
+		return false
+	}
+	return safBirlesimMi(dataDir, projeID, c.Agac, c.Ebeveynler[0], uc)
+}
+
+// safBirlesimMi, agac'ın yerel ve uzak kayıtlarının (ortak atalarına göre)
+// çakışmasız üç yönlü birleşimiyle aynı olduğudur.
+func safBirlesimMi(dataDir, projeID, agac, yerel, uzak string) bool {
 	agaclar := make([]string, 3)
-	for i, h := range []string{ortakAta(dataDir, projeID, c.Ebeveynler[0], c.Ebeveynler[1]), c.Ebeveynler[0], c.Ebeveynler[1]} {
+	for i, h := range []string{ortakAta(dataDir, projeID, yerel, uzak), yerel, uzak} {
 		a, err := headTreeOf(dataDir, projeID, h)
 		if err != nil {
 			return false
@@ -302,7 +336,7 @@ func kendiligindenBirlesmeMi(dataDir, projeID string, c Commit) bool {
 	if err != nil || catisma {
 		return false
 	}
-	gercek, err := agacHaritala(dataDir, projeID, c.Agac)
+	gercek, err := agacHaritala(dataDir, projeID, agac)
 	if err != nil || len(gercek) != len(beklenen) {
 		return false
 	}

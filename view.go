@@ -141,6 +141,8 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewYeniDal()
 	case ekDalKoruma:
 		return m.viewDalKoruma(w)
+	case ekIstekYontem:
+		return m.viewIstekYontem(w)
 	case ekDiff:
 		return m.viewDiff()
 	case ekGonderSecim:
@@ -207,6 +209,7 @@ var ekranAdlari = map[ekran][]string{
 	ekGezginAra:       {dil.K("Kod"), dil.K("Ara")},
 	ekGezginSonuc:     {dil.K("Kod"), dil.K("Arama sonuçları")},
 	ekIstekSatirYorum: {dil.K("İstekler"), dil.K("Satıra yorum")},
+	ekIstekYontem:     {dil.K("İstekler"), dil.K("Birleştirme yöntemi")},
 	ekKonuEtiket:      {dil.K("Sorunlar"), dil.K("Etiketler")},
 	ekGrafik:          {dil.K("Günlük"), dil.K("Grafik")},
 	ekDalKoruma:       {dil.K("Dallar"), dil.K("Koruma")},
@@ -218,7 +221,7 @@ func projeEkraniMi(e ekran) bool {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
 		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
-		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik, ekDalKoruma:
+		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik, ekDalKoruma, ekIstekYontem:
 		return true
 	}
 	return false

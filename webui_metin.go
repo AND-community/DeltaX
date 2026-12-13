@@ -62,6 +62,7 @@ func webMetinleri() map[string]string {
 		"Birleşince kapanacak sorunlar: %s": dil.T("Birleşince kapanacak sorunlar: %s"),
 		"birleşti":                          dil.T("birleşti"),
 		"Birleştir":                         dil.T("Birleştir"),
+		"Birleştirme yöntemi":               dil.T("Birleştirme yöntemi"),
 		"Birleştirmek için önce isteğin hedef dalına geç: %s":                             dil.T("Birleştirmek için önce isteğin hedef dalına geç: %s"),
 		"Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste.": dil.T("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste."),
 		"Bu istek birleştirilebilir.":                                                     dil.T("Bu istek birleştirilebilir."),

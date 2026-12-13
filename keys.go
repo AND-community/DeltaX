@@ -54,6 +54,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyYeniDal(msg)
 	case ekDalKoruma:
 		return m.keyDalKoruma(msg)
+	case ekIstekYontem:
+		return m.keyIstekYontem(msg)
 	case ekDiff:
 		return m.keyDiff(msg)
 	case ekGonderSecim:

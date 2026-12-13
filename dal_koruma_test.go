@@ -107,7 +107,7 @@ func TestDalKorumasi_OnayliIstekBirlesir(t *testing.T) {
 		if metin, yeterli := istekOnayDurumu(g, p.ID, k); yeterli || metin != "Gereken onaylar: 0/1" {
 			t.Errorf("onay durumu %q %v", metin, yeterli)
 		}
-		_, err := istekBirlestir(dataDir, p.ID, g, k, ben)
+		_, err := istekBirlestir(dataDir, p.ID, g, k, ben, yontemKayit)
 		hataIcerir(t, err, "0/1", "onaysız birleştirme")
 		if _, err := konuyaOlayEkle(dataDir, p.ID, g, k, kurucu.peerID, Olay{Tur: olayOnay, Yazar: "kurucu"}); err != nil {
 			t.Fatal(err)
@@ -116,7 +116,7 @@ func TestDalKorumasi_OnayliIstekBirlesir(t *testing.T) {
 		if _, yeterli := istekOnayDurumu(g, p.ID, k); !yeterli {
 			t.Error("onaydan sonra yeterli olmalı")
 		}
-		if b, err := istekBirlestir(dataDir, p.ID, g, k, ben); err != nil || b.ileriSarma {
+		if b, err := istekBirlestir(dataDir, p.ID, g, k, ben, yontemKayit); err != nil || b.ileriSarma {
 			t.Fatalf("onaylı birleştirme %+v %v", b, err)
 		}
 	})
@@ -167,7 +167,7 @@ func TestDalKorumasi_UyedenGelenUc(t *testing.T) {
 		var b birlestirmeBilgisi
 		kurucu.olarak(t, func() {
 			var err error
-			if b, err = birlestirIslemiSec(dataDir, p.ID, uc, "kurucu", "istek", true); err != nil || b.ileriSarma {
+			if b, err = birlestirIslemiSec(dataDir, p.ID, uc, "kurucu", "istek", kipKayitli); err != nil || b.ileriSarma {
 				t.Fatalf("üyenin birleştirmesi %+v %v", b, err)
 			}
 		})
@@ -287,11 +287,11 @@ func TestDalKorumasi_CatismaKorumaliDaldaCozulmez(t *testing.T) {
 	}
 	ben := Uye{Ad: "kurucu", PeerID: kurucu.peerID}
 	kurucu.olarak(t, func() {
-		if _, err := istekBirlestir(dataDir, p.ID, g, k1, ben); err != nil {
+		if _, err := istekBirlestir(dataDir, p.ID, g, k1, ben, yontemKayit); err != nil {
 			t.Fatal(err)
 		}
 		oncesi := projeUcu(t, dataDir, p.ID, "ana")
-		_, err := istekBirlestir(dataDir, p.ID, g, k2, ben)
+		_, err := istekBirlestir(dataDir, p.ID, g, k2, ben, yontemKayit)
 		hataIcerir(t, err, "çakışıyor", "çakışan istek")
 		if uc := projeUcu(t, dataDir, p.ID, "ana"); uc != oncesi {
 			t.Error("çakışan istek dalı değiştirdi")

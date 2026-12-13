@@ -211,7 +211,10 @@ func TestWebUI_Istekler(t *testing.T) {
 	}
 	// ana ileri sarılabilir; istek yine birleştirme kaydıyla birleşir, bu
 	// yüzden birleşmiş isteğin kayıtları ve dosyaları görünmeye devam eder.
-	s.Yurut(s.Web(map[string]any{"tur": "olay", "olay": arayuz.OlayTikla, "oge": "istekBirlestir", "konu": k.ID}), 6)
+	if len(ay.Istek.Yontemler) != 3 || ay.Istek.Yontemler[2].Deger != string(yontemIleri) {
+		t.Fatalf("yöntemler: %+v", ay.Istek.Yontemler)
+	}
+	s.Yurut(s.Web(map[string]any{"tur": "olay", "olay": arayuz.OlayTikla, "oge": "istekBirlestir", "konu": k.ID, "deger": "birlestir"}), 6)
 	if s.Ekran().Diyalog != nil {
 		s.Yurut(s.Tikla("onayEvet"), 6)
 	}

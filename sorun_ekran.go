@@ -36,9 +36,11 @@ type sorunDurumu struct {
 	satirTaslak                string          // masaüstündeki satır yorumu metni
 
 	// Birleştirme istekleri (bkz. istek_ekran.go):
-	istekIdx int
-	ozet     istekOzeti // açık isteğin kayıtları ve dosyaları
-	dosya    string     // masaüstünde farkı açık dosya
+	istekIdx  int
+	ozet      istekOzeti   // açık isteğin kayıtları ve dosyaları
+	dosya     string       // masaüstünde farkı açık dosya
+	yontem    istekYontemi // son seçilen birleştirme yöntemi
+	yontemIdx int          // yöntem seçim ekranında imleç
 
 	// Masaüstündeki çok satırlı alanların ham değerleri (textinput satır
 	// sonlarını boşluğa çevirir).

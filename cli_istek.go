@@ -12,7 +12,8 @@ import (
 
 // cliIstek: deltax istek [liste [--hepsi]] | ac <başlık> [--kaynak dal]
 // [--hedef dal] [-m açıklama] | goster <no> | fark <no> | yorum <no> -m <metin>
-// | onayla <no> | birlestir <no> | kapat <no> | yeniden-ac <no>.
+// | onayla <no> | birlestir <no> [--sikistir | --ileri | --yontem <y>] |
+// kapat <no> | yeniden-ac <no>.
 func cliIstek(o *cliOturum, args []string) error {
 	alt := "liste"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -102,10 +103,29 @@ func cliIstek(o *cliOturum, args []string) error {
 		return nil
 
 	case "birlestir", "merge":
-		if len(args) != 1 {
+		yontemSec := []string{"--yontem", "--method"}
+		s, kalan, err := secenekleriAyir(args, yontemSec, []string{"--sikistir", "--squash", "--ileri", "--ff-only"})
+		if err != nil {
+			return err
+		}
+		if len(kalan) != 1 {
 			return kullanimHatasi{}
 		}
-		k, err := o.konuSec(olayIstek, args[0])
+		ad, _ := ilkVar(s, yontemSec...)
+		if _, ok := ilkVar(s, "--sikistir", "--squash"); ok {
+			ad = string(yontemSikistir)
+		}
+		if _, ok := ilkVar(s, "--ileri", "--ff-only"); ok {
+			if ad != "" {
+				return kullanimHatasi{dil.T("tek bir birleştirme yöntemi seç")}
+			}
+			ad = string(yontemIleri)
+		}
+		yontem, err := istekYontemiAyristir(ad)
+		if err != nil {
+			return kullanimHatasi{err.Error()}
+		}
+		k, err := o.konuSec(olayIstek, kalan[0])
 		if err != nil {
 			return err
 		}
@@ -113,14 +133,18 @@ func cliIstek(o *cliOturum, args []string) error {
 		if err != nil {
 			return err
 		}
-		b, err := istekBirlestir(o.dataDir, o.p.ID, o.g, k, ben)
+		b, err := istekBirlestir(o.dataDir, o.p.ID, o.g, k, ben, yontem)
 		if err != nil {
 			return err
 		}
 		if len(b.catismalar) > 0 {
 			return o.catismalariYaz(b.catismalar, "birlestir")
 		}
-		if b.ileriSarma {
+		if b.zatenGuncel {
+			o.yaz(dil.F("%s zaten güncel", safe(k.HedefDal)))
+		} else if yontem == yontemSikistir {
+			o.yaz(dil.F("%s sıkıştırılarak birleştirildi: %s", konuNo(k.ID), kisaHash(b.yeniKayit)))
+		} else if b.ileriSarma {
 			o.yaz(dil.F("%s birleştirildi: %s dalı ileri sarıldı (%s).", konuNo(k.ID), safe(k.HedefDal), kisaHash(b.yeniKayit)))
 		} else {
 			o.yaz(dil.F("%s birleştirildi: %s", konuNo(k.ID), kisaHash(b.yeniKayit)))

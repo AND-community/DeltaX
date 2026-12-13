@@ -101,7 +101,7 @@ func TestIstekYasami(t *testing.T) {
 
 	kurucu.olarak(t, func() {
 		ben := Uye{Ad: "kurucu", PeerID: kurucu.peerID}
-		if _, err := istekBirlestir(dataDir, p.ID, g, tekKonu(t, dataDir, p.ID, g), ben); err == nil || !strings.Contains(err.Error(), "hedef dal") {
+		if _, err := istekBirlestir(dataDir, p.ID, g, tekKonu(t, dataDir, p.ID, g), ben, yontemKayit); err == nil || !strings.Contains(err.Error(), "hedef dal") {
 			t.Errorf("hedef dalda değilken: %v", err)
 		}
 		if _, err := dalaGecIslemi(dataDir, p.ID, "ana"); err != nil {
@@ -110,7 +110,7 @@ func TestIstekYasami(t *testing.T) {
 		// ana ileri sarılabilir; istek yine de birleştirme kaydıyla birleşir
 		// (GitHub'daki "Merge pull request" gibi): isteğin değişiklikleri
 		// birleştikten sonra da her üyede görünür.
-		b, err := istekBirlestir(dataDir, p.ID, g, tekKonu(t, dataDir, p.ID, g), ben)
+		b, err := istekBirlestir(dataDir, p.ID, g, tekKonu(t, dataDir, p.ID, g), ben, yontemKayit)
 		if err != nil || b.ileriSarma || len(b.catismalar) != 0 {
 			t.Fatalf("birleştirme %+v %v", b, err)
 		}
@@ -235,7 +235,7 @@ func TestIstekCakismaliBirlestirme(t *testing.T) {
 	mustKayit(t, dataDir, p.ID, "anada a")
 	ben := Uye{Ad: "kurucu", PeerID: kurucu.peerID}
 	kurucu.olarak(t, func() {
-		b, err := istekBirlestir(dataDir, p.ID, g, tekKonu(t, dataDir, p.ID, g), ben)
+		b, err := istekBirlestir(dataDir, p.ID, g, tekKonu(t, dataDir, p.ID, g), ben, yontemKayit)
 		if err != nil || len(b.catismalar) != 1 {
 			t.Fatalf("%+v %v", b, err)
 		}

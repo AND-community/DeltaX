@@ -70,7 +70,7 @@ func TestIstekEkrani(t *testing.T) {
 		t.Fatalf("onay: %+v %q", k.Onaylayanlar, m.notice)
 	}
 	// Kaydedilmemiş değişiklik varken birleştirme yapılmaz; klasör son kayda döner.
-	m = bas(t, m, "b")
+	m = bas(t, m, "b", "enter")
 	if !m.isErr || !strings.Contains(m.notice, "stil.css") {
 		t.Fatalf("kaydedilmemiş değişiklikle birleştirme: %q", m.notice)
 	}
@@ -79,7 +79,7 @@ func TestIstekEkrani(t *testing.T) {
 	if err := os.Remove(filepath.Join(calisma, "yeni.js")); err != nil {
 		t.Fatal(err)
 	}
-	m = bas(t, m, "b")
+	m = bas(t, m, "b", "enter")
 	if k, _ := m.acikSorun(); k.Durum != durumBirlesti || !strings.Contains(m.notice, "birleştirildi") {
 		t.Fatalf("birleştirme: %s %q", k.Durum, m.notice)
 	}
@@ -147,7 +147,15 @@ func TestArayuz_Istekler(t *testing.T) {
 	}
 	s.Yurut(s.SekmeSec("projeSekmeleri", "istekler"), 4)
 	s.Yurut(s.Sec("istekler", k[0].ID), 4)
-	s.Yurut(s.Tikla("istekBirlestir"), 6)
+	s.Yurut(s.Tikla("istekBirlestir"), 2)
+	if d := s.Ekran().Diyalog; d == nil || d.ID != "istekYontemD" {
+		t.Fatalf("yöntem penceresi açılmadı: %+v", d)
+	}
+	if y, ok := arayuztest.Bul(s.Ekran(), "yontem"); !ok || len(y.Secenekler) != 3 {
+		t.Fatalf("yöntemler (ana ileri sarılabilir, üçü de olmalı): %+v", y)
+	}
+	arayuztest.Denetle(t, s.Ekran())
+	s.Yurut(s.FormGonder("istekYontemFormu", map[string]string{"yontem": "birlestir"}), 6)
 	if k := listeOgeleri(t, s.Ekran(), "istekler"); k[0].Rozetler[0].Metin != "birleşti" {
 		t.Fatalf("birleştirme: %+v %q", k, modeli(s).notice)
 	}
