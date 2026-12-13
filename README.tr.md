@@ -408,6 +408,14 @@ gösterilir. Sahip gruplarından birindeyse gruptan bildiğin ad ✓ ve **grup a
 görünür. Kimse başkasının Peer ID'siyle görünemez: her kayıt sahibince imzalanır, aktaran eşler onu
 değiştiremez.
 
+**Yıldızlar ve fork'lar.** `y` (masaüstünde ayrıntıdaki **Yıldızla**) bir depoyu yıldızlar ya da
+yıldızını kaldırır; yıldızladığın depoda ayrıntılar bunu söyler. Yıldız, AND kimliğinle imzalanmış
+bir kayıttır: her DeltaX'te aynı biçimde sayılır ve kimse senin adına yıldız veremez; kaldırmak da
+imzalı bir kayıttır ve yıldızın eski bir kopyası onu geçersiz kılamaz. Listede `f` (masaüstünde
+**Yıldızladıkların** süzgeci) yalnızca yıldızladığın depoları gösterir. Bir klondan yayınlanan depo
+bir **fork**'tur: liste onu işaretler, ayrıntısı kaynağını gösterir (`u`, masaüstünde **Kaynağı
+aç**, kaynağın ayrıntısını açar), kaynağın ayrıntısı da fork'larını listeler.
+
 **Klonlamak** (Keşfet'te deponun ayrıntısında `k`, masaüstünde **Klonla**): klonun hangi grubunun
 olacağını seç. Klon o grubun yeni bir projesi olur; grup arkadaşlarına onu sen gönderirsin. Bütün
 dallar ve etiketler alınır; sorunlar, pull istekleri ve sürüm notları sahibinin grubunda kalır.
@@ -429,7 +437,7 @@ böylece Peer ID'n depoyu sunanlar arasında görünür. Ayna yalnızca elindeki
 sunar — sahibi depoyu gizledikten sonra hiç, isteyenin bildiğinden eski bir kopyayı da hiçbir zaman
 sunmaz. Bir klonu herkese açmak onu kaynağının çatalı (fork) olarak listeler.
 
-Komut satırı aynı kataloğu AND olmadan arar: `deltax katalog [arama…] [--sirala
+Komut satırı aynı kataloğu AND olmadan arar: `deltax katalog [arama…] [--yildizli] [--sirala
 etkinlik/yildiz/ad]` (bkz. Komut satırı).
 
 ### Komut satırı
@@ -475,7 +483,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax and-disa-aktar klasör [--ciplak]` | `export-and [--bare]` | Bu projenin bütün geçmişini, dallarını ve etiketlerini yeni bir Git deposuna yaz (bkz. Git köprüsü) |
 | `deltax and-uzak`, `deltax and-uzak kur [klasör]` | `and-remote`, `and-remote install` | Projenin `and://<grup>/<proje>` adresini yaz; `git clone and://…` çalışsın diye `git-remote-and` köprüsünü kur |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
-| `deltax katalog [arama…] [--sirala etkinlik/yildiz/ad]` | `explore` | Bu bilgisayardaki katalogda herkese açık depoları arar (`konu:x` ya da `topic:x` yalnızca konularda); katalog, DeltaX AND'da açıkken güncellenir |
+| `deltax katalog [arama…] [--yildizli] [--sirala etkinlik/yildiz/ad]` | `explore [--starred] [--sort activity/stars/name]` | Bu bilgisayardaki katalogda herkese açık depoları arar (`konu:x` ya da `topic:x` yalnızca konularda); `--yildizli` yalnızca yıldızladıklarını listeler, fork'ların kaynağı yazılır. Katalog, DeltaX AND'da açıkken güncellenir |
 | `deltax yardim [komut]` | `help` | Yardım |
 
 **Kayıt gösterimleri:** `HEAD` (ya da `@`), dal adı, etiket adı, `üye/dal` (üye adı ya da Peer ID'nin başı), en az 4 karakterlik hash başı; sonuna `~N` (N kayıt önce), `^` (ilk ebeveyn) ya da `^2` (ikinci ebeveyn) eklenebilir — ör. `deltax goster ana~2`.
@@ -608,7 +616,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.9.0",
+  "version":     "2.10.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p"],
@@ -661,6 +669,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `acik_depo.go` | Projeyi herkese açmak: kaydını oluşturup imzalama, yetki denetimi, gizleme, dallar değişince yeniden imzalama |
 | `kesfet_ekran.go` | Keşfet ve Görünürlük: terminal ekranları, masaüstü sayfası ve diyaloğu, onaylar |
 | `acik_klon.go` | Açık depoyu klonlama: katalog kanalındaki istek ve yanıt, paketin hazırlanıp sunulması (sahip ve aynalar), gelen paketin denetlenip uygulanması, kaynaktan güncelleme, ayna kayıtları |
+| `yildiz.go` | Yıldızlar ve fork'lar: imzalı yıldız kaydı, Keşfet'ten yıldızlama, yıldızladıkların süzgeci, bir deponun fork'ları ve fork'tan kaynağa geçiş |
 | `klon_ekran.go` | Arayüzde klonlama: terminal ekranı ve masaüstü diyaloğu, Keşfet'teki klon satırları ve düğmeleri, kaynaktan güncelleme, Görünürlük'teki aynalık anahtarı |
 | `katalog_cli.go` | `deltax katalog` |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |
@@ -683,6 +692,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.10.0 | Yıldızlar ve fork'lar: Keşfet'te `y` (masaüstünde **Yıldızla**) bir depoyu AND kimliğinle imzalanan bir kayıtla yıldızlar ya da yıldızı kaldırır; `f` (**Yıldızladıkların** süzgeci, `deltax katalog --yildizli`) yalnızca yıldızladığın depoları gösterir. Fork'lar listede işaretlenir, bir fork'un ayrıntısı kaynağına götürür (`u`, **Kaynağı aç**), bir deponun ayrıntısı da fork'larını listeler |
 | 2.9.0 | Açık depoları klonlama: Keşfet'te `k` (masaüstünde **Klonla**) bir depoyu bütün dalları ve etiketleriyle sahibinden ya da bir aynadan, gruplarından birinin yeni bir projesine alır; her şey yazılmadan önce sahibin imzalı kaydıyla karşılaştırılır, istenmeyen paket reddedilir. Klon kaynağını hatırlar (proje başlığında ve Görünürlük'te görünür) ve yenileri **Kaynaktan güncelle** ile (Keşfet'te `k`, Uzak Dallar'da `g`) Kaynak adlı uzak dallar olarak alır. Klonlayanlar ayna olabilir (varsayılan olarak açık) ve sahibi yokken depoyu sunar; yayınlanan bir klon çatal olarak listelenir |
 | 2.8.0 | Açık depolar ve Keşfet: grubun kurucusu ya da bir yönetici bir projeyi, her DeltaX'in AND'ın eklenti P2P kanalı üzerinden paylaştığı kataloğa yayınlar (proje panelinde `y`, masaüstünde Görünürlük). Kayıt sahibince imzalanır, dal ve etiket uçlarını taşır, onlar değişince kendini günceller ve yeniden gizlenebilir; Keşfet (ana menü, masaüstü giriş ekranında bir kart, `deltax katalog`) adda, açıklamada, dilde ve konuda arar, etkinliğe, yıldıza ya da ada göre sıralar ve bir yazarı gizleyebilir. AND'ın yeni `p2p` iznini ister |
 | 2.7.0 | Büyük depolar için daha küçük paketler: gönderim ve çekme yalnızca alıcıda olmayanı taşır — eskiden ilkinden sonraki her paket anlık görüntünün değişmeyen bütün dosyalarını da taşıyordu — ve değişen bir dosya, alıcıdaki sürümüne göre ikili delta olarak gider; delta yalnızca DeltaX'i deltayı okuyabildiğini bildiren üyelere gider (eski sürümler bütün dosya almaya devam eder) |

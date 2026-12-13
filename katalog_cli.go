@@ -5,6 +5,7 @@ package main
 // bağlanmaz; katalog DeltaX açıldıkça güncellenir.
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,9 +14,12 @@ import (
 
 func cliKatalog(o *cliOturum, args []string) error {
 	sirala := siralaEtkinlik
+	yildizli := false
 	var sozcukler []string
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; a {
+		case "--yildizli", "--starred":
+			yildizli = true
 		case "--sirala", "--sort":
 			if i+1 >= len(args) {
 				return kullanimHatasi{}
@@ -44,10 +48,16 @@ func cliKatalog(o *cliOturum, args []string) error {
 	}
 	kat := katalogAc(o.dataDir, ben)
 	liste := kat.depolar(strings.Join(sozcukler, " "), sirala)
+	if yildizli {
+		liste = slices.DeleteFunc(liste, func(d katalogDepoOzeti) bool { return !d.Yildizladim })
+	}
 	if len(liste) == 0 {
-		if len(sozcukler) > 0 {
+		switch {
+		case len(sozcukler) > 0:
 			o.yaz(dil.T("Aramayla eşleşen açık depo yok."))
-		} else {
+		case yildizli:
+			o.yaz(dil.T("Henüz bir depo yıldızlamadın: Keşfet'te bir depoda y'ye bas."))
+		default:
 			o.yaz(dil.T("Bu bilgisayardaki katalog boş: açık depolar, DeltaX AND'da açıkken eşlerden gelir."))
 		}
 		return nil
@@ -75,6 +85,13 @@ func cliKatalog(o *cliOturum, args []string) error {
 		}
 		if len(k.Konular) > 0 {
 			o.yaz("    " + o.boya(renkSoluk, "#"+strings.Join(k.Konular, " #")))
+		}
+		if k.Kaynak != nil {
+			kaynak := k.Kaynak.Sahip + "/" + k.Kaynak.Depo
+			if ko, ok := kat.depoOzeti(*k.Kaynak); ok {
+				kaynak = safe(ko.K.Ad) + " (" + kaynak + ")"
+			}
+			o.yaz("    " + o.boya(renkSoluk, dil.F("fork: %s", kaynak)))
 		}
 		o.yaz("    " + o.boya(renkSoluk, k.Sahip+"/"+k.Depo))
 	}

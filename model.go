@@ -699,9 +699,9 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		if m.kesfet.aramaAktif {
 			return nil
 		}
-		return []kisayol{{"↑/↓", dil.T("depo seç")}, {"enter", dil.T("deponun ayrıntısı")}, {"/", dil.T("ara (konu:x yalnızca konularda)")}, {"s", dil.T("sıralamayı değiştir")}, {"r", dil.T("kataloğu eşlerden yenile")}, {"h", dil.T("gizlenen yazarları yeniden göster")}, {"esc", dil.T("geri")}}
+		return []kisayol{{"↑/↓", dil.T("depo seç")}, {"enter", dil.T("deponun ayrıntısı")}, {"/", dil.T("ara (konu:x yalnızca konularda)")}, {"s", dil.T("sıralamayı değiştir")}, {"y", dil.T("yıldızla ya da yıldızı kaldır")}, {"f", dil.T("yalnızca yıldızladıklarını göster ya da hepsini")}, {"r", dil.T("kataloğu eşlerden yenile")}, {"h", dil.T("gizlenen yazarları yeniden göster")}, {"esc", dil.T("geri")}}
 	case ekKesfetDepo:
-		return []kisayol{{"k", dil.T("klonla ya da klonu kaynaktan güncelle")}, {"o", dil.T("klonu aç")}, {"g", dil.T("yazarın bütün depolarını gizle")}, {"esc", dil.T("listeye dön")}}
+		return []kisayol{{"k", dil.T("klonla ya da klonu kaynaktan güncelle")}, {"o", dil.T("klonu aç")}, {"y", dil.T("yıldızla ya da yıldızı kaldır")}, {"u", dil.T("fork'un kaynağına git")}, {"g", dil.T("yazarın bütün depolarını gizle")}, {"esc", dil.T("listeye dön")}}
 	case ekKlon:
 		return []kisayol{{"↑/↓", dil.T("grup seç")}, {"a", dil.T("aynalığı aç ya da kapat")}, {"enter", dil.T("klonla")}, {"esc", dil.T("vazgeç")}}
 	case ekDalKoruma:

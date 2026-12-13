@@ -30,6 +30,9 @@ type kesfetDurumu struct {
 	aramaAktif bool
 	sirala     string
 	idx        int
+	// yildizli, listenin yalnızca kullanıcının yıldızladığı depoları
+	// göstermesidir.
+	yildizli bool
 	// secili, ayrıntısı açık deponun adresidir.
 	secili DepoAdresi
 }
@@ -133,7 +136,11 @@ func (m model) kesfetListesi() []katalogDepoOzeti {
 	if m.kat == nil {
 		return nil
 	}
-	return m.kat.depolar(m.kesfet.aramaIn.Value(), m.kesfet.sirala)
+	liste := m.kat.depolar(m.kesfet.aramaIn.Value(), m.kesfet.sirala)
+	if m.kesfet.yildizli {
+		liste = slices.DeleteFunc(liste, func(o katalogDepoOzeti) bool { return !o.Yildizladim })
+	}
+	return liste
 }
 
 // kesfetiAc, Keşfet ekranını açar.
@@ -234,6 +241,13 @@ func (m model) keyKesfet(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "r":
 		yeni, cmd := m.katalogYenile(false)
 		return yeni, cmd
+	case "y":
+		if m.kesfet.idx < len(liste) {
+			return m.yildizDegistir(liste[m.kesfet.idx].K.adres())
+		}
+	case "f":
+		m.kesfet.yildizli = !m.kesfet.yildizli
+		m.kesfet.idx = 0
 	case "h":
 		if m.kat != nil && len(m.kat.gizliler()) > 0 {
 			m.onayTip, m.onayGeriEkran, m.ekran = onayGizlemeleriKaldir, ekKesfet, ekOnay
@@ -254,7 +268,12 @@ func (m model) viewKesfet(w int) (string, []ui.Hint) {
 	if hata {
 		b.WriteString(ui.Notice(ui.KindError, durum) + "\n")
 	} else {
-		b.WriteString(ui.S.Muted.Render(ui.Truncate(durum+" · "+dil.F("sıralama: %s", kesfetSiralamaAdi(m.kesfet.sirala)), w)) + "\n")
+		durum += " · " + dil.F("sıralama: %s", kesfetSiralamaAdi(m.kesfet.sirala))
+		if m.kesfet.yildizli {
+			// Süzgeç başta: dar terminalde kesilen satırda görünür kalsın.
+			durum = "★ " + dil.T("yalnızca yıldızladıkların") + " · " + durum
+		}
+		b.WriteString(ui.S.Muted.Render(ui.Truncate(durum, w)) + "\n")
 	}
 	if m.kesfet.aramaAktif || m.kesfet.aramaIn.Value() != "" {
 		b.WriteString(stBorder.Render(m.kesfet.aramaIn.View()) + "\n")
@@ -265,6 +284,8 @@ func (m model) viewKesfet(w int) (string, []ui.Hint) {
 	switch {
 	case len(liste) == 0 && m.kesfet.aramaIn.Value() != "":
 		b.WriteString(ui.S.Muted.Render(dil.T("Aramayla eşleşen açık depo yok.")) + "\n")
+	case len(liste) == 0 && m.kesfet.yildizli:
+		b.WriteString(ui.S.Muted.Render(ui.Wrap(dil.T("Henüz bir depo yıldızlamadın: bir depoda y'ye bas. Bütün depolar için f."), ui.Measure(w))) + "\n")
 	case len(liste) == 0:
 		b.WriteString(ui.S.Muted.Render(ui.Wrap(dil.T("Katalog henüz boş. Açık depolar, DeltaX kullanan eşlerden geldikçe burada görünür. Kendi projeni açmak için proje panelinde y'ye bas."), ui.Measure(w))) + "\n")
 	}
@@ -282,6 +303,9 @@ func (m model) viewKesfet(w int) (string, []ui.Hint) {
 		if o.Yildiz > 0 {
 			segs = append(segs, ui.C("★ "+strconv.Itoa(o.Yildiz)+"  ", ui.P.Warning))
 		}
+		if o.K.Kaynak != nil {
+			segs = append(segs, ui.M(dil.T("fork")+" · "))
+		}
 		segs = append(segs, ui.M(m.sahipEtiketi(o.K)+" · "+goreliZaman(depoEtkinligi(o.K), simdi())))
 		if o.K.Aciklama != "" {
 			segs = append(segs, ui.M("  — "+safe(o.K.Aciklama)))
@@ -292,7 +316,11 @@ func (m model) viewKesfet(w int) (string, []ui.Hint) {
 	if m.kesfet.aramaAktif {
 		return b.String(), []ui.Hint{ui.H("yaz", dil.T("süz")), ui.H("enter", dil.T("listeye geç")), ui.H("esc", dil.T("aramadan çık"))}
 	}
-	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("ayrıntı")), ui.H("/", dil.T("ara")), ui.H("s", dil.T("sırala")), ui.H("r", dil.T("yenile"))}
+	suzgec := dil.T("yıldızladıkların")
+	if m.kesfet.yildizli {
+		suzgec = dil.T("tümü")
+	}
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("ayrıntı")), ui.H("/", dil.T("ara")), ui.H("s", dil.T("sırala")), ui.H("f", suzgec), ui.H("r", dil.T("yenile"))}
 	if m.kat != nil && len(m.kat.gizliler()) > 0 {
 		ipuclari = append(ipuclari, ui.H("h", dil.T("gizlemeleri kaldır")))
 	}
@@ -315,6 +343,10 @@ func (m model) keyKesfetDepo(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.kesfetKlonTusu()
 	case "o":
 		return m.kesfetKlonuAc(), nil
+	case "y":
+		return m.yildizDegistir(m.kesfet.secili)
+	case "u":
+		return m.kaynagaGit(), nil
 	}
 	return m, nil
 }
@@ -344,14 +376,21 @@ func (m model) depoAyrintisi(o katalogDepoOzeti) []arayuz.Cift {
 	if !k.SonKayit.IsZero() {
 		ciftler = append(ciftler, arayuz.Cift{Anahtar: dil.T("Son kayıt"), Deger: goreliZaman(k.SonKayit, simdi())})
 	}
+	ilgi := fmt.Sprintf("★ %d · ", o.Yildiz) + dil.F("%d ayna", o.Ayna) + " · " + dil.F("%d fork", o.Fork)
+	if o.Yildizladim {
+		ilgi += " · " + dil.T("yıldızladın")
+	}
 	ciftler = append(ciftler, arayuz.Cift{Anahtar: dil.T("Yayın"), Deger: goreliZaman(k.Zaman, simdi())},
-		arayuz.Cift{Anahtar: dil.T("İlgi"), Deger: fmt.Sprintf("★ %d · ", o.Yildiz) + dil.F("%d ayna", o.Ayna) + " · " + dil.F("%d fork", o.Fork)})
+		arayuz.Cift{Anahtar: dil.T("İlgi"), Deger: ilgi})
 	if k.Kaynak != nil {
 		kaynak := kisaPeer(k.Kaynak.Sahip) + "/" + kisaHash(k.Kaynak.Depo)
 		if ko, ok := m.kat.depoOzeti(*k.Kaynak); ok {
 			kaynak = safe(ko.K.Ad) + " · " + m.sahipEtiketi(ko.K)
 		}
 		ciftler = append(ciftler, arayuz.Cift{Anahtar: dil.T("Kaynak"), Deger: kaynak})
+	}
+	if forklar := m.kat.forklari(k.adres()); len(forklar) > 0 {
+		ciftler = append(ciftler, arayuz.Cift{Anahtar: dil.T("Fork'lar"), Deger: m.forkSatiri(forklar)})
 	}
 	ciftler = append(ciftler, m.klonSatirlari(k.adres())...)
 	return append(ciftler, arayuz.Cift{Anahtar: dil.T("Peer ID"), Deger: k.Sahip, Kod: true, Kopyala: true},
@@ -394,7 +433,14 @@ func (m model) viewKesfetDepo(w int) (string, []ui.Hint) {
 		b.WriteString(ui.KV(etW, c.Anahtar, ui.Truncate(deger, max(w-etW, 10))) + "\n")
 	}
 	b.WriteString("\n" + ui.S.Muted.Render(ui.Wrap(depoImzaNotu(), ui.Measure(w))) + "\n")
-	ipuclari := m.kesfetKlonIpuclari(o)
+	yildiz := dil.T("yıldızla")
+	if o.Yildizladim {
+		yildiz = dil.T("yıldızı kaldır")
+	}
+	ipuclari := append(m.kesfetKlonIpuclari(o), ui.H("y", yildiz))
+	if o.K.Kaynak != nil {
+		ipuclari = append(ipuclari, ui.H("u", dil.T("kaynağa git")))
+	}
 	if o.K.Sahip != m.identity.PeerID {
 		ipuclari = append(ipuclari, ui.H("g", dil.T("yazarı gizle")))
 	}
@@ -408,11 +454,25 @@ func (m model) kesfetAraclari() []arayuz.Oge {
 	for _, s := range kesfetSiralamalari {
 		secenekler = append(secenekler, arayuz.Secenek{Deger: s.kod, Etiket: dil.T(s.ad)})
 	}
+	suzgec := suzgecTumu
+	if m.kesfet.yildizli {
+		suzgec = suzgecYildizli
+	}
 	return []arayuz.Oge{
+		arayuz.Secim("kesfetSuzgec", "", suzgec, []arayuz.Secenek{
+			{Deger: suzgecTumu, Etiket: dil.T("Bütün depolar")},
+			{Deger: suzgecYildizli, Etiket: dil.T("Yıldızladıkların")},
+		}, arayuz.Aninda),
 		arayuz.Secim("kesfetSirala", "", m.kesfet.sirala, secenekler, arayuz.Aninda),
 		arayuz.Dugme("kesfetYenile", dil.T("Yenile"), arayuz.Hayalet, arayuz.IleIkon("yenile")),
 	}
 }
+
+// Keşfet süzgecinin masaüstü değerleri.
+const (
+	suzgecTumu     = "tumu"
+	suzgecYildizli = "yildizli"
+)
 
 func (m model) kesfetGorunumu() arayuz.Oge {
 	var ogeler []arayuz.ListeOgesi
@@ -429,6 +489,9 @@ func (m model) kesfetGorunumu() arayuz.Oge {
 		if o.Yildiz > 0 {
 			lo.Rozetler = append(lo.Rozetler, arayuz.Rozet{Metin: "★ " + strconv.Itoa(o.Yildiz), Renk: "uyari"})
 		}
+		if o.K.Kaynak != nil {
+			lo.Rozetler = append(lo.Rozetler, arayuz.Rozet{Metin: dil.T("fork")})
+		}
 		if o.K.Sahip == m.identity.PeerID {
 			lo.Rozetler = append(lo.Rozetler, arayuz.Rozet{Metin: dil.T("senin"), Renk: "vurgu"})
 		} else if _, ok := m.tanidikAdi(o.K.Sahip); ok {
@@ -444,9 +507,12 @@ func (m model) kesfetGorunumu() arayuz.Oge {
 	if durum, hata := m.katalogDurumMetni(); hata {
 		solCocuklar = append(solCocuklar, arayuz.Kart(arayuz.Metin(durum, arayuz.IleStil("hata"))))
 	}
+	bos := dil.T("Katalog henüz boş. Açık depolar, DeltaX kullanan eşlerden geldikçe burada görünür.")
+	if m.kesfet.yildizli {
+		bos = dil.T("Henüz bir depo yıldızlamadın: bir deponun ayrıntısındaki Yıldızla düğmesini kullan.")
+	}
 	solCocuklar = append(solCocuklar, bolum(dil.T("Açık depolar"), nil,
-		arayuz.Liste("kesfetDepolari", ogeler, arayuz.Aranabilir, arayuz.IleSecili(secili),
-			arayuz.IleBos(dil.T("Katalog henüz boş. Açık depolar, DeltaX kullanan eşlerden geldikçe burada görünür.")))))
+		arayuz.Liste("kesfetDepolari", ogeler, arayuz.Aranabilir, arayuz.IleSecili(secili), arayuz.IleBos(bos))))
 	if m.kat != nil {
 		if n := len(m.kat.gizliler()); n > 0 {
 			solCocuklar = append(solCocuklar, arayuz.SatirOge(
@@ -467,11 +533,16 @@ func (m model) kesfetAyrintisi(secimVar bool) arayuz.Oge {
 	}
 	kart := arayuz.Kart(arayuz.Baslik(2, safe(o.K.Ad)), arayuz.AnahtarDeger(m.depoAyrintisi(o)...),
 		arayuz.Metin(depoImzaNotu(), arayuz.Soluk, arayuz.IleBoyut("kucuk")))
-	if o.K.Sahip != m.identity.PeerID {
-		dugmeler := append(m.kesfetKlonDugmeleri(o), arayuz.Dugme("yazariGizle", dil.T("Yazarı gizle"), arayuz.Tehlikeli,
-			arayuz.IleOnay(dil.T("Yazarı gizle"), dil.F("%s yazarının bütün depoları kataloğundan kaldırılır ve yenileri alınmaz.", m.sahipEtiketi(o.K)), dil.T("Gizle"))))
-		kart.Cocuklar = append(kart.Cocuklar, arayuz.SatirOge(dugmeler...))
+	dugmeler := append(m.kesfetKlonDugmeleri(o),
+		arayuz.Dugme("yildizla", yildizEtiketi(o.Yildizladim), arayuz.IleIkon("yildiz"), arayuz.DevreDisiIse(m.pending)))
+	if o.K.Kaynak != nil {
+		dugmeler = append(dugmeler, arayuz.Dugme("kaynagaGit", dil.T("Kaynağı aç"), arayuz.Hayalet))
 	}
+	if o.K.Sahip != m.identity.PeerID {
+		dugmeler = append(dugmeler, arayuz.Dugme("yazariGizle", dil.T("Yazarı gizle"), arayuz.Tehlikeli,
+			arayuz.IleOnay(dil.T("Yazarı gizle"), dil.F("%s yazarının bütün depoları kataloğundan kaldırılır ve yenileri alınmaz.", m.sahipEtiketi(o.K)), dil.T("Gizle"))))
+	}
+	kart.Cocuklar = append(kart.Cocuklar, arayuz.SatirOge(dugmeler...))
 	return arayuz.Yigin(kart)
 }
 
@@ -491,6 +562,20 @@ func (m model) kesfetOlayi(o arayuz.Olay) (tea.Model, tea.Cmd, bool) {
 	case "kesfetSirala":
 		if slices.ContainsFunc(kesfetSiralamalari, func(s struct{ kod, ad string }) bool { return s.kod == o.Deger }) {
 			m.kesfet.sirala = o.Deger
+		}
+		return m, nil, true
+	case "kesfetSuzgec":
+		m.kesfet.yildizli, m.kesfet.idx = o.Deger == suzgecYildizli, 0
+		return m, nil, true
+	case "yildizla":
+		if kesfette {
+			yeni, cmd := m.yildizDegistir(m.kesfet.secili)
+			return yeni, cmd, true
+		}
+		return m, nil, true
+	case "kaynagaGit":
+		if kesfette {
+			return m.kaynagaGit(), nil, true
 		}
 		return m, nil, true
 	case "kesfetYenile":

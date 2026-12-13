@@ -109,6 +109,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.klonAlindi(msg)
 	case aynaSonucu:
 		return m.aynaSonucuGeldi(msg)
+	case yildizSonucu:
+		return m.yildizSonucuGeldi(msg)
 	case basitSonuc:
 		return m.basitSonucGeldi(msg)
 	case grupOlusturSonucu:

@@ -482,6 +482,14 @@ ID; if the owner is in one of your groups, the name you know from the group is s
 a **group member** badge. Nobody can appear under someone else's Peer ID: every listing is signed
 by its owner, and peers that relay it can't change it.
 
+**Stars and forks.** `y` (**Star** in the details on the desktop) stars a repository or removes your
+star; the details say when you starred it. A star is a listing signed with your AND identity, so it
+is counted the same way on every DeltaX and nobody can star in your name; removing it is a signed
+listing too, which an old copy of the star can't override. `f` in the list (the **Starred** filter
+on the desktop) shows only the repositories you starred. A repository published from a clone is a
+**fork**: the list marks it, its details show its source (`u`, **Open source** on the desktop, opens
+the source's details) and the source's details list its forks.
+
 **Cloning** (`k` on a repository's details in Explore, **Clone** on the desktop): pick which of your
 groups the clone belongs to. It becomes a new project of that group, and you send it to your group
 mates yourself. All branches and tags are fetched; issues, pull requests and release notes stay in
@@ -503,8 +511,8 @@ so your Peer ID appears among those serving it. A mirror serves only the owner's
 holds — never after the owner has hidden the repository, and never a copy older than the one the
 requester already knows. Making a clone public lists it as a fork of its source.
 
-The command line searches the same catalog without AND: `deltax katalog [search…] [--sirala
-etkinlik/yildiz/ad]` (see Command line).
+The command line searches the same catalog without AND: `deltax katalog [search…] [--yildizli]
+[--sirala etkinlik/yildiz/ad]` (see Command line).
 
 ### Command line
 
@@ -554,7 +562,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax and-disa-aktar folder [--ciplak]` | `export-and [--bare]` | Write this project's whole history, branches and tags into a new Git repository (see Git bridge) |
 | `deltax and-uzak`, `deltax and-uzak kur [folder]` | `and-remote`, `and-remote install` | Print the project's `and://<group>/<project>` address; install the `git-remote-and` bridge so that `git clone and://…` works |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
-| `deltax katalog [search…] [--sirala etkinlik/yildiz/ad]` | `explore` | Searches the public repositories in this computer's catalog (`konu:x` or `topic:x` matches topics only); the catalog is updated while DeltaX is open in AND |
+| `deltax katalog [search…] [--yildizli] [--sirala etkinlik/yildiz/ad]` | `explore [--starred] [--sort activity/stars/name]` | Searches the public repositories in this computer's catalog (`konu:x` or `topic:x` matches topics only); `--yildizli` lists only the ones you starred, and a fork shows its source. The catalog is updated while DeltaX is open in AND |
 | `deltax yardim [command]` | `help` | Help |
 
 **Commit references:** `HEAD` (or `@`), a branch name, a tag name, `member/branch` (member name or the start of
@@ -713,7 +721,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.9.0",
+  "version":     "2.10.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p"],
@@ -769,6 +777,7 @@ Source code: [this repository](.)
 | `acik_depo.go` | Making a project public: building and signing its listing, permission checks, hiding, re-signing when the branches change |
 | `kesfet_ekran.go` | Explore and Visibility: terminal screens, the desktop page and dialog, confirmations |
 | `acik_klon.go` | Cloning a public repository: the request and answer on the catalog channel, preparing and serving the packet (owner and mirrors), checking and applying a received packet, updating from the source, mirror listings |
+| `yildiz.go` | Stars and forks: the signed star listing, starring from Explore, the starred filter, a repository's forks and going to a fork's source |
 | `klon_ekran.go` | Cloning in the interface: the terminal screen and the desktop dialog, the clone rows and buttons in Explore, updating from the source, the mirror switch in Visibility |
 | `katalog_cli.go` | `deltax katalog` |
 | `crypto.go` | AES-256-GCM encryption with the group secret |
@@ -791,6 +800,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.10.0 | Stars and forks: `y` in Explore (**Star** on the desktop) stars a repository with a listing signed by your AND identity, or removes the star; `f` (the **Starred** filter, `deltax katalog --yildizli`) shows only the repositories you starred. Forks are marked in the list, a fork's details lead to its source (`u`, **Open source**) and a repository's details list its forks |
 | 2.9.0 | Cloning public repositories: `k` in Explore (**Clone** on the desktop) fetches a repository with all its branches and tags from its owner or a mirror into a new project of one of your groups; everything is checked against the owner's signed listing before it is written, and a packet nobody asked for is rejected. A clone remembers its source (shown in the project header and in Visibility) and gets what is new with **Update from source** (`k` in Explore, `g` in Remote Branches) as remote branches named Source. Cloners can be mirrors (on by default) and serve the repository while its owner is away; a published clone is listed as a fork |
 | 2.8.0 | Public repositories and Explore: the group's founder or an admin publishes a project to a catalog that every DeltaX shares over AND's plugin P2P channel (`y` in the project panel, Visibility on the desktop). The listing is signed by its owner, carries the branch and tag tips, updates itself when they change and can be hidden again; Explore (main menu, a card on the desktop home screen, `deltax katalog`) searches it by name, description, language and topic, sorts by activity, stars or name, and can hide an author. Needs AND's new `p2p` permission |
 | 2.7.0 | Smaller packets for large repositories: a push or pull carries only what the receiver lacks — before, every packet after the first also carried every unchanged file of the snapshot — and a changed file goes as a binary delta against the version the receiver has, to members whose DeltaX says it can read deltas (older versions keep getting whole files) |
