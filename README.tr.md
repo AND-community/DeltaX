@@ -54,7 +54,7 @@ seçili temadan gelir.
 | `enter` | Seç |
 | `q`/`esc` | Çık |
 
-Seçenekler: **Gruplarım**, **Yeni Grup Oluştur**, **Davetler**, **Kimlik Bilgileri**, **Çıkış**.
+Seçenekler: **Gruplarım**, **Yeni Grup Oluştur**, **Davetler**, **Keşfet** (herkese açık depolar, bkz. Açık depolar ve Keşfet), **Kimlik Bilgileri**, **Çıkış**.
 Geniş bir terminalde sağda bir özet durur: grup sayısı, çevrimiçi grup arkadaşların, bekleyen
 davetler ve bütün projelerden **son kayıtlar**.
 
@@ -109,6 +109,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `o` | Çalışma Klasörünü Aç | Projenin dosyalarının bulunduğu klasörü sistem dosya yöneticisinde aç |
 | `w` | Çalışma Klasörünü Değiştir | Projeyi kendi seçtiğin bir klasöre bağla (bkz. Çalışma klasörü) |
 | `e` | Dışa Aktar (.zip) | Projenin tüm geçmişini (nesneler + çalışma klasörü) tek bir .zip'e paketle |
+| `y` | Görünürlük (Açık depo) | Projeyi herkese açık katalogda yayınla, açıklamasını ve konularını güncelle ya da gizle (bkz. Açık depolar ve Keşfet) |
 
 **Kaydın ayrıntısı** (Günlük'te `enter`): kaydın tam kimliği, yazarı, tarihi, önceki kayıtları
 (birleştirme kaydıysa ikisi), mesajı ve değiştirdiği dosyalar. Bir dosyada `enter` o kayıtta neyin
@@ -375,6 +376,41 @@ Birleştirme git'teki gibi satır düzeyindedir: iki taraf aynı dosyanın **far
 - Bir taraf dosyayı silip diğeri değiştirdiyse değiştirilmiş sürüm kalır ve dosya çakışan olarak listelenir.
 - Çakışmasız birleştirmenin kaydı, birleşik ağaçtır: çalışma klasöründeki izlenmeyen dosyalar kayda girmez.
 
+### Açık depolar ve Keşfet
+
+Bir proje, grubun kurucusu ya da bir yönetici onu herkese açmadıkça grubuna özel kalır. Açık bir
+proje, her DeltaX'in AND'ın eklenti P2P kanalı üzerinden paylaştığı **katalogda** listelenir;
+**Keşfet** buradaki depoları bulur.
+
+**Projeyi herkese açmak** (proje panelinde `y`, masaüstü araç çubuğunda **Görünürlük**): isteğe
+bağlı kısa bir açıklama (en çok 280 harf) ve en çok 8 konu yaz (küçük harf, rakam ve tire; ör.
+`go, p2p, cli`). İlk yayın onay ister ve neyin herkese açılacağını tek tek söyler: projenin adı,
+açıklaması ve konuları, dallarının ve etiketlerinin adları ve uçları, Peer ID'n. Konular, pull
+istekleri, sürüm notları ve grup sohbeti grupta kalır. Yayınlamadan önce geçmişte parola, anahtar ya
+da kişisel veri olmadığından emin ol. Kayıt AND kimliğinle imzalanır ve hemen çevrimiçi olan
+DeltaX'lere gider; DeltaX açık kaldıkça dallar, etiketler ya da ad değişince kendiliğinden yeniden
+imzalanır, yeni gelenler de görsün diye altı saatte bir yeniden yayılır. **Gizle** (ekranda
+`ctrl+x`) imzalı bir kaldırma kaydı yayınlar: depo, kaydı alan her katalogdan çıkar. Başkalarının
+önceden klonladığı kopyalar kalır — gizlemek geri çağırmak değildir. Bir proje bir kez yayınlanır:
+grubun başka bir yöneticisi onu zaten açtıysa kaydı o kişi yönetir.
+
+**Keşfet** (ana menü ya da masaüstü giriş ekranındaki **Keşfet** kartı): DeltaX'inin bildiği açık
+depolar; dili, yıldızları, sahibi, son etkinliği ve açıklamasıyla. `/` adda, açıklamada, dilde,
+konularda ve sahip adında arar; `konu:go` (ya da `topic:go`) yalnızca konularda arar. `s` sıralamayı
+değiştirir (son etkinlik, yıldız, ad), `r` eksik kayıtları çevrimiçi eşlerden ister. `enter`
+(masaüstünde satırı seçmek) ayrıntıları gösterir: sahip, açıklama, konular, dil, varsayılan dal,
+dallar ve etiketler, son kayıt, yıldızlar, aynalar ve çatallar, çatallandığı depo, sahibin Peer ID'si
+ve depo kimliği (masaüstünde kopyalama düğmeleriyle). `g` (**Yazarı gizle**) bir yazarın bütün
+depolarını kataloğundan kaldırır ve yenilerini almaz; listede `h` bunu geri alır.
+
+Adlar ve açıklamalar sahibin kendi beyanıdır; bu yüzden sahip her zaman kısa Peer ID'siyle
+gösterilir. Sahip gruplarından birindeyse gruptan bildiğin ad ✓ ve **grup arkadaşın** rozetiyle
+görünür. Kimse başkasının Peer ID'siyle görünemez: her kayıt sahibince imzalanır, aktaran eşler onu
+değiştiremez.
+
+Komut satırı aynı kataloğu AND olmadan arar: `deltax katalog [arama…] [--sirala
+etkinlik/yildiz/ad]` (bkz. Komut satırı).
+
 ### Komut satırı
 
 Aynı program git gibi komut satırından da kullanılır. AND eklentiyi argümansız açar; argümanla (ya da AND'ın dışında) çalıştırılınca komut satırı olur. Kısa bir adla kullanmak için `deltax` adıyla derleyip `PATH`'teki bir klasöre koy (ya da `and-plugin-DeltaX` dosyasının bir kopyasını `deltax` adıyla koy):
@@ -418,6 +454,7 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax and-disa-aktar klasör [--ciplak]` | `export-and [--bare]` | Bu projenin bütün geçmişini, dallarını ve etiketlerini yeni bir Git deposuna yaz (bkz. Git köprüsü) |
 | `deltax and-uzak`, `deltax and-uzak kur [klasör]` | `and-remote`, `and-remote install` | Projenin `and://<grup>/<proje>` adresini yaz; `git clone and://…` çalışsın diye `git-remote-and` köprüsünü kur |
 | `deltax projeler` | `projects` | Bu bilgisayardaki projeler ve klasörleri |
+| `deltax katalog [arama…] [--sirala etkinlik/yildiz/ad]` | `explore` | Bu bilgisayardaki katalogda herkese açık depoları arar (`konu:x` ya da `topic:x` yalnızca konularda); katalog, DeltaX AND'da açıkken güncellenir |
 | `deltax yardim [komut]` | `help` | Yardım |
 
 **Kayıt gösterimleri:** `HEAD` (ya da `@`), dal adı, etiket adı, `üye/dal` (üye adı ya da Peer ID'nin başı), en az 4 karakterlik hash başı; sonuna `~N` (N kayıt önce), `^` (ilk ebeveyn) ya da `^2` (ikinci ebeveyn) eklenebilir — ör. `deltax goster ana~2`.
@@ -485,6 +522,7 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Küçük kontrol mesajları — davet, üye/yönetici listesi güncellemesi, push bildirimi, pull isteği, gruptan ayrılma, grup kapatma. `AND-PROJEAG/1\|`-önekli base64 JSON olarak taşınır (önek: `protokol.DeltaXOnEki`); AND bu önekli mesajları okunmamış sayısına katmaz, Özel Chat göstermez. Grup durumunu değiştirenler (davet ve yanıtı, üye listesi, ayrılma, kapatma) giden kutusuyla gönderilir; push bildirimi ve pull isteği doğrudan gider, çünkü dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir. Gelenler AND'ın DM geçmişinden okunur (bkz. Kalıcılık). |
 | Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin, sorun, istek ve sürüm olaylarının ve bunların işaret ettiği kayıtların `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. Paket yalnızca alıcıda olmayanı taşır: alıcının zaten sahip olduğu kayıtların (yeni kayıtların üstüne kurulduğu kayıtların) dosyaları pakete girmez; küçük bir değişiklikten sonraki gönderim bütün anlık görüntüyü değil o değişikliği taşır. DeltaX'i deltayı okuyabildiğini bildiren bir üyeye (gönderim bildiriminin ya da çekme isteğinin `yetenekler` alanı, 2.7.0 ve sonrası), 256 bayttan büyük değişen bir dosya, aynı yoldaki önceki sürümüne göre ikili delta olarak gider — eski sürümden kopyalanacak aralıklar ve yeni baytlar — yeter ki dosyanın yarısından küçük olsun; 64 MiB'tan büyük dosyalar her zaman bütün gider. Eski sürümler bu alanı göndermez ve bütün dosya almaya devam eder. |
+| Eklenti P2P kanalı (`katalog`) | Herkese açık katalog (2.8.0 ve sonrası). Her ileti, imzalı kayıtların gzip'lenmiş bir JSON'udur, en çok 46 KiB'tır ve gönderen AND kimliğince imzalanır; AND bir eklentiye dakikada 30 ileti izin verir, DeltaX en çok 3 saniyede bir gönderir. Bir kayıt kanaldaki herkese yayılır; yeni açılan bir DeltaX iki eşten, belli bir andan sonra aldıkları kayıtları doğrudan ister (`iste`), sayfa sayfa (sayfada 200 kayıt, bir eşten 25 sayfa). Eş, bir isteği yalnızca doğrudan isteyenden geldiyse ve her eşe en çok 20 saniyede bir yanıtlar. Eski DeltaX sürümleri kanala katılmaz. |
 
 ### Güvenlik modeli
 
@@ -497,6 +535,9 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 - **Kurucu ve yönetici doğrulaması.** Davet/roster/kapatma mesajları yalnızca gönderenin peer ID'si zaten bilinen `KurucuPeer` ya da `Yoneticiler` listesiyle eşleşiyorsa kabul edilir — gruba hiç üye olmayan biri sahte bir mesajla rostere el koyamaz.
 - **Yalnızca davet edilen katılabilir.** Bir "kabul" yanıtı, ancak o eşe o grup için gerçekten davet gönderilmişse ve yanıt 30 gün içinde geldiyse uygulanır. Gönderilen davetler diskte tutulur; bir davet yanıtlandığında (kabul ya da ret) kullanılmış sayılır.
 - **Eski istekler yanıtlanmaz.** DeltaX kapalıyken gelmiş, bir saatten eski bir pull isteğine paket gönderilmez; 30 günden eski bir davet listelenmez.
+- **İmzalı katalog kayıtları.** Bir kayıt (açık depo, yıldız, ayna) tam baytları üzerinden yazarının AND kimliğiyle imzalanır; imza, yazarın Peer ID'sindeki açık anahtarla doğrulanır, bu yüzden aktaran biri kayıt uyduramaz ya da değiştiremez. Depo kaydının sahibi onu imzalayandır. Bir kayıt eskisinin yerine yalnızca daha büyük bir sıra numarasıyla geçer; kaldırma kayıtları da aynı şekilde imzalanır ve eski bir kopya depoyu geri getiremesin diye bir yıl tutulur; 10 dakikadan fazla ileri tarihli kayıtlar reddedilir.
+- **Katalog sınırları.** Bir kayıt en çok 8 KiB'tır; adlar, açıklamalar ve konuların uzunluğu denetlenir ve denetim karakteri, satır ayırıcı ya da görünmez biçim karakteri (yön değiştiriciler, sıfır genişlikli boşluk, BOM) içeremezler: bir ad başkasını taklit edemez ya da ters görünemez. Katalog en çok 20.000 kayıt, yazar başına en çok 100 depo, 2.000 yıldız ve 200 ayna tutar; kendi kayıtların hiç düşmez. Gizlenen yazarların kayıtları ne saklanır ne aktarılır.
+- **Projeyi açmak kısıtlıdır.** Bir projeyi yalnızca grubun kurucusu ya da bir yönetici yayınlayabilir ya da gizleyebilir ve kaydı yalnızca onu yayınlayan kimlik güncelleyebilir ya da gizleyebilir; bu yalnızca arayüzde değil, kaydın imzalandığı yerde denetlenir.
 
 ### Kalıcılık
 
@@ -519,6 +560,7 @@ DeltaX/
   es_yetenekleri.json                (her üyenin DeltaX'inin paketlerde okuyabildiğini bildirdiği ekler, ör. delta)
   dm_imleci.json                     (AND'ın DM geçmişinde nereye kadar işlendiği)
   kimlik.json                        (adın ve Peer ID'n — komut satırı kayıtlarda yazar olarak kullanır)
+  katalog.json                       (herkese açık katalog: alındığı gibi imzalı kayıtlar, her birinin geliş zamanı, gizlenen yazarlar)
 ```
 
 DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işlediğini `dm_imleci.json`'a yazar: kapalıyken gelen mesajlar bir sonraki açılışta sırayla işlenir, aynı mesaj iki kez işlenmez. İlk açılışta önceki mesajlar işlenmez. Geçmişi olmayan eski bir AND'da yalnızca açıkken gelen mesajlar alınır.
@@ -533,6 +575,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 - **Yeniden adlandırma algılanmaz.** Taşınan ya da adı değişen bir dosya, birleştirmede bir silme ve bir ekleme sayılır; bir taraf dosyayı taşıyıp öbürü değiştirdiyse değişiklik eski yolda kalır. İkili dosyalarda çakışma bütün dosyadır.
 - **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır farkı için 16 MB ya da 1 milyon satır, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir. İkili (binary) dosyaların satır farkı gösterilmez (harici bir editör/dosya yöneticisi kullanılabilir). Gömülü düzenleyici dosyanın satır sonlarını ve sekmelerini olduğu gibi korur; değiştirmeden geri yazamayacağı dosyaları (ikili ya da UTF-8 olmayan, satır sonları karışık ya da denetim karakterli dosyalar ve terminalde 10 000 satırdan uzunlar) açmaz.
 - **Sembolik bağlantılar ve dosya izinleri saklanmaz.** Sembolik bağlantılar izlenmez; çalıştırılabilirlik izni (`chmod +x`) kayda girmez.
+- **Açık depolar bulunur ama henüz klonlanamaz.** 2.8.0 açık depoları yayınlar ve listeler; bir açık depoyu sahibinden ya da başka bir eşten klonlamak bir sonraki sürümde geliyor. Katalog yalnızca AND ağında çevrimiçi olan DeltaX'lere ulaşır; sen yokken yayınlanan kayıtlar, DeltaX'in eşlerinden istediğinde gelir.
 
 ---
 
@@ -542,10 +585,10 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.7.0",
+  "version":     "2.8.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
-  "permissions": ["dm", "file", "sign"],
+  "permissions": ["dm", "file", "sign", "p2p"],
   "category":    "development",
   "ui":          1,
   "web_ui":      "index.html",
@@ -553,7 +596,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 }
 ```
 
-İlk açılışta `dm` (grup mesajları), `file` (proje paketleri) ve `sign` (kayıtları kimliğinle imzalama) izinlerini ister. `ui`, AND masaüstünün DeltaX'i bileşenleriyle açmasını sağlar; `web_ui` zengin proje sayfasıdır (bkz. Zengin proje sayfası).
+İlk açılışta `dm` (grup mesajları), `file` (proje paketleri), `sign` (kayıtları kimliğinle imzalama) ve `p2p` (herkese açık katalog) izinlerini ister; eski bir DeltaX güncellenince AND `p2p` iznini ayrıca sorar. `p2p` olmadan yalnızca Keşfet ve açık depolar kapalıdır; Keşfet bunun nedenini yazar. `ui`, AND masaüstünün DeltaX'i bileşenleriyle açmasını sağlar; `web_ui` zengin proje sayfasıdır (bkz. Zengin proje sayfası).
 
 ---
 
@@ -590,6 +633,11 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `bakim.go` | Nesne sıkıştırma (gc), depo doğrulama (fsck), durum önbelleği |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
+| `katalog.go` | Herkese açık katalog: imzalı kayıtlar (depo, yıldız, ayna), doğrulama, sınırlar, yerel depo, arama ve sayılar |
+| `katalog_ag.go` | AND'ın eklenti P2P kanalında katalog: ileti kodlama, yayma, eksik kayıtları eşlerden isteme, gönderim kuyruğu |
+| `acik_depo.go` | Projeyi herkese açmak: kaydını oluşturup imzalama, yetki denetimi, gizleme, dallar değişince yeniden imzalama |
+| `kesfet_ekran.go` | Keşfet ve Görünürlük: terminal ekranları, masaüstü sayfası ve diyaloğu, onaylar |
+| `katalog_cli.go` | `deltax katalog` |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |
 | `sync.go` | DM kontrol protokolü, paket oluşturma/uygulama, push/pull/davet/yönetici |
 | `ignore.go` | Yok sayma kuralları (`.gitignore` sözdizimi) ve çalışma klasörünün taranması |
@@ -610,6 +658,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.8.0 | Açık depolar ve Keşfet: grubun kurucusu ya da bir yönetici bir projeyi, her DeltaX'in AND'ın eklenti P2P kanalı üzerinden paylaştığı kataloğa yayınlar (proje panelinde `y`, masaüstünde Görünürlük). Kayıt sahibince imzalanır, dal ve etiket uçlarını taşır, onlar değişince kendini günceller ve yeniden gizlenebilir; Keşfet (ana menü, masaüstü giriş ekranında bir kart, `deltax katalog`) adda, açıklamada, dilde ve konuda arar, etkinliğe, yıldıza ya da ada göre sıralar ve bir yazarı gizleyebilir. AND'ın yeni `p2p` iznini ister |
 | 2.7.0 | Büyük depolar için daha küçük paketler: gönderim ve çekme yalnızca alıcıda olmayanı taşır — eskiden ilkinden sonraki her paket anlık görüntünün değişmeyen bütün dosyalarını da taşıyordu — ve değişen bir dosya, alıcıdaki sürümüne göre ikili delta olarak gider; delta yalnızca DeltaX'i deltayı okuyabildiğini bildiren üyelere gider (eski sürümler bütün dosya almaya devam eder) |
 | 2.6.0 | GitHub'daki birleştirme düğmesi gibi istek birleştirme yöntemleri: birleştirme kaydı oluştur (varsayılan), sıkıştırarak birleştir (mesajı isteğin kayıtlarının mesajlarını taşıyan tek kayıt; her üyede birleşmiş tanınır, içeriği tam olarak birleşimse korunan dala da girer) ya da ileri sar; terminalde `b` seçimi açar, masaüstünde pencere, zengin sayfada Birleştir'in yanında seçim, komut satırında `deltax istek birlestir --sikistir/--ileri`. Görsel çakışma çözücü: birleştirme, kayıt uygulama ya da tersine çevirme sırasında bir dosyanın her çakışma bölgesi yerel taraf, uzak taraf ya da ikisi alınarak çözülür (Değişiklikler'de `z`, masaüstünde ve zengin sayfada **Çöz**); seçilmeyen bölgelerin işaretleri kalır |
 | 2.5.0 | Dal koruması: grubun kurucusu ya da bir yönetici bir dalı korur (Dallar'da `p`, masaüstünde düğme ve pencere, zengin sayfada Ayarlar); korunan dal silinemez, geçmişi yeniden yazılamaz ve birleştirme isteği, belli sayıda onay (0–10) ve grup üyelerinin imzaladığı kayıtlar isteyebilir. Kurallar üye listesiyle yayılır ve her üye onları kaydederken, birleştirirken, çekerken ve Git push alırken uygular; istekler hâlâ gereken onayları gösterir |

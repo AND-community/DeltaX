@@ -432,7 +432,7 @@ func TestArayuz_ProjeDiyaloglari(t *testing.T) {
 // terminal ekran testindekilerle aynıdır (aynı model, aynı tuşlar).
 func TestArayuz_HerDilde(t *testing.T) {
 	denetci := diltest.YeniDenetci(t,
-		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Web Sitesi", "Proje Ekibi"}, append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...)...),
+		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Web Sitesi", "Proje Ekibi"}, append(append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...), kesfetOrnekIcerigi...)...),
 		diltest.Oku(t, "ceviri.json", ceviriVerisi))
 	diltest.HerDilde(t, func(kod string) {
 		m, _, _ := ornekProje(t, 140, 40)
@@ -443,7 +443,23 @@ func TestArayuz_HerDilde(t *testing.T) {
 		cakisma := ornekCakisma(t, 140, 40, true)
 		grup := bas(t, m, "esc")
 		ana := bas(t, grup, "esc", "esc")
+		harita := ornekKatalogEkle(t, m)
+		kesfet := bas(t, ana, "down", "down", "down", "enter")
+		kesfetDepo := kesfet
+		kesfetDepo.kesfet.secili, kesfetDepo.ekran = harita, ekKesfetDepo
+		bosKesfet := kesfet
+		bosKesfet.kat = katalogAc(t.TempDir(), pKurucu)
+		kapali := kesfet
+		kapali.katAg = yeniKatalogAgi()
+		kapali.katAg.hata = katalogHatasi(&pluginapi.APIError{Status: 403})
 		ekranlar := map[string]model{
+			"kesfet":        kesfet,
+			"kesfet-depo":   kesfetDepo,
+			"kesfet-gizle":  bas(t, kesfetDepo, "g"),
+			"kesfet-bos":    bosKesfet,
+			"kesfet-kapali": kapali,
+			"acik":          bas(t, m, "y"),
+			"acik-onay":     bas(t, m, "y", "enter"),
 			"proje":         m,
 			"degisiklikler": bas(t, m, "d"),
 			"gunluk":        bas(t, m, "l"),

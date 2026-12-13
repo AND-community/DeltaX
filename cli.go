@@ -142,6 +142,7 @@ func init() {
 		{adlar: []string{"and-disa-aktar", "export-and"}, kullanim: dil.K("<klasör> [--ciplak]"), aciklama: dil.K("bu DeltaX projesinin tüm geçmişini, dallarını ve etiketlerini yeni bir Git deposuna dışa aktarır"), calistir: cliAndDisaAktar},
 		{adlar: []string{"and-uzak", "and-remote"}, kullanim: dil.K("[adres] ya da kur [klasör]"), aciklama: dil.K("bu projenin and:// uzak adresini gösterir ya da git-remote-and köprüsünü kurar"), projesiz: true, calistir: cliAndUzak},
 		{adlar: []string{"projeler", "projects"}, aciklama: dil.K("bu bilgisayardaki DeltaX projelerini ve klasörlerini listeler"), projesiz: true, calistir: cliProjeler},
+		{adlar: []string{"katalog", "explore"}, kullanim: dil.K("[arama…] [--sirala etkinlik/yildiz/ad]"), aciklama: dil.K("herkese açık depoların bu bilgisayardaki kataloğunda arar (konu:x yalnızca konularda)"), projesiz: true, calistir: cliKatalog},
 		{adlar: []string{"yardim", "help"}, kullanim: dil.K("[komut]"), aciklama: dil.K("bu yardımı gösterir"), projesiz: true, calistir: cliYardim},
 	}
 }

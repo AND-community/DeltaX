@@ -28,6 +28,53 @@ type sahteIstemci struct {
 	istenenler []string
 	// dogrudan: SendDM ile, sirali: SendDMQueued ile gönderilenler ("peer|metin").
 	dogrudan, sirali []string
+	// p2p: P2P kanalı açık mı (kapalıysa P2PJoin hata döner, katalog
+	// döngüsü testleri yavaşlatmaz); yayinlar/gonderiler giden, gelenler
+	// P2PPoll'un döndüreceği iletiler.
+	p2p           bool
+	p2pYayinlar   [][]byte
+	p2pGonderiler []sahteP2PGonderi
+	p2pGelenler   []pluginapi.AppP2PMessage
+}
+
+type sahteP2PGonderi struct {
+	peer string
+	veri []byte
+}
+
+func (s *sahteIstemci) P2PJoin(string) error {
+	if !s.p2p {
+		return &pluginapi.APIError{Status: 404, Message: "yok"}
+	}
+	return nil
+}
+
+func (s *sahteIstemci) P2PPublish(_ string, veri []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.p2pYayinlar = append(s.p2pYayinlar, veri)
+	return nil
+}
+
+func (s *sahteIstemci) P2PSend(peer, _ string, veri []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.p2pGonderiler = append(s.p2pGonderiler, sahteP2PGonderi{peer: peer, veri: veri})
+	return nil
+}
+
+func (s *sahteIstemci) P2PPoll(since uint64) ([]pluginapi.AppP2PMessage, uint64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []pluginapi.AppP2PMessage
+	imlec := since
+	for _, m := range s.p2pGelenler {
+		if m.Seq > since {
+			out = append(out, m)
+			imlec = max(imlec, m.Seq)
+		}
+	}
+	return out, imlec, nil
 }
 
 // DMHistoryFrom, AND gibi geçmişi id'li kayıttan (dahil) itibaren keser;

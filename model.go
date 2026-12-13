@@ -74,6 +74,9 @@ const (
 	ekDalKoruma
 	ekIstekYontem
 	ekCakisma
+	ekKesfet
+	ekKesfetDepo
+	ekAcikDepo
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -89,12 +92,16 @@ const (
 	onayGrupCikKapat onayTipi = iota
 	onayDalDegistir
 	onayBirlestir
-	onayGeriAl        // çalışma klasöründeki bir değişikliği geri al (m.geriAlYol)
-	onayDalSil        // bir dalı sil (m.dallar[m.dalIdx])
-	onayBirlesmeIptal // bekleyen işlemi (birleştirme, uygulama, tersine çevirme) iptal et
-	onayTersineCevir  // açık kaydı (m.kayit) tersine çevir
-	onayUygula        // açık kaydı (m.kayit) etkin dala uygula (cherry-pick)
-	onayKorumaKaldir  // dalın korumasını kaldır (m.koruma)
+	onayGeriAl            // çalışma klasöründeki bir değişikliği geri al (m.geriAlYol)
+	onayDalSil            // bir dalı sil (m.dallar[m.dalIdx])
+	onayBirlesmeIptal     // bekleyen işlemi (birleştirme, uygulama, tersine çevirme) iptal et
+	onayTersineCevir      // açık kaydı (m.kayit) tersine çevir
+	onayUygula            // açık kaydı (m.kayit) etkin dala uygula (cherry-pick)
+	onayKorumaKaldir      // dalın korumasını kaldır (m.koruma)
+	onayYazarGizle        // Keşfet'te açık deponun yazarını gizle
+	onayGizlemeleriKaldir // Keşfet'te gizlenen bütün yazarları göster
+	onayAcikYayinla       // projeyi herkese aç (m.acik.taslak)
+	onayAcikGizle         // projenin yayınını kaldır
 )
 
 // bekleyenDavet, kabul edilmemiş bir grup davetidir. store.go'daki
@@ -286,6 +293,15 @@ type model struct {
 	client   istemci
 	identity pluginapi.IdentityInfo
 	dataDir  string
+
+	// kat, açık depoların yerel kataloğu; katAg onun ağ durumu (bkz.
+	// katalog.go, katalog_ag.go). Testlerin kurduğu modellerde nil olabilir.
+	kat   *katalog
+	katAg *katalogAgi
+	// kesfet, Keşfet ekranının; acik, projenin görünürlük ekranının durumu
+	// (bkz. kesfet_ekran.go).
+	kesfet kesfetDurumu
+	acik   acikFormu
 
 	ekran   ekran
 	w, h    int
@@ -541,6 +557,10 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		gezgin:             yeniGezginDurumu(),
 		surum:              yeniSurumDurumu(),
 		arama:              yeniAramaDurumu(),
+		kat:                katalogAc(dataDir, id.PeerID),
+		katAg:              yeniKatalogAgi(),
+		kesfet:             yeniKesfetDurumu(),
+		acik:               yeniAcikFormu(),
 	}
 }
 
@@ -672,6 +692,13 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		return []kisayol{{"y", dil.T("yerel hâli al")}, {"u", dil.T("uzaktaki hâli al")}, {"i", dil.T("ikisini de al (önce yerel)")}, {"x", dil.T("seçimi kaldır")}, {"← →", dil.T("önceki ya da sonraki çakışma")}, {"enter", dil.T("çözümü kaydet")}, {"esc", dil.T("geri")}}
 	case ekIstekYontem:
 		return []kisayol{{"↑/↓", dil.T("yöntem seç")}, {"enter", dil.T("birleştir")}, {"esc", dil.T("geri")}}
+	case ekKesfet:
+		if m.kesfet.aramaAktif {
+			return nil
+		}
+		return []kisayol{{"↑/↓", dil.T("depo seç")}, {"enter", dil.T("deponun ayrıntısı")}, {"/", dil.T("ara (konu:x yalnızca konularda)")}, {"s", dil.T("sıralamayı değiştir")}, {"r", dil.T("kataloğu eşlerden yenile")}, {"h", dil.T("gizlenen yazarları yeniden göster")}, {"esc", dil.T("geri")}}
+	case ekKesfetDepo:
+		return []kisayol{{"g", dil.T("yazarın bütün depolarını gizle")}, {"esc", dil.T("listeye dön")}}
 	case ekDalKoruma:
 		return []kisayol{{"i", dil.T("istek")}, {"+ -", dil.T("onay")}, {"s", dil.T("imza")}, {"enter", dil.T("kaydet")}, {"x", dil.T("korumayı kaldır")}, {"esc", dil.T("geri")}}
 	case ekDiff:
@@ -700,6 +727,7 @@ func (m model) Init() tea.Cmd {
 		consentPollCmd(m.client),
 		peersPollCmd(m.client),
 		sonKayitlarCmd(m.dataDir),
+		m.katalogBaslat(),
 	)
 }
 
@@ -723,6 +751,7 @@ var projeIslemleri = []projeIslemi{
 	{"v", dil.K("Sürümler"), dil.K("etiketlere notlu sürüm yayınla, kaynak kodunu arşivle")},
 	{"a", dil.K("Etkinlik"), dil.K("katkıda bulunanlar, haftalık kayıtlar, son etkinlik")},
 	{"f", dil.K("Dosyalar (Düzenle)"), dil.K("AND'dan çıkmadan dosya düzenle")},
+	{"y", dil.K("Görünürlük (Açık depo)"), dil.K("projeyi herkese açık katalogda yayınla ya da gizle")},
 	{"o", dil.K("Çalışma Klasörünü Aç"), dil.K("dosya yöneticisinde aç")},
 	{"w", dil.K("Çalışma Klasörünü Değiştir"), dil.K("projeyi kendi klasörüne bağla")},
 	{"e", dil.K("Dışa Aktar (.zip)"), dil.K("tüm geçmişi tek dosyaya paketle")},

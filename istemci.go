@@ -14,4 +14,9 @@ type istemci interface {
 	PollConsent() ([]pluginapi.FileConsentReq, error)
 	RespondConsent(transferID string, accept bool) error
 	Peers() ([]pluginapi.PeerInfo, error)
+	// Eklenti P2P kanalı (katalog, bkz. katalog_ag.go); "p2p" izni gerekir.
+	P2PJoin(channel string) error
+	P2PPublish(channel string, payload []byte) error
+	P2PSend(peerID, channel string, payload []byte) error
+	P2PPoll(since uint64) ([]pluginapi.AppP2PMessage, uint64, error)
 }

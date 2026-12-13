@@ -59,6 +59,12 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyIstekYontem(msg)
 	case ekCakisma:
 		return m.keyCakisma(msg)
+	case ekKesfet:
+		return m.keyKesfet(msg)
+	case ekKesfetDepo:
+		return m.keyKesfetDepo(msg)
+	case ekAcikDepo:
+		return m.keyAcikDepo(msg)
 	case ekDiff:
 		return m.keyDiff(msg)
 	case ekGonderSecim:
@@ -148,6 +154,7 @@ func (m model) anaMenuSecenekleri() []string {
 		dil.T("Gruplarım"),
 		dil.T("Yeni Grup Oluştur"),
 		davetler,
+		dil.T("Keşfet"),
 		dil.T("Kimlik Bilgileri"),
 		dil.T("Çıkış"),
 	}
@@ -181,8 +188,10 @@ func (m model) keyAnaMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.davetIdx = 0
 			m.ekran = ekDavetler
 		case 3:
-			m.ekran = ekKimlik
+			return m.kesfetiAc(), nil
 		case 4:
+			m.ekran = ekKimlik
+		case 5:
 			return m, tea.Quit
 		}
 	}
@@ -645,6 +654,8 @@ func (m model) projeIsleminiCalistir(tus string) (tea.Model, tea.Cmd) {
 	case "a":
 		mm, cmd := m.etkinligiAc()
 		return mm, cmd
+	case "y":
+		m = m.acikEkraniniAc()
 	case "w":
 		m.klasorIn.SetValue(p.CalismaYolu)
 		m.klasorIn.CursorEnd()
@@ -1306,6 +1317,9 @@ func (m model) keyOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case onayKorumaKaldir:
 			m.pending = false
 			return m.dalKorumasiniKaldir()
+		case onayYazarGizle, onayGizlemeleriKaldir, onayAcikYayinla, onayAcikGizle:
+			m.pending = false
+			return m.kesfetOnaylandi()
 		case onayBirlesmeIptal:
 			m.ekran = ekDurum
 			return m, pendingCmd(m, birlesmeIptalCmd(m.dataDir, m.aktifProje.ID))

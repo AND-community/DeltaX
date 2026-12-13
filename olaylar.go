@@ -35,7 +35,7 @@ func (m model) tus(k string) (tea.Model, tea.Cmd) { return m.handleKey(tusMsg(k)
 // diyalogEkranlari, arayüzde diyalog olarak açılan ekranlardır; Esc (ya da
 // diyaloğun kapatılması) terminaldeki esc'nin yaptığını yapar.
 var diyalogEkranlari = []ekran{ekGrupOlustur, ekProjeOlustur, ekUyeDavet, ekYoneticiSecim, ekOnay, ekYeniDal,
-	ekGonderSecim, ekPullIste, ekDisaAktar, ekYeniDosya, ekDosyaOnay, ekKlasorDegistir, ekEtiketOlustur, ekSorunOlustur, ekIstekOlustur, ekGezginRef, ekSurumOlustur, ekDalKoruma, ekIstekYontem}
+	ekGonderSecim, ekPullIste, ekDisaAktar, ekYeniDosya, ekDosyaOnay, ekKlasorDegistir, ekEtiketOlustur, ekSorunOlustur, ekIstekOlustur, ekGezginRef, ekSurumOlustur, ekDalKoruma, ekIstekYontem, ekAcikDepo}
 
 func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	switch o.Olay {
@@ -136,6 +136,9 @@ func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		m.ekran = ekGrupPaneli
 		return m.tus("s")
 	}
+	if y, c, islendi := m.kesfetOlayi(o); islendi {
+		return y, c
+	}
 	if m.aktifProje != nil {
 		return m.projeOlayi(o)
 	}
@@ -163,6 +166,9 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		return y, c
 	}
 	if y, c, islendi := m.dalKorumaOlayi(o); islendi {
+		return y, c
+	}
+	if y, c, islendi := m.acikDepoOlayi(o); islendi {
 		return y, c
 	}
 	if y, c, islendi := m.cakismaOlayi(o); islendi {
@@ -422,7 +428,7 @@ func (m model) geri() (tea.Model, tea.Cmd) {
 		return m.diyalogKapat()
 	}
 	switch arka := m.arkaPlanEkrani(); {
-	case arka == ekGrupPaneli:
+	case arka == ekGrupPaneli || arka == ekKesfet || arka == ekKesfetDepo:
 		m.notice, m.ekran = "", ekAnaMenu
 	case m.ekran == ekDiff || m.ekran == ekKayit || m.ekran == ekDosyaDuzenle:
 		return m.tus("esc") // fark → listesi, kayıt → geçmiş

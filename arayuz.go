@@ -55,6 +55,11 @@ func (m model) Arayuz() arayuz.Ekran {
 		e.Araclar = m.projeAraclari()
 		govde = m.projeGorunumu(arka)
 		e.Durum = m.uyeDurumu()
+	case arka == ekKesfet || arka == ekKesfetDepo:
+		e.Yol = []arayuz.Kirinti{{ID: "yolAna", Metin: "DeltaX"}, {Metin: dil.T("Keşfet")}}
+		e.Araclar = m.kesfetAraclari()
+		govde = m.kesfetGorunumu()
+		e.Durum, _ = m.katalogDurumMetni()
 	case arka == ekGrupPaneli && m.aktifGrup != nil:
 		e.Yol = []arayuz.Kirinti{{ID: "yolAna", Metin: "DeltaX"}, {Metin: safe(m.aktifGrup.Ad)}}
 		sol, sag := m.grupGorunumu()
@@ -159,6 +164,11 @@ func (m model) girisGorunumu() (sol, sag []arayuz.Oge) {
 		arayuz.Baslik(2, safe(m.identity.Name)),
 		arayuz.AnahtarDeger(arayuz.Cift{Anahtar: dil.T("Peer ID"), Deger: m.identity.PeerID, Kod: true, Kopyala: true}),
 		arayuz.Metin(dil.T("Seni bir gruba davet etmek isteyen kişi bu Peer ID'yi kullanır."), arayuz.Soluk),
+	))
+	sag = append(sag, arayuz.Kart(
+		arayuz.Baslik(3, dil.T("Keşfet")),
+		arayuz.Metin(dil.T("DeltaX kullananların herkese açtığı projeleri bul; kendi projeni de görünürlüğünden herkese açabilirsin."), arayuz.Soluk),
+		arayuz.SatirOge(arayuz.Dugme("kesfet", dil.T("Keşfet"), arayuz.IleIkon("kure"))),
 	))
 	if len(m.sonKayitlar) > 0 {
 		var kayitlar []arayuz.ListeOgesi
@@ -327,6 +337,8 @@ func (m model) diyalogu() *arayuz.Diyalog {
 		return m.istekYontemDiyalogu()
 	case ekDalKoruma:
 		return m.dalKorumaDiyalogu()
+	case ekAcikDepo:
+		return m.acikDepoDiyalogu()
 	case ekYeniDal:
 		aciklama := ""
 		if m.dalKaynak != "" {

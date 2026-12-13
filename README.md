@@ -61,7 +61,7 @@ show as much as fits on the screen ("↑ 3 more"). The colours come from the the
 | `enter` | Select |
 | `q`/`esc` | Quit |
 
-Options: **My groups**, **Create New Group**, **Invitations**, **Identity Details**, **Quit**.
+Options: **My groups**, **Create New Group**, **Invitations**, **Explore** (public repositories, see Public repositories and Explore), **Identity Details**, **Quit**.
 On a wide terminal a summary sits on the right: the number of groups, your group mates who are
 online, pending invitations and the **latest commits** across all projects.
 
@@ -121,6 +121,7 @@ in the list.
 | `o` | Open Working Folder | Open the folder with the project's files in the system file manager |
 | `w` | Change Working Folder | Link the project to a folder of your choice (see Working folder) |
 | `e` | Export (.zip) | Pack the project's whole history (objects + working folder) into a single .zip |
+| `y` | Visibility (Public repository) | Publish the project to the public catalog, update its description and topics, or hide it (see Public repositories and Explore) |
 
 **Commit details** (`enter` in the Log): the commit's full ID, author, date, its parent commits (two
 for a merge commit), the message and the files it changed. `enter` on a file shows what changed in it
@@ -447,6 +448,43 @@ remote; lines both sides share at the start and end stay outside the markers):
 - A merge commit without conflicts records the merged tree: untracked files in the working folder are
   not included.
 
+### Public repositories and Explore
+
+A project stays private to its group unless the group's founder or an admin makes it public. A
+public project is listed in the **catalog** that every DeltaX shares over AND's plugin P2P channel;
+**Explore** finds the repositories in it.
+
+**Making a project public** (`y` in the project panel, **Visibility** in the desktop toolbar): write
+an optional short description (at most 280 characters) and up to 8 topics (lowercase letters,
+digits and hyphens, e.g. `go, p2p, cli`). The first publish asks for confirmation and spells out
+what becomes public: the project's name, description and topics, the names and tips of its branches
+and tags, and your Peer ID. Issues, pull requests, release notes and group chat stay in the group.
+Check the history for passwords, keys and personal data before publishing. The listing is signed
+with your AND identity and goes out at once to the DeltaX instances that are online; while you keep
+DeltaX open it is re-signed by itself when the branches, tags or name change, and re-broadcast every
+six hours so that newcomers see it. **Hide** (`ctrl+x` on the screen) publishes a signed removal:
+the repository leaves every catalog that receives it. Copies already cloned by others remain —
+hiding is not a recall. A project is published once: if another admin of the group already made it
+public, that person manages the listing.
+
+**Explore** (main menu, or the **Explore** card on the desktop home screen): the public repositories
+your DeltaX knows about, with language, stars, owner, last activity and description. `/` searches
+name, description, language, topics and owner name; `konu:go` (or `topic:go`) matches topics only.
+`s` switches the order (recent activity, stars, name), `r` asks online peers for listings you are
+missing. `enter` (selecting a row on the desktop) shows the details: owner, description, topics,
+language, default branch, branches and tags, last commit, stars, mirrors and forks, the repository
+it was forked from, and the owner's Peer ID and repository ID (copy buttons on the desktop). `g`
+(**Hide author**) removes all of an author's repositories from your catalog and stops accepting new
+ones; `h` in the list undoes it.
+
+Names and descriptions are the owner's own claims, so the owner is always shown with a short Peer
+ID; if the owner is in one of your groups, the name you know from the group is shown with a ✓ and
+a **group member** badge. Nobody can appear under someone else's Peer ID: every listing is signed
+by its owner, and peers that relay it can't change it.
+
+The command line searches the same catalog without AND: `deltax katalog [search…] [--sirala
+etkinlik/yildiz/ad]` (see Command line).
+
 ### Command line
 
 The same program also works from the command line, like git. AND starts the plugin without
@@ -495,6 +533,7 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax and-disa-aktar folder [--ciplak]` | `export-and [--bare]` | Write this project's whole history, branches and tags into a new Git repository (see Git bridge) |
 | `deltax and-uzak`, `deltax and-uzak kur [folder]` | `and-remote`, `and-remote install` | Print the project's `and://<group>/<project>` address; install the `git-remote-and` bridge so that `git clone and://…` works |
 | `deltax projeler` | `projects` | The projects on this computer and their folders |
+| `deltax katalog [search…] [--sirala etkinlik/yildiz/ad]` | `explore` | Searches the public repositories in this computer's catalog (`konu:x` or `topic:x` matches topics only); the catalog is updated while DeltaX is open in AND |
 | `deltax yardim [command]` | `help` | Help |
 
 **Commit references:** `HEAD` (or `@`), a branch name, a tag name, `member/branch` (member name or the start of
@@ -584,6 +623,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Small control messages — invitation, member/admin list update, push notice, pull request, leaving a group, closing a group. They travel as base64 JSON prefixed with `AND-PROJEAG/1\|` (prefix: `protokol.DeltaXOnEki`); AND doesn't count messages with this prefix as unread, and Özel Chat doesn't show them. Messages that change the group state (invitation and its answer, member list, leaving, closing) go through the outbox; the push notice and the pull request go directly, because the file transfer needs both sides to be online. Incoming messages are read from AND's DM history (see Persistence). |
 | File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue, pull request and release events and the commits they point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. A packet carries only what the receiver lacks: the files of the commits it already has (the ones the new commits build on) are left out, so a push after a small change carries that change, not the whole snapshot. To a member whose DeltaX said it can read them (the `yetenekler` field of its push notice or pull request, 2.7.0 and later), a changed file over 256 bytes goes as a binary delta against its previous version at the same path — copy ranges from the old version plus the new bytes — when that is less than half the file; files over 64 MiB always go whole. Older versions don't send the field and keep getting whole files. |
+| Plugin P2P channel (`katalog`) | The public catalog (2.8.0 and later). Every message is a gzipped JSON of signed listings, at most 46 KiB, signed by the sending AND identity; AND limits a plugin to 30 messages a minute and DeltaX sends one every 3 seconds at most. A listing is broadcast to everyone who is on the channel; a DeltaX that has just opened asks two peers directly (`iste`) for the listings they received after a point in time, page by page (200 listings a page, 25 pages a peer). A peer answers a request only when it comes directly from the requester, and at most once every 20 seconds per peer. Older DeltaX versions don't join the channel. |
 
 ### Security model
 
@@ -596,6 +636,9 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 - **Founder and admin verification.** Invitation/roster/close messages are accepted only if the sender's peer ID matches the already known `KurucuPeer` (founder) or `Yoneticiler` (admins) list — someone who has never been a member of the group can't take over the roster with a fake message.
 - **Only invited people can join.** An "accept" answer is applied only if an invitation for that group was really sent to that peer and the answer arrived within 30 days. Sent invitations are kept on disk; an invitation counts as used once it has been answered (accepted or rejected).
 - **Old requests are not answered.** No packet is sent for a pull request older than one hour that arrived while DeltaX was closed; an invitation older than 30 days is not listed.
+- **Signed catalog listings.** A listing (public repository, star, mirror) is signed over its exact bytes by its author's AND identity; the signature is checked against the public key in the author's Peer ID, so a relay can neither forge nor alter one. A repository listing's owner is its signer. A listing replaces an older one only with a higher sequence number, removals are signed the same way and kept for a year so an old copy can't bring a repository back, and listings dated more than 10 minutes into the future are rejected.
+- **Catalog limits.** A listing is at most 8 KiB; names, descriptions and topics are checked for length and may not contain control characters, line separators or invisible formatting characters (bidirectional overrides, zero-width spaces, BOM), so a name can't imitate another or be shown reversed. The catalog keeps at most 20,000 listings and at most 100 repositories, 2,000 stars and 200 mirrors per author; your own listings are never evicted. Hidden authors' listings are neither stored nor relayed.
+- **Making a project public is restricted.** Only the group's founder or an admin can publish or hide a project, and only the identity that published it can update or hide its listing; this is checked where the listing is signed, not only in the interface.
 
 ### Persistence
 
@@ -618,6 +661,7 @@ DeltaX/
   es_yetenekleri.json                  (what each member's DeltaX said it can read in packets, e.g. deltas)
   dm_imleci.json                       (how far AND's DM history has been processed)
   kimlik.json                          (your name and Peer ID — the command line uses them as commit author)
+  katalog.json                         (the public catalog: signed listings as received, when each arrived, hidden authors)
 ```
 
 DeltaX reads group messages from AND's DM history and writes how far it has processed them to
@@ -636,6 +680,7 @@ are received.
 - **Renames are not detected.** A moved or renamed file counts as a delete plus an add in a merge; if one side moved a file and the other changed it, the change stays at the old path. In binary files a conflict covers the whole file.
 - **Large files.** There are limits of 200 MB for single files included in a snapshot, 16 MB or 1 million lines for line diffs and 2 MB for files that can be opened in the built-in editor; anything larger is skipped/reported. Binary files get no line diff (an external editor/file manager can be used). The built-in editor keeps a file's line endings and tabs exactly; it doesn't open files it couldn't save back unchanged (binary or non-UTF-8 files, files with mixed line endings or control characters and, in the terminal, files over 10,000 lines).
 - **Symbolic links and file permissions are not stored.** Symbolic links are not tracked; the executable bit (`chmod +x`) is not recorded.
+- **Public repositories can be found but not yet cloned.** 2.8.0 publishes and lists public repositories; cloning one from its owner or another peer comes in the next version. The catalog only reaches DeltaX instances that are online on AND's network; listings published while you were away arrive when your DeltaX asks its peers.
 
 ---
 
@@ -645,10 +690,10 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.7.0",
+  "version":     "2.8.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
-  "permissions": ["dm", "file", "sign"],
+  "permissions": ["dm", "file", "sign", "p2p"],
   "category":    "development",
   "ui":          1,
   "web_ui":      "index.html",
@@ -656,8 +701,8 @@ are received.
 }
 ```
 
-It asks for the `dm` (group messages), `file` (project packets) and `sign` (signing commits with your identity) permissions the first time it is
-opened. (The description in the manifest is in Turkish; AND shows it translated in the other
+It asks for the `dm` (group messages), `file` (project packets), `sign` (signing commits with your identity) and `p2p` (the public catalog) permissions the first time it is
+opened; AND asks again for `p2p` when an older DeltaX is updated. Without `p2p`, only Explore and public repositories are off, and Explore says why. (The description in the manifest is in Turkish; AND shows it translated in the other
 interface languages.) `ui` lets AND's desktop open DeltaX with its components; `web_ui` is the rich
 project page (see Rich project page).
 
@@ -696,6 +741,11 @@ Source code: [this repository](.)
 | `bakim.go` | Object compression (gc), repository verification (fsck), status cache |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
+| `katalog.go` | The public catalog: signed listings (repository, star, mirror), validation, limits, the local store, search and counts |
+| `katalog_ag.go` | The catalog on AND's plugin P2P channel: message codec, broadcasting, asking peers for missing listings, the send queue |
+| `acik_depo.go` | Making a project public: building and signing its listing, permission checks, hiding, re-signing when the branches change |
+| `kesfet_ekran.go` | Explore and Visibility: terminal screens, the desktop page and dialog, confirmations |
+| `katalog_cli.go` | `deltax katalog` |
 | `crypto.go` | AES-256-GCM encryption with the group secret |
 | `sync.go` | DM control protocol, packet creation/application, push/pull/invite/admin |
 | `ignore.go` | Ignore rules (`.gitignore` syntax) and scanning the working folder |
@@ -716,6 +766,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.8.0 | Public repositories and Explore: the group's founder or an admin publishes a project to a catalog that every DeltaX shares over AND's plugin P2P channel (`y` in the project panel, Visibility on the desktop). The listing is signed by its owner, carries the branch and tag tips, updates itself when they change and can be hidden again; Explore (main menu, a card on the desktop home screen, `deltax katalog`) searches it by name, description, language and topic, sorts by activity, stars or name, and can hide an author. Needs AND's new `p2p` permission |
 | 2.7.0 | Smaller packets for large repositories: a push or pull carries only what the receiver lacks — before, every packet after the first also carried every unchanged file of the snapshot — and a changed file goes as a binary delta against the version the receiver has, to members whose DeltaX says it can read deltas (older versions keep getting whole files) |
 | 2.6.0 | Pull request merge methods, like GitHub's merge button: create a merge commit (the default), squash and merge (one commit whose message carries the request's commits' messages; recognized as merged on every member, accepted on protected branches when its contents are exactly the merge) or fast-forward; `b` opens the choice in the terminal, a dialog on the desktop, a select next to Merge on the rich page, `deltax istek birlestir --sikistir/--ileri` on the command line. A visual conflict resolver: during a merge, cherry-pick or revert each conflict region of a file is resolved by taking the local side, the remote side or both (`z` in Changes, **Resolve** on the desktop and the rich page); unpicked regions keep their markers |
 | 2.5.0 | Branch protection: the group's founder or an admin protects a branch (`p` in Branches, a button and a dialog on the desktop, Settings in the rich page); a protected branch can't be deleted or have its history rewritten, and can require pull requests, a number of approvals (0–10) and commits signed by group members. The rules travel with the member list and every member enforces them when committing, merging, pulling and receiving a Git push; pull requests show the approvals still needed |

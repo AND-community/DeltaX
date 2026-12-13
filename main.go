@@ -69,10 +69,12 @@ func describeErr(err error) string {
 var manifest = pluginapi.Manifest{
 	Name:        "DeltaX",
 	Label:       "DeltaX",
-	Version:     "2.7.0",
+	Version:     "2.8.0",
 	Description: "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
 	Author:      "AND",
-	Permissions: []string{pluginapi.IzinDM, pluginapi.IzinDosya, pluginapi.IzinImza},
+	// p2p: herkese açık depoların kataloğu (bkz. katalog_ag.go); izin
+	// verilmezse yalnızca Keşfet ve açık depolar kapanır.
+	Permissions: []string{pluginapi.IzinDM, pluginapi.IzinDosya, pluginapi.IzinImza, pluginapi.IzinP2PKanal},
 	// UI: AND masaüstünde terminal yerine AND'ın bileşenleriyle açılır (bkz.
 	// arayuz.go).
 	UI: arayuz.Surum,

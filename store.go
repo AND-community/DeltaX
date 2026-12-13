@@ -272,6 +272,9 @@ type Proje struct {
 	// GonderilenOlay, üye (Peer ID) başına olay dizininin (bkz. olay.go)
 	// kaçıncı girdisine kadar o üyeye gönderildiğidir.
 	GonderilenOlay map[string]int `json:"gonderilen_olay,omitempty"`
+	// Acik, proje herkese açık katalogda yayınlandıysa yayının bilgisidir
+	// (yalnızca yayınlayanın makinesinde; bkz. acik_depo.go).
+	Acik *AcikDepo `json:"acik,omitempty"`
 }
 
 // calismaDizini, projenin çalışma klasörüdür.

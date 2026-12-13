@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/lucian95511/and/dil/diltest"
 )
@@ -14,7 +15,7 @@ import (
 // (üye, grup ve kayıt adları) özel addır.
 func TestGorunum_HerDilde(t *testing.T) {
 	denetci := diltest.YeniDenetci(t,
-		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Proje Ekibi"}, append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...)...),
+		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Proje Ekibi"}, append(append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...), kesfetOrnekIcerigi...)...),
 		diltest.Oku(t, "ceviri.json", ceviriVerisi))
 	diltest.HerDilde(t, func(kod string) {
 		for _, boyut := range [][2]int{{80, 24}, {140, 40}} {
@@ -25,6 +26,18 @@ func TestGorunum_HerDilde(t *testing.T) {
 			cakisma := ornekCakisma(t, boyut[0], boyut[1], false)
 			grup := bas(t, m, "esc")
 			ana := bas(t, grup, "esc", "esc")
+			bosKesfet := ana
+			bosKesfet.kat = katalogAc(t.TempDir(), pKurucu)
+			bosKesfet = bas(t, bosKesfet, "down", "down", "down", "enter")
+			ornekKatalogEkle(t, m)
+			kesfet := bas(t, ana, "down", "down", "down", "enter")
+			yayinda, _, _ := ornekProje(t, boyut[0], boyut[1])
+			if _, err := projeyiDegistir(yayinda.dataDir, yayinda.aktifProje.ID, func(p *Proje) error {
+				p.Acik = &AcikDepo{Sahip: pKurucu, Aciklama: "Kişisel site", Konular: []string{"web"}, Zaman: simdi().Add(-time.Hour)}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
 			ekranlar := map[string]model{
 				"proje":          m,
 				"degisiklikler":  bas(t, m, "d"),
@@ -83,7 +96,20 @@ func TestGorunum_HerDilde(t *testing.T) {
 				"gruplar":        bas(t, ana, "enter"),
 				"yeni-grup":      bas(t, ana, "down", "enter"),
 				"davetler":       bas(t, ana, "down", "down", "enter"),
-				"kimlik":         bas(t, ana, "down", "down", "down", "enter"),
+				"kimlik":         bas(t, ana, "down", "down", "down", "down", "enter"),
+				"kesfet":         kesfet,
+				"kesfet-bos":     bosKesfet,
+				"kesfet-ara":     bas(t, kesfet, "/", "harita"),
+				"kesfet-yok":     bas(t, kesfet, "/", "zzzz", "enter"),
+				"kesfet-yardim":  bas(t, kesfet, "?"),
+				"kesfet-depo":    bas(t, kesfet, "enter"),
+				"kesfet-depo2":   bas(t, kesfet, "down", "enter"),
+				"kesfet-gizle":   bas(t, kesfet, "down", "enter", "g"),
+				"acik":           bas(t, m, "y"),
+				"acik-hata":      bas(t, m, "y", "tab", "c++", "enter"),
+				"acik-onay":      bas(t, m, "y", "enter"),
+				"acik-yayinda":   bas(t, yayinda, "y"),
+				"acik-gizle":     bas(t, yayinda, "y", "ctrl+x"),
 			}
 			dokum := os.Getenv("DELTAX_EKRAN_DOKUM")
 			for ad, e := range ekranlar {

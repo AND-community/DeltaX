@@ -145,6 +145,12 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewIstekYontem(w)
 	case ekCakisma:
 		return m.viewCakisma(w)
+	case ekKesfet:
+		return m.viewKesfet(w)
+	case ekKesfetDepo:
+		return m.viewKesfetDepo(w)
+	case ekAcikDepo:
+		return m.viewAcikDepo(w)
 	case ekDiff:
 		return m.viewDiff()
 	case ekGonderSecim:
@@ -216,6 +222,8 @@ var ekranAdlari = map[ekran][]string{
 	ekKonuEtiket:      {dil.K("Sorunlar"), dil.K("Etiketler")},
 	ekGrafik:          {dil.K("Günlük"), dil.K("Grafik")},
 	ekDalKoruma:       {dil.K("Dallar"), dil.K("Koruma")},
+	ekKesfet:          {dil.K("Keşfet")},
+	ekAcikDepo:        {dil.K("Görünürlük")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -224,7 +232,7 @@ func projeEkraniMi(e ekran) bool {
 	case ekProjePaneli, ekDurum, ekCommitMesaj, ekGunluk, ekKayit, ekDallar, ekYeniDal, ekDiff,
 		ekGonderSecim, ekUzakDallar, ekPullIste, ekDosyaListesi, ekYeniDosya, ekDosyaDuzenle, ekDisaAktar, ekKlasorDegistir, ekEtiketOlustur,
 		ekSorunlar, ekSorun, ekSorunOlustur, ekSorunYorum, ekIstekler, ekIstek, ekIstekOlustur,
-		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik, ekDalKoruma, ekIstekYontem, ekCakisma:
+		ekGezgin, ekGezginDosya, ekGezginRef, ekSurumler, ekSurum, ekSurumOlustur, ekEtkinlik, ekGezginAra, ekGezginSonuc, ekIstekSatirYorum, ekKonuEtiket, ekGrafik, ekDalKoruma, ekIstekYontem, ekCakisma, ekAcikDepo:
 		return true
 	}
 	return false
@@ -258,6 +266,11 @@ func (m model) konumIzi() []string {
 		return append(iz, safe(m.diffBaslik))
 	case ekDosyaDuzenle:
 		return append(iz, dil.T("Dosyalar"), safe(m.dosyaDuzenleYol))
+	case ekKesfetDepo:
+		if o, ok := m.kesfetSecili(); ok {
+			return append(iz, dil.T("Keşfet"), safe(o.K.Ad))
+		}
+		return append(iz, dil.T("Keşfet"))
 	}
 	for _, ad := range ekranAdlari[m.ekran] {
 		iz = append(iz, dil.T(ad))
@@ -460,10 +473,17 @@ func (m model) anaMenuSatirlari() [][2]string {
 	if n := len(m.bekleyenDavetler); n > 0 {
 		davet = dil.F("%d davet seni bekliyor", n)
 	}
+	kesfet := dil.T("herkese açık depoları bul")
+	if m.kat != nil {
+		if n := len(m.kat.depolar("", "")); n > 0 {
+			kesfet = dil.F("%d açık depo", n)
+		}
+	}
 	return [][2]string{
 		{dil.T("Gruplarım"), dil.F("%d grup", len(m.gruplar))},
 		{dil.T("Yeni Grup Oluştur"), dil.T("özel bir ağ kur, üyeleri davet et")},
 		{dil.T("Davetler"), davet},
+		{dil.T("Keşfet"), kesfet},
 		{dil.T("Kimlik Bilgileri"), dil.T("Peer ID'ni paylaş")},
 		{dil.T("Çıkış"), ""},
 	}
@@ -777,7 +797,7 @@ func (m model) viewProjePaneli(w int) (string, []ui.Hint) {
 		segs = append(segs, ui.M(dil.T(is.aciklama)))
 		b.WriteString(ui.Row(w, i == m.projePanelIdx, segs...) + "\n")
 	}
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("çalıştır")), ui.H("d c l g b p m u s i v a f", dil.T("doğrudan")), ui.H("esc", dil.T("geri"))}
+	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("çalıştır")), ui.H("d c l g b p m u s i v a f y", dil.T("doğrudan")), ui.H("esc", dil.T("geri"))}
 }
 
 func toplamYeni(uzakYeni map[string]int) int {
@@ -1162,6 +1182,8 @@ func (m model) onayMetni() (baslik string, satirlar []string) {
 		satirlar = []string{safe(m.geriAlYol),
 			dil.T("Dosya son kayıttaki hâline döner; son kayıtta yoksa silinir."),
 			dil.T("Kaydedilmemiş değişiklik kalıcı olarak kaybolur.")}
+	case onayYazarGizle, onayGizlemeleriKaldir, onayAcikYayinla, onayAcikGizle:
+		return m.kesfetOnayMetni()
 	case onayKorumaKaldir:
 		baslik = dil.T("Dalın korumasını kaldır")
 		satirlar = []string{dil.F("⎇ %s dalının koruması kalkar.", safe(m.koruma.kural.Dal)),

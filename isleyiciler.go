@@ -87,6 +87,20 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.dosyaOnayiIstendi(msg)
 	case peersResultMsg:
 		return m.eslerGeldi(msg)
+	case katalogKatildiMsg:
+		return m.katalogKatildi(msg)
+	case katalogPollMsg:
+		return m.katalogPollGeldi(msg)
+	case katalogGonderildiMsg:
+		return m.katalogGonderildi(msg)
+	case katalogTikMsg:
+		return m.katalogTik(msg)
+	case katalogKaydedildiMsg:
+		return m, nil
+	case acikDepoSonucu:
+		return m.acikDepoSonucuGeldi(msg)
+	case acikDepolarMsg:
+		return m.acikDepolarYayinlandi(msg)
 	case basitSonuc:
 		return m.basitSonucGeldi(msg)
 	case grupOlusturSonucu:
