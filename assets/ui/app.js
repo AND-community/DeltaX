@@ -1165,6 +1165,7 @@
         bolum("konusma", t("Konuşma"), k.yorum), bolum("kayitlar", t("Kayıtlar"), ia.kayitlar.length), bolum("dosyalar", t("Değişen dosyalar"), ia.dosyalar.length)));
       if (S.bolum === "kayitlar") {
         icerik = ia.eksik ? bosKutu(t("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste."))
+          : ia.tabanBilinmiyor ? bosKutu(t("Bu istek ileri sarılarak birleşti; hedef dalın birleşmeden önceki hâli bu bilgisayarda bilinmediği için değişiklikleri gösterilemiyor."))
           : ia.kayitlar.length ? el("section", { class: "kutu" }, kayitListesi(ia.kayitlar)) : bosKutu(t("Hedef dalda olmayan kayıt yok."));
       } else if (S.bolum === "dosyalar") {
         icerik = await istekDosyalari(k, guncel);
@@ -1306,6 +1307,7 @@
     const ia = k.istek;
     const S = D.konu.istek;
     if (ia.eksik) return bosKutu(t("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste."));
+    if (ia.tabanBilinmiyor) return bosKutu(t("Bu istek ileri sarılarak birleşti; hedef dalın birleşmeden önceki hâli bu bilgisayarda bilinmediği için değişiklikleri gösterilemiyor."));
     if (!ia.dosyalar.length) return bosKutu(t("Bu istek dosya değiştirmiyor."));
     if (!ia.dosyalar.some((d) => d.yol === S.dosya)) { S.dosya = ia.dosyalar[0].yol; S.satirFormu = null; }
     const yol = S.dosya;

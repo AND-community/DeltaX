@@ -209,16 +209,17 @@ func TestWebUI_Istekler(t *testing.T) {
 	if h := webIste(t, s, "konu", map[string]any{"konu": k.ID}, &ay); h != "" || !ay.Istek.Hedefte || !ay.Yetki.Birlestir {
 		t.Fatalf("hedefteyken: %+v %+v (%s)", ay.Istek, ay.Yetki, h)
 	}
-	// Hedef dal da ilerlemiş olsun: birleştirme kaydı oluşur (isteğin
-	// dosyaları birleştikten sonra da görünür).
-	dosyaYaz(t, modeli(s).calismaDir(), "c.txt", "c\n")
-	arayuzdenKaydet(t, s, "ana ilerledi")
+	// ana ileri sarılabilir; istek yine birleştirme kaydıyla birleşir, bu
+	// yüzden birleşmiş isteğin kayıtları ve dosyaları görünmeye devam eder.
 	s.Yurut(s.Web(map[string]any{"tur": "olay", "olay": arayuz.OlayTikla, "oge": "istekBirlestir", "konu": k.ID}), 6)
 	if s.Ekran().Diyalog != nil {
 		s.Yurut(s.Tikla("onayEvet"), 6)
 	}
 	if h := webIste(t, s, "konu", map[string]any{"konu": k.ID}, &ay); h != "" || ay.Durum != durumBirlesti || ay.Istek.BirlesenKayit == "" {
 		t.Fatalf("birleştirme: durum=%q kayıt=%q (%s, %s)", ay.Durum, ay.Istek.BirlesenKayit, h, modeli(s).notice)
+	}
+	if ay.Istek.TabanBilinmiyor || len(ay.Istek.Kayitlar) != 1 || len(ay.Istek.Dosyalar) != 1 || ay.Istek.Dosyalar[0].Yol != "b.txt" {
+		t.Fatalf("birleşmiş isteğin özeti: %+v", ay.Istek)
 	}
 	if h := webIste(t, s, "istekFark", map[string]any{"konu": k.ID, "yol": "b.txt"}, &f); h != "" || f.Yorumlanabilir {
 		t.Errorf("birleşmiş isteğin farkı yorumlanabilir: %+v (%s)", f, h)

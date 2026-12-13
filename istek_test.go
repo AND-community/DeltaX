@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -105,13 +107,110 @@ func TestIstekYasami(t *testing.T) {
 		if _, err := dalaGecIslemi(dataDir, p.ID, "ana"); err != nil {
 			t.Fatal(err)
 		}
+		// ana ileri sarılabilir; istek yine de birleştirme kaydıyla birleşir
+		// (GitHub'daki "Merge pull request" gibi): isteğin değişiklikleri
+		// birleştikten sonra da her üyede görünür.
 		b, err := istekBirlestir(dataDir, p.ID, g, tekKonu(t, dataDir, p.ID, g), ben)
-		if err != nil || !b.ileriSarma {
+		if err != nil || b.ileriSarma || len(b.catismalar) != 0 {
 			t.Fatalf("birleştirme %+v %v", b, err)
 		}
 	})
-	if k := tekKonu(t, dataDir, p.ID, g); k.Durum != durumBirlesti || k.BirlesenKayit != yeniUc {
+	q, _ = projeOku(dataDir, p.ID)
+	k = tekKonu(t, dataDir, p.ID, g)
+	if k.Durum != durumBirlesti || k.BirlesenKayit != q.Dallar["ana"] {
 		t.Fatalf("birleşti %+v", k)
+	}
+	if c, err := commitOku(dataDir, p.ID, k.BirlesenKayit); err != nil || len(c.Ebeveynler) != 2 || c.Ebeveynler[1] != yeniUc {
+		t.Fatalf("birleştirme kaydı %+v %v", c, err)
+	}
+	if _, err := os.Stat(filepath.Join(p.calismaDizini(dataDir), "c.txt")); err != nil {
+		t.Errorf("birleştirilen dosya çalışma klasöründe yok: %v", err)
+	}
+	if oz := istekOzetiCikar(dataDir, p.ID, q, k); len(oz.kayitlar) != 2 || len(oz.dosyalar) != 2 {
+		t.Errorf("birleşmiş isteğin özeti %+v", oz)
+	}
+}
+
+// TestBirlesmisIstek_ElleIleriSarma: isteğin dalı istek ekranından değil
+// dal birleştirmesiyle ileri sarılarak alınırsa birleştirme kaydı yoktur;
+// özet, ileri sarmayı yapan bilgisayarın ileri sarma kaydından çıkar. Kayıt
+// yoksa (eski sürüm, başka bir üye) hedef bilinmez: özet boştur ama istek
+// "dosya değiştirmiyor" sayılmaz.
+func TestBirlesmisIstek_ElleIleriSarma(t *testing.T) {
+	dataDir, p, kurucu, uye, _ := istekKur(t)
+	g, _ := grupOku(dataDir, p.GrupID)
+	uye.olarak(t, func() {
+		if _, err := istekAc(dataDir, p.ID, g, "Özellik", "", "ozellik", "ana", "ayşe"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	ben := Uye{Ad: "kurucu", PeerID: kurucu.peerID}
+	kurucu.olarak(t, func() {
+		if _, err := dalaGecIslemi(dataDir, p.ID, "ana"); err != nil {
+			t.Fatal(err)
+		}
+		q, _ := projeOku(dataDir, p.ID)
+		if b, err := birlestirIslemi(dataDir, p.ID, q.Dallar["ozellik"], "kurucu", "ozellik"); err != nil || !b.ileriSarma {
+			t.Fatalf("ileri sarma bekleniyordu: %+v %v", b, err)
+		}
+		if n := istekleriEsle(dataDir, p.ID, g, ben); n != 1 {
+			t.Fatalf("eşleme %d", n)
+		}
+	})
+	q, _ := projeOku(dataDir, p.ID)
+	k := tekKonu(t, dataDir, p.ID, g)
+	if k.Durum != durumBirlesti {
+		t.Fatalf("birleşti %+v", k)
+	}
+	oz := istekOzetiCikar(dataDir, p.ID, q, k)
+	if oz.tabanBilinmiyor || len(oz.kayitlar) != 1 || len(oz.dosyalar) != 1 || oz.dosyalar[0] != (DosyaDegisikligi{"b.txt", '+'}) {
+		t.Fatalf("özet %+v", oz)
+	}
+	if err := os.Remove(ileriSarmaYolu(dataDir, p.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if oz := istekOzetiCikar(dataDir, p.ID, q, k); !oz.tabanBilinmiyor || len(oz.kayitlar) != 0 || len(oz.dosyalar) != 0 {
+		t.Fatalf("kayıtsız özet %+v", oz)
+	}
+}
+
+// TestBirlesmisIstek_SonrakiKayittan: istek birleştirme kaydından sonra
+// fark edilirse (birleşti olayının kaydı birleştirmeden sonraki bir kayıt)
+// özet yine birleştirme kaydının ilk ebeveynine göre çıkar.
+func TestBirlesmisIstek_SonrakiKayittan(t *testing.T) {
+	dataDir, p, kurucu, uye, _ := istekKur(t)
+	g, _ := grupOku(dataDir, p.GrupID)
+	dir := p.calismaDizini(dataDir)
+	uye.olarak(t, func() {
+		if _, err := istekAc(dataDir, p.ID, g, "Özellik", "", "ozellik", "ana", "ayşe"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	ben := Uye{Ad: "kurucu", PeerID: kurucu.peerID}
+	kurucu.olarak(t, func() {
+		if _, err := dalaGecIslemi(dataDir, p.ID, "ana"); err != nil {
+			t.Fatal(err)
+		}
+		yazDosya(t, dir, "d.txt", "anada\n")
+		mustKayit(t, dataDir, p.ID, "anada d")
+		q, _ := projeOku(dataDir, p.ID)
+		if b, err := birlestirIslemi(dataDir, p.ID, q.Dallar["ozellik"], "kurucu", "ozellik"); err != nil || b.ileriSarma {
+			t.Fatalf("birleştirme %+v %v", b, err)
+		}
+		yazDosya(t, dir, "e.txt", "sonra\n")
+		mustKayit(t, dataDir, p.ID, "sonra")
+		if n := istekleriEsle(dataDir, p.ID, g, ben); n != 1 {
+			t.Fatalf("eşleme %d", n)
+		}
+	})
+	q, _ := projeOku(dataDir, p.ID)
+	k := tekKonu(t, dataDir, p.ID, g)
+	if k.Durum != durumBirlesti || k.BirlesenKayit != q.Dallar["ana"] {
+		t.Fatalf("birleşti %+v", k)
+	}
+	oz := istekOzetiCikar(dataDir, p.ID, q, k)
+	if len(oz.kayitlar) != 1 || len(oz.dosyalar) != 1 || oz.dosyalar[0] != (DosyaDegisikligi{"b.txt", '+'}) {
+		t.Fatalf("özet %+v", oz)
 	}
 }
 

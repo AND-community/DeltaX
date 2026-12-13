@@ -55,6 +55,9 @@ func istekSatirYorumu(dataDir, projeID string, g Grup, k Konu, yol string, satir
 	if oz.eksik {
 		return "", errors.New(dil.T("isteğin kayıtları bu bilgisayarda yok — isteği açan üyeden çek iste"))
 	}
+	if oz.tabanBilinmiyor {
+		return "", errors.New(tabanBilinmiyorMetni())
+	}
 	degisti := false
 	for _, d := range oz.dosyalar {
 		if d.Yol == yol && d.Tip != '-' {

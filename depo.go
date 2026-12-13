@@ -205,6 +205,13 @@ type birlestirmeBilgisi struct {
 // birlestirIslemi, uzakHead'i etkin dala birleştirir. kaynakAdi, birleştirme
 // kaydının mesajında görünen addır (dal adı ya da "üye/dal").
 func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birlestirmeBilgisi, error) {
+	return birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi, false)
+}
+
+// birlestirIslemiSec, birlestirIslemi'dir; kayitZorunlu, dal ileri
+// sarılabilse de birleştirme kaydı oluşturur (git merge --no-ff). Boş bir dal
+// yine ileri sarılır: birleştirme kaydının ilk ebeveyni olacak kayıt yoktur.
+func birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi string, kayitZorunlu bool) (birlestirmeBilgisi, error) {
 	var b birlestirmeBilgisi
 	birak, err := projeKilitle(dataDir, projeID)
 	if err != nil {
@@ -246,13 +253,17 @@ func birlestirIslemi(dataDir, projeID, uzakHead, yazar, kaynakAdi string) (birle
 	if len(engeller) > 0 {
 		return b, errors.New(dil.F("önce bu dosyalardaki değişiklikleri kaydet: %s", yolListesi(engeller)))
 	}
-	if yerelHead == "" || temel == yerelHead {
+	if yerelHead == "" || (temel == yerelHead && !kayitZorunlu) {
 		if err := dalaGec(dataDir, projeID, calisma, yerelAgac, uzakCommit.Agac); err != nil {
 			return b, err
 		}
 		p.Dallar[p.AktifDal] = uzakHead
 		b.ileriSarma, b.yeniKayit = true, uzakHead
-		return b, projeKaydet(dataDir, p)
+		if err := projeKaydet(dataDir, p); err != nil {
+			return b, err
+		}
+		ileriSarmaKaydet(dataDir, projeID, p.AktifDal, yerelHead, uzakHead)
+		return b, nil
 	}
 
 	temelAgac, err := headTreeOf(dataDir, projeID, temel)

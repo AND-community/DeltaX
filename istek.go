@@ -52,13 +52,25 @@ type istekOzeti struct {
 	kayitlar []LogGirdisi       // isteğin hedefte olmayan kayıtları (yeniden eskiye)
 	dosyalar []DosyaDegisikligi // tabana göre değişen dosyalar
 	eksik    bool               // isteğin ucu bu depoda yok (kayıtlar henüz gelmedi)
+	// tabanBilinmiyor: istek, hedef dal ileri sarılarak birleşmiş ve dalın
+	// birleşmeden önceki ucu bu bilgisayarda bilinmiyor (bkz. istek_taban.go);
+	// kayıtlar ve dosyalar boştur ama istek dosya değiştirmemiş değildir.
+	tabanBilinmiyor bool
+}
+
+// tabanBilinmiyorMetni, özeti çıkarılamayan (ileri sarılarak birleşmiş)
+// isteklerde kayıt ve dosya listesinin yerine gösterilir.
+func tabanBilinmiyorMetni() string {
+	return dil.T("Bu istek ileri sarılarak birleşti; hedef dalın birleşmeden önceki hâli bu bilgisayarda bilinmediği için değişiklikleri gösterilemiyor.")
 }
 
 // istekKayitSiniri, özetteki en çok kayıt sayısıdır.
 const istekKayitSiniri = 250
 
 // istekOzetiCikar, isteğin kayıtlarını ve değişen dosyalarını hedef dala göre
-// hesaplar. Birleşmiş bir istekte hedef, birleştirme kaydının ilk ebeveynidir.
+// hesaplar. Birleşmiş bir istekte hedef, dalın birleşmeden önceki ucudur
+// (bkz. birlesmeOncesiHedef); birleşti olayının kaydı bu depoda yoksa (hedef
+// dal henüz çekilmedi) hedef, yerel hedef dalın ucudur.
 func istekOzetiCikar(dataDir, projeID string, p Proje, k Konu) istekOzeti {
 	var o istekOzeti
 	if k.Uc == "" || !nesneVarMi(dataDir, projeID, k.Uc) {
@@ -67,8 +79,14 @@ func istekOzetiCikar(dataDir, projeID string, p Proje, k Konu) istekOzeti {
 	}
 	hedefUc := p.Dallar[k.HedefDal]
 	if k.Durum == durumBirlesti && k.BirlesenKayit != "" {
-		if c, err := commitOku(dataDir, projeID, k.BirlesenKayit); err == nil && len(c.Ebeveynler) > 1 {
-			hedefUc = c.Ebeveynler[0]
+		ucAtalari := atalariTopla(dataDir, projeID, k.Uc)
+		if icerirMi(dataDir, projeID, k.BirlesenKayit, k.Uc, ucAtalari) {
+			once, ok := birlesmeOncesiHedef(dataDir, projeID, k.HedefDal, k.BirlesenKayit, k.Uc, ucAtalari)
+			if !ok {
+				o.tabanBilinmiyor = true
+				return o
+			}
+			hedefUc = once
 		}
 	}
 	o.taban = ortakAta(dataDir, projeID, hedefUc, k.Uc)
@@ -147,7 +165,10 @@ func istekBirlestir(dataDir, projeID string, g Grup, k Konu, ben Uye) (birlestir
 	if !nesneVarMi(dataDir, projeID, k.Uc) {
 		return b, errors.New(dil.T("isteğin kayıtları bu bilgisayarda yok — isteği açan üyeden çek iste"))
 	}
-	b, err = birlestirIslemi(dataDir, projeID, k.Uc, ben.Ad, konuNo(k.ID)+" ("+k.KaynakDal+")")
+	// GitHub'daki "Merge pull request" gibi, dal ileri sarılabilse de
+	// birleştirme kaydı oluşur: ilk ebeveyni hedefin birleşmeden önceki
+	// ucudur, isteğin değişiklikleri birleştikten sonra da her üyede bulunur.
+	b, err = birlestirIslemiSec(dataDir, projeID, k.Uc, ben.Ad, konuNo(k.ID)+" ("+k.KaynakDal+")", true)
 	if err != nil || len(b.catismalar) > 0 {
 		return b, err
 	}

@@ -78,6 +78,9 @@ func cliIstek(o *cliOturum, args []string) error {
 		if oz.eksik {
 			return errors.New(dil.T("isteğin kayıtları bu bilgisayarda yok — isteği açan üyeden çek iste"))
 		}
+		if oz.tabanBilinmiyor {
+			return errors.New(tabanBilinmiyorMetni())
+		}
 		for _, d := range oz.dosyalar {
 			satirlar, err := kayitlarArasiDosyaFarki(o.dataDir, o.p.ID, oz.taban, k.Uc, d.Yol)
 			if err != nil {
@@ -178,6 +181,11 @@ func (o *cliOturum) istekYaz(k Konu) {
 	oz := istekOzetiCikar(o.dataDir, o.p.ID, o.p, k)
 	if oz.eksik {
 		o.yaz(o.boya(renkSari, dil.T("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste.")))
+		return
+	}
+	if oz.tabanBilinmiyor {
+		o.yaz("")
+		o.yaz(o.boya(renkSoluk, tabanBilinmiyorMetni()))
 		return
 	}
 	o.yaz("")

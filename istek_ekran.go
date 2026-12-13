@@ -301,6 +301,10 @@ func (m model) istekFarkiniGoster(k Konu) model {
 		m.notice, m.isErr = dil.T("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste."), true
 		return m
 	}
+	if oz.tabanBilinmiyor {
+		m.notice, m.isErr = tabanBilinmiyorMetni(), true
+		return m
+	}
 	var sb strings.Builder
 	eklenen, silinen := 0, 0
 	for _, d := range oz.dosyalar {
@@ -385,6 +389,10 @@ func (m model) istekSatirlari(k Konu, w int) []string {
 	satirlar = append(satirlar, "")
 	if oz.eksik {
 		satirlar = append(satirlar, ui.S.Warning.Render(dil.T("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste.")))
+	} else if oz.tabanBilinmiyor {
+		for s := range strings.SplitSeq(ui.Wrap(tabanBilinmiyorMetni(), ui.Measure(w)-2), "\n") {
+			satirlar = append(satirlar, ui.S.Muted.Render(s))
+		}
 	} else {
 		satirlar = append(satirlar, ui.Section(dil.F("Kayıtlar (%d)", len(oz.kayitlar))))
 		for _, g := range oz.kayitlar {
@@ -528,6 +536,8 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 	sag := arayuz.Yigin(kart, m.konuBilgiFormu(k))
 	if oz.eksik {
 		sag.Cocuklar = append(sag.Cocuklar, arayuz.Kart(arayuz.Metin(dil.T("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste."), arayuz.IleStil("uyari"))))
+	} else if oz.tabanBilinmiyor {
+		sag.Cocuklar = append(sag.Cocuklar, arayuz.Kart(arayuz.Metin(tabanBilinmiyorMetni(), arayuz.Soluk)))
 	} else {
 		var kayitlar []arayuz.Oge
 		for _, c := range oz.kayitlar {

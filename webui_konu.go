@@ -153,17 +153,20 @@ type webKonuBaglantisi struct {
 
 // webIstekAyrintisi, bir birleştirme isteğinin inceleme bilgileridir.
 type webIstekAyrintisi struct {
-	Uc            string              `json:"uc"`
-	Taban         string              `json:"taban,omitempty"`
-	Eksik         bool                `json:"eksik,omitempty"`
-	AktifDal      string              `json:"aktifDal"`
-	Hedefte       bool                `json:"hedefte,omitempty"`
-	Kayitlar      []webKayitOzeti     `json:"kayitlar"`
-	KayitSinirli  bool                `json:"kayitSinirli,omitempty"`
-	Dosyalar      []webIstekDosyasi   `json:"dosyalar"`
-	Onaylayanlar  []string            `json:"onaylayanlar"`
-	Kapanacak     []webKonuBaglantisi `json:"kapanacak"`
-	BirlesenKayit string              `json:"birlesenKayit,omitempty"`
+	Uc    string `json:"uc"`
+	Taban string `json:"taban,omitempty"`
+	Eksik bool   `json:"eksik,omitempty"`
+	// TabanBilinmiyor: istek ileri sarılarak birleşti, birleşmeden önceki
+	// hedef bilinmiyor; kayıtlar ve dosyalar boştur (bkz. istekOzeti).
+	TabanBilinmiyor bool                `json:"tabanBilinmiyor,omitempty"`
+	AktifDal        string              `json:"aktifDal"`
+	Hedefte         bool                `json:"hedefte,omitempty"`
+	Kayitlar        []webKayitOzeti     `json:"kayitlar"`
+	KayitSinirli    bool                `json:"kayitSinirli,omitempty"`
+	Dosyalar        []webIstekDosyasi   `json:"dosyalar"`
+	Onaylayanlar    []string            `json:"onaylayanlar"`
+	Kapanacak       []webKonuBaglantisi `json:"kapanacak"`
+	BirlesenKayit   string              `json:"birlesenKayit,omitempty"`
 }
 
 type webKonuCevabi struct {
@@ -206,7 +209,7 @@ func webKonu(b webBaglam, id string) (webKonuCevabi, error) {
 		return out, nil
 	}
 	oz := istekOzetiCikar(b.dataDir, b.p.ID, b.p, k)
-	ia := &webIstekAyrintisi{Uc: k.Uc, Taban: oz.taban, Eksik: oz.eksik, AktifDal: safe(b.p.AktifDal), Hedefte: b.p.AktifDal == k.HedefDal,
+	ia := &webIstekAyrintisi{Uc: k.Uc, Taban: oz.taban, Eksik: oz.eksik, TabanBilinmiyor: oz.tabanBilinmiyor, AktifDal: safe(b.p.AktifDal), Hedefte: b.p.AktifDal == k.HedefDal,
 		Kayitlar: []webKayitOzeti{}, KayitSinirli: len(oz.kayitlar) >= istekKayitSiniri, Dosyalar: []webIstekDosyasi{},
 		Onaylayanlar: []string{}, Kapanacak: []webKonuBaglantisi{}, BirlesenKayit: k.BirlesenKayit}
 	for _, c := range oz.kayitlar {
@@ -267,6 +270,9 @@ func webIstekFarki(b webBaglam, id, yol string) (webIstekFarkCevabi, error) {
 	oz := istekOzetiCikar(b.dataDir, b.p.ID, b.p, k)
 	if oz.eksik {
 		return webIstekFarkCevabi{}, errors.New(dil.T("isteğin kayıtları bu bilgisayarda yok — isteği açan üyeden çek iste"))
+	}
+	if oz.tabanBilinmiyor {
+		return webIstekFarkCevabi{}, errors.New(tabanBilinmiyorMetni())
 	}
 	yol = gezginKlasoru(yol)
 	i := slices.IndexFunc(oz.dosyalar, func(d DosyaDegisikligi) bool { return d.Yol == yol })

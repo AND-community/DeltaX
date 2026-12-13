@@ -32,8 +32,13 @@ func TestCLI_Istek(t *testing.T) {
 	icerir(t, cliTamam(t, dataDir, klasor, "istek", "goster", no), "Kayıtlar (2)", "yeni kayıtlar ekledi")
 
 	cliTamam(t, dataDir, klasor, "gec", "ana")
-	icerir(t, cliTamam(t, dataDir, klasor, "istek", "birlestir", no), "birleştirildi", "ileri sarıldı")
+	// ana ileri sarılabilir ama istek birleştirme kaydıyla birleşir; birleşmiş
+	// isteğin kayıtları ve dosyaları görünmeye devam eder.
+	if c := cliTamam(t, dataDir, klasor, "istek", "birlestir", no); !strings.Contains(c, "birleştirildi") || strings.Contains(c, "ileri sarıldı") {
+		t.Errorf("birleştirme çıktısı: %q", c)
+	}
 	icerir(t, cliTamam(t, dataDir, klasor, "istek", "--hepsi"), no, "birleşti")
+	icerir(t, cliTamam(t, dataDir, klasor, "istek", "goster", no), "Kayıtlar (2)", "Değişen dosyalar (2)", "+ b.txt", "+ c.txt")
 	if _, h, kod := cli(t, dataDir, klasor, "istek", "kapat", no); kod != 1 || !strings.Contains(h, "birleştirilmiş") {
 		t.Errorf("birleşmiş isteği kapatma: %d %q", kod, h)
 	}
