@@ -32,13 +32,19 @@ const (
 	webGrafikEnCok      = 1000
 )
 
-// webIstegi, sayfanın veri isteğinin parametreleridir.
+// webIstegi, sayfanın veri isteğinin parametreleridir. Konu, Etiket ve Yol
+// sayfanın olaylarında da bağlamdır (bkz. webBaglamiKur).
 type webIstegi struct {
 	Ref    string `json:"ref"`
 	Klasor string `json:"klasor"`
 	Yol    string `json:"yol"`
 	Kayit  string `json:"kayit"`
 	Sinir  int    `json:"sinir"`
+	// Konu, sorunun ya da isteğin kimliğidir; KonuTuru "sorun" ya da "istek".
+	Konu     string `json:"konu"`
+	KonuTuru string `json:"konuTuru"`
+	// Etiket, sürümün etiketidir.
+	Etiket string `json:"etiket"`
 }
 
 // webCevap, bir isteğin yanıtıdır.
@@ -49,19 +55,45 @@ type webCevap struct {
 	Hata string `json:"hata,omitempty"`
 }
 
+// webBaglam, bir veri isteğinin bağlamıdır. Model alanlarının kopyasıdır:
+// komut arka planda çalışırken model değişse de bağlam değişmez (gorulen
+// hiçbir zaman yerinde değiştirilmez, bkz. gorulduIsaretle).
+type webBaglam struct {
+	dataDir string
+	p       Proje
+	g       Grup
+	ben     Uye
+	gorulen gorulenKayit
+	simdi   time.Time
+}
+
+// webBaglami, etkin projenin veri isteği bağlamıdır.
+func (m model) webBaglami() webBaglam {
+	return webBaglam{dataDir: m.dataDir, p: *m.aktifProje, g: *m.aktifGrup, ben: m.kendiUye(), gorulen: m.gorulen}
+}
+
 // webIstekCmd, isteği arka planda yanıtlar ve yanıtı sayfaya yazar.
-func webIstekCmd(dataDir string, p Proje, g Grup, no int, ne string, ist webIstegi) tea.Cmd {
+func webIstekCmd(b webBaglam, no int, ne string, ist webIstegi) tea.Cmd {
 	return func() tea.Msg {
-		return arayuz.WebMesajIstegi{Veri: webCevapVerisi(dataDir, p, g, no, ne, ist, time.Now())}
+		if b.simdi.IsZero() {
+			b.simdi = time.Now()
+		}
+		return arayuz.WebMesajIstegi{Veri: webCevapVerisi(b, no, ne, ist)}
 	}
 }
 
 // webCevapVerisi, isteğin JSON yanıtıdır (mesaj sınırını hiç aşmaz).
-func webCevapVerisi(dataDir string, p Proje, g Grup, no int, ne string, ist webIstegi, simdi time.Time) json.RawMessage {
+func webCevapVerisi(b webBaglam, no int, ne string, ist webIstegi) json.RawMessage {
+	veri, err := webIstekYanitla(b, ne, ist)
+	return webCevapKodla(no, veri, err)
+}
+
+// webCevapKodla, bir yanıtı ya da hatasını JSON'a çevirir (mesaj sınırını
+// aşan yanıt yerine hata gider).
+func webCevapKodla(no int, veri any, hata error) json.RawMessage {
 	c := webCevap{Tur: "cevap", No: no}
-	veri, err := webIstekYanitla(dataDir, p, g, ne, ist, simdi)
-	if err != nil {
-		c.Hata = describeErr(err)
+	if hata != nil {
+		c.Hata = describeErr(hata)
 	} else {
 		c.Veri = veri
 	}
@@ -72,7 +104,8 @@ func webCevapVerisi(dataDir string, p Proje, g Grup, no int, ne string, ist webI
 	return b
 }
 
-func webIstekYanitla(dataDir string, p Proje, g Grup, ne string, ist webIstegi, simdi time.Time) (any, error) {
+func webIstekYanitla(b webBaglam, ne string, ist webIstegi) (any, error) {
+	dataDir, p, g := b.dataDir, b.p, b.g
 	switch ne {
 	case "agac":
 		return webAgac(dataDir, p, ist.Ref, ist.Klasor)
@@ -85,7 +118,19 @@ func webIstekYanitla(dataDir string, p Proje, g Grup, ne string, ist webIstegi, 
 	case "fark":
 		return webFark(dataDir, p, ist.Kayit, ist.Yol)
 	case "etkinlik":
-		return webEtkinlik(dataDir, p, g, simdi), nil
+		return webEtkinlik(dataDir, p, g, b.simdi), nil
+	case "konular":
+		return webKonular(b, ist.KonuTuru)
+	case "konu":
+		return webKonu(b, ist.Konu)
+	case "istekFark":
+		return webIstekFarki(b, ist.Konu, ist.Yol)
+	case "surumler":
+		return webSurumler(b), nil
+	case "surum":
+		return webSurum(b, ist.Etiket)
+	case "calismaFarki":
+		return webCalismaFarki(b, ist.Yol)
 	}
 	return nil, errors.New(dil.T("bilinmeyen istek"))
 }

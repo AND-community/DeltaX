@@ -48,7 +48,7 @@ func (m model) dosyalarSekmesi(arka ekran) arayuz.Oge {
 	return arayuz.Bolunmus(sol, arayuz.Form("duzenleyici",
 		arayuz.MetinAlani("icerik", safe(acik), m.duzenleyiciIcerik, arayuz.KodGibi, arayuz.IleSatirSayisi(24)),
 		arayuz.SatirOge(
-			arayuz.Dugme("dosyaKaydet", dil.T("Kaydet"), arayuz.Birincil, arayuz.Gonderir, arayuz.IleIkon("tamam"), arayuz.IleKisayol("ctrl+s")),
+			arayuz.Dugme("dosyaKaydet", dil.T("Değişiklikleri kaydet"), arayuz.Birincil, arayuz.Gonderir, arayuz.IleIkon("tamam"), arayuz.IleKisayol("ctrl+s")),
 			arayuz.Dugme("duzenleyiciKapat", dil.T("Kapat"), arayuz.Hayalet),
 		)))
 }

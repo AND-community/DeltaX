@@ -322,9 +322,12 @@ type model struct {
 
 	projePanelIdx int
 
-	durum     DurumSonucu
-	durumIdx  int
-	geriAlYol string
+	durum DurumSonucu
+	// durumProje, durum alanlarının (durum, birlesme, hazir, saklanan) hangi
+	// projenin olduğudur (zengin sayfa eski bir projenin durumunu göstermesin).
+	durumProje string
+	durumIdx   int
+	geriAlYol  string
 	// birlesme: Değişiklikler ekranı açıldığında okunan bekleyen birleştirme.
 	birlesme birlesmeDurumu
 	// hazir: kayda hazırlanmış yollar (bkz. hazirlik.go).

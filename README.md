@@ -146,9 +146,22 @@ and **Settings** (the tabs show the number of changes, open issues and pull requ
 - **History**: the graph of every branch and tag (the newest 400 commits; signed commits are marked)
   and, for a commit, its message, signature, parents and changed files. A file's diff is shown side
   by side or unified, with long unchanged stretches folded.
+- **Changes**: the uncommitted files (new, changed, deleted, and conflicts during a merge) beside the
+  selected file's diff against the last commit. Stage or unstage a file, revert it, take the remote
+  version of a conflicted file, write the message and commit, stash the changes or bring the stash back.
+- **Issues** and **Pull requests**: open and closed lists with search and filters (label, assigned to
+  me, opened by me). An issue or request shows its timeline — comments and events with their
+  signatures — a comment box, close and reopen, and labels and assignees in the side panel. A pull
+  request also has **Commits** and **Changed files**: the diff against the target branch, where
+  clicking a line number writes a line comment (comments on an earlier state of the request are listed
+  apart), and a merge box (approve, switch to the target branch, merge).
+- **Releases**: release cards with Markdown notes, tag, commit, the source code .zip, browsing the
+  release's files, edit and delete; a release's own page lists the commits since the previous one.
 - **Activity**: a heatmap of commits per day over the last year, the contributors and recent activity.
 - **Settings**: the project's address and how to clone it with git (see Git bridge).
-- **Changes**, **Issues**, **Pull requests** and **Releases** open in the classic view for now.
+
+Opening a new issue, pull request or release, and confirmations such as switching branches, use
+AND's dialogs over the page.
 
 The **Classic view** button in the toolbar switches the project to AND's components (**Rich view**
 switches back); menus, dialogs and the other screens always use AND's components. The page runs in
@@ -578,7 +591,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.3.0",
+  "version":     "2.4.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -631,6 +644,7 @@ Source code: [this repository](.)
 | `ceviri.go` | Embeds the translations of the plugin's texts (`ceviri.json`); the interface opens in AND's language |
 | `webui.go` | The rich project page: embedding and writing out `assets/ui`, when the page is shown, the classic/rich view switch, messages with the page |
 | `webui_veri.go` | The page's read-only requests: folder listing, file, branch graph, commit, diff, activity |
+| `webui_konu.go` | The page's Changes, Issues, Pull requests and Releases tabs: lists, details, a pull request's diff with line comments, and running the page's actions through the classic handlers |
 | `webui_metin.go` | The page's texts in AND's language (with plural forms) |
 | `assets/ui/` | The page itself: `index.html`, `app.js` (tabs), `vurgu.js` (syntax highlighting), `md.js` (Markdown), `app.css` |
 
@@ -640,6 +654,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.4.0 | The rich project page gets its own Changes (stage, revert, commit, stash), Issues and Pull requests (timeline, comments, labels and assignees, line comments on the diff, approve and merge) and Releases tabs instead of the classic view; the page opens a new project on Code and remembers its tab when switching back from the classic view. Fixes: save buttons of forms say "Save changes" instead of the commit's "Save"; the open/closed state of issues is translated |
 | 2.3.0 | Rich project page on the desktop, laid out like a code-hosting site: Code (syntax highlighting, README), History (branch graph, side-by-side diff), Activity (yearly heatmap) and Settings (`and://` address, cloning with git); a switch back to the classic view. The project summary is refreshed after a commit, branch switch or pull on the desktop |
 | 2.2.0 | A commit message that says "fixes #no" closes the issue; notifications and "new" counters for new issues, pull requests and releases; code search (`deltax ara`, `/` in the code browser, the search box on the desktop); line comments on pull requests; labels and assignees with filters; branch log, graph, cherry-pick and blame on the desktop; a per-group rule that rejects unsigned commits and events. Markdown on the desktop (README, issue and pull request texts, comments, release notes). `.gitignore` files in subfolders are read, and a committed file stays tracked even if it matches an ignore rule (`deltax izlemeyi-birak` stops tracking it). Fixes: the built-in editors no longer change files (the terminal editor turned tabs into spaces, doubled CRLF line breaks, cut files over 10,000 lines and couldn't add lines to files over 99 lines; the desktop editor saved CRLF files as LF and could corrupt binary files); an unsigned pull request can't be approved (its author could approve it); signatures are verified without libp2p (the plugin is about 6.5 MB smaller) |
 | 2.1.0 | Like GitHub: issues (open, comment, close, reopen; `deltax sorun`) and pull requests (commits, changed files and diff against the target branch, approve, merge, automatic update and "merged" state; `deltax istek`), a code browser (any branch, tag or commit, last commit per entry, README; `deltax agac`, `deltax goster commit:path`), releases (tag + notes generated from the commits since the previous release, source code .zip; `deltax surum`, `deltax arsiv`) and an activity page (contributors, weekly commits, recent activity; `deltax etkinlik`) on the desktop, in the terminal and on the command line; signed events that travel in the encrypted packets together with the requests' commits and go at once to online members |

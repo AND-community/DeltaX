@@ -133,9 +133,23 @@ ve **Ayarlar** sekmeleri (sekmelerde değişiklik, açık sorun ve istek, sürü
 - **Geçmiş**: bütün dalların ve etiketlerin grafiği (en yeni 400 kayıt; imzalı kayıtlar işaretli) ve
   bir kaydın mesajı, imzası, önceki kayıtları ve değiştirdiği dosyalar. Dosya farkı yan yana ya da
   birleşik gösterilir; uzun değişmeyen bölümler katlanır.
+- **Değişiklikler**: kaydedilmemiş dosyalar (yeni, değişen, silinen ve birleştirme sırasındaki
+  çakışmalar) ve yanında seçili dosyanın son kayda göre farkı. Dosyayı hazırla ya da hazırlıktan çıkar,
+  geri al, çakışan dosyada uzaktakini al, mesajı yazıp kaydet, değişiklikleri sakla ya da saklananı geri
+  getir.
+- **Sorunlar** ve **Çekme İstekleri**: arama ve süzgeçli (etiket, bana atananlar, benim açtıklarım)
+  açık ve kapalı listeler. Sorun ya da istek; yorumları ve olaylarıyla imzalarını gösteren zaman
+  çizelgesi, yorum kutusu, kapatma ve yeniden açma, yan panelde etiketler ve atananlarla açılır. Çekme
+  isteğinde ayrıca **Kayıtlar** ve **Değişen dosyalar** vardır: hedef dala göre fark (satır numarasına
+  tıklayınca satır yorumu yazılır; isteğin önceki bir hâline yazılan yorumlar ayrı listelenir) ve
+  birleştirme kutusu (onayla, hedef dala geç, birleştir).
+- **Sürümler**: Markdown notlu sürüm kartları; etiket, kayıt, kaynak kodu .zip, sürümün dosyalarında
+  gezinme, düzenleme ve silme. Sürümün kendi sayfası önceki sürümden bu yana kayıtları listeler.
 - **Etkinlik**: son bir yılın günlük kayıt ısı haritası, katkıda bulunanlar ve son etkinlik.
 - **Ayarlar**: projenin adresi ve git ile nasıl klonlanacağı (bkz. Git köprüsü).
-- **Değişiklikler**, **Sorunlar**, **Çekme İstekleri** ve **Sürümler** şimdilik klasik görünümde açılır.
+
+Yeni sorun, çekme isteği ya da sürüm açmak ve dal değiştirme gibi onaylar sayfanın üstünde AND'ın
+diyaloglarıyla yapılır.
 
 Araç çubuğundaki **Klasik görünüm** düğmesi projeyi AND'ın bileşenlerine geçirir (**Zengin görünüm**
 geri döner); menüler, diyaloglar ve öbür ekranlar hep AND'ın bileşenleriyle kalır. Sayfa AND'ın
@@ -486,7 +500,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.3.0",
+  "version":     "2.4.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign"],
@@ -536,6 +550,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `ceviri.go` | Eklentinin metinlerinin çevirilerini (`ceviri.json`) gömer; arayüz AND'ın dilinde açılır |
 | `webui.go` | Zengin proje sayfası: `assets/ui`'nin gömülmesi ve yazılması, sayfanın ne zaman gösterileceği, klasik/zengin görünüm geçişi, sayfayla mesajlaşma |
 | `webui_veri.go` | Sayfanın salt okunur istekleri: klasör içeriği, dosya, dal grafiği, kayıt, fark, etkinlik |
+| `webui_konu.go` | Sayfanın Değişiklikler, Sorunlar, Çekme İstekleri ve Sürümler sekmeleri: listeler, ayrıntılar, satır yorumlu istek farkı ve sayfadaki eylemlerin klasik işleyicilerle yürütülmesi |
 | `webui_metin.go` | Sayfanın AND'ın dilindeki metinleri (çoğul biçimleriyle) |
 | `assets/ui/` | Sayfanın kendisi: `index.html`, `app.js` (sekmeler), `vurgu.js` (sözdizimi renklendirme), `md.js` (Markdown), `app.css` |
 
@@ -545,6 +560,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.4.0 | Zengin proje sayfası klasik görünüm yerine kendi Değişiklikler (hazırla, geri al, kaydet, sakla), Sorunlar ve Çekme İstekleri (zaman çizelgesi, yorumlar, etiketler ve atananlar, farkta satır yorumu, onaylama ve birleştirme) ve Sürümler sekmelerini aldı; sayfa yeni projeyi Kod ile açar, klasik görünümden dönünce sekmesini hatırlar. Düzeltmeler: formların kaydet düğmesi kaydın "Kaydet"i yerine "Değişiklikleri kaydet" der; sorunların açık/kapalı durumu çevrilir |
 | 2.3.0 | Masaüstünde kod barındırma siteleri gibi düzenlenmiş zengin proje sayfası: Kod (sözdizimi renklendirme, README), Geçmiş (dal grafiği, yan yana fark), Etkinlik (yıllık ısı haritası) ve Ayarlar (`and://` adresi, git ile klonlama); klasik görünüme geçiş. Masaüstünde kayıt, dal değişimi ya da çekmeden sonra proje özeti tazelenir |
 | 2.2.0 | "düzeltir #no" diyen kayıt mesajı sorunu kapatır; yeni sorun, istek ve sürümler için bildirimler ve "yeni" sayaçları; kodda arama (`deltax ara`, kod gezgininde `/`, masaüstünde arama kutusu); isteklerde satıra yorum; süzgeçli etiketler ve atananlar; masaüstünde dal günlüğü, grafik, kayıt uygulama ve satır geçmişi; imzasız kayıt ve olayları reddeden grup kuralı. Masaüstünde Markdown (README, sorun ve istek metinleri, yorumlar, sürüm notları). Alt klasörlerdeki `.gitignore` dosyaları okunur; kayıtlı bir dosya bir yok sayma kuralına uysa da izlenir (`deltax izlemeyi-birak` izlemeyi bırakır). Düzeltmeler: gömülü düzenleyiciler artık dosyayı değiştirmez (terminal düzenleyicisi sekmeleri boşluğa çeviriyor, CRLF satır sonlarını ikiye katlıyor, 10 000 satırdan sonrasını kesiyor ve 99 satırdan uzun dosyaya satır ekleyemiyordu; masaüstü düzenleyicisi CRLF dosyayı LF kaydediyor, ikili dosyayı bozabiliyordu); imzasız istek onaylanamaz (açan kendi isteğini onaylayabiliyordu); imzalar libp2p'siz doğrulanır (eklenti yaklaşık 6,5 MB küçüldü) |
 | 2.1.0 | GitHub gibi: sorunlar (açma, yorumlama, kapatma, yeniden açma; `deltax sorun`) ve birleştirme istekleri (hedef dala göre kayıtlar, değişen dosyalar ve fark, onay, birleştirme, otomatik güncelleme ve "birleşti" durumu; `deltax istek`), kod gezgini (herhangi bir dal, etiket ya da kayıt, girdi başına son kayıt, README; `deltax agac`, `deltax goster kayıt:yol`), sürümler (etiket + önceki sürümden bu yana kayıtlardan oluşan notlar, kaynak kodu .zip; `deltax surum`, `deltax arsiv`) ve etkinlik sayfası (katkıda bulunanlar, haftalık kayıtlar, son etkinlik; `deltax etkinlik`) masaüstünde, terminalde ve komut satırında; isteklerin kayıtlarıyla birlikte şifreli paketlerle giden, çevrimiçi üyelere hemen ulaşan imzalı olaylar |

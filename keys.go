@@ -353,6 +353,7 @@ func (m model) keyGrupPaneli(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.ozet = nil // üst kart yeniden hesaplanıyor (bkz. Update)
 		m.notice = ""
 		m.ekran = ekProjePaneli
+		m.web.sekme = "" // zengin sayfa yeni projede Kod ile açılır
 	}
 	return m, nil
 }

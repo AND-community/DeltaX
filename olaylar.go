@@ -176,6 +176,9 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		for _, s := range projeSekmeleri {
 			if s.kod == o.Deger {
 				m.notice = ""
+				if webSayfaSekmesiMi(s.kod) {
+					m.web.sekme = s.kod // zengin sayfa da bu sekmeyle açılır
+				}
 				return m.sekmeyiAc(s.ekran)
 			}
 		}
@@ -185,6 +188,17 @@ func (m model) projeOlayi(o arayuz.Olay) (tea.Model, tea.Cmd) {
 		return m.dalDegistirmeyiSor(o.Deger), nil
 	case "gorunum":
 		m.web.klasik = !m.web.klasik
+		if !m.web.klasik {
+			// Sayfa, klasik görünümde açık olan sekmeyle açılır (sayfada varsa).
+			if s := m.sekmesi(m.arkaPlanEkrani()); webSayfaSekmesiMi(s) {
+				m.web.sekme = s
+			}
+			return m, nil
+		}
+		// Klasik görünüm sayfada açık olan sekmeyle açılır (verisiyle).
+		if e, ok := webSekmeEkranlari[m.web.sekme]; ok && m.sekmesi(m.arkaPlanEkrani()) != m.web.sekme {
+			return m.sekmeyiAc(e)
+		}
 		return m, nil
 
 	// Değişiklikler

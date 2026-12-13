@@ -15,9 +15,12 @@ package main
 //
 //	sayfa → DeltaX  {tur:"hazir"}                       sayfa yüklendi
 //	                {tur:"istek", no, ne, …}           veri isteği (bkz. webui_veri.go)
-//	                {tur:"olay", olay, oge, deger, …}  bileşen olayı gibi işlenir
+//	                {tur:"sekme", sekme, yenile}       sayfada açılan sekme
+//	                {tur:"ac", konu | etiket}          sayfada açılan konu ya da sürüm
+//	                {tur:"olay", olay, oge, deger, …}  bileşen olayı gibi işlenir; konu,
+//	                                                   etiket ve yol bağlamıdır
 //	                {tur:"klasik", sekme}              klasik görünüme geç
-//	DeltaX → sayfa  {tur:"baslat", metinler, proje, sira, sekme}
+//	DeltaX → sayfa  {tur:"baslat", metinler, proje, sira, sekme, acik}
 //	                {tur:"proje", proje, sira}         proje özeti değişti
 //	                {tur:"cevap", no, veri | hata}
 
@@ -76,6 +79,8 @@ type webDurumu struct {
 	// sira, sayfaya giden son özetin sıra numarasıdır: komutlar eşzamanlı
 	// çalıştığından mesajlar sayfaya sırasız varabilir, sayfa eskisini atar.
 	sira int
+	// sekme, sayfada açık olan sekmedir (klasik görünüme geçişte o açılır).
+	sekme string
 }
 
 // gomuluUIDamgasi, gömülü sayfanın dosya yollarından ve içeriklerinden çıkan
@@ -284,6 +289,8 @@ type webMesaji struct {
 	Deger    string            `json:"deger"`
 	Degerler map[string]string `json:"degerler"`
 	Sekme    string            `json:"sekme"`
+	// Yenile: sekme zaten açık olsa da verisi yeniden okunsun.
+	Yenile bool `json:"yenile"`
 }
 
 // webMesajGeldi, sayfanın mesajını işler.
@@ -297,8 +304,10 @@ func (m model) webMesajGeldi(veri json.RawMessage) (tea.Model, tea.Cmd) {
 		ozet := m.webProjeOzeti()
 		m.web.sonOzet = ozetDamgasi(ozet)
 		m.web.sira++
+		sekme := m.webAcilisSekmesi()
 		cmd := arayuz.WebGonder(map[string]any{
-			"tur": "baslat", "metinler": webMetinleri(), "proje": ozet, "sira": m.web.sira, "sekme": m.webAcilisSekmesi(),
+			"tur": "baslat", "metinler": webMetinleri(), "proje": ozet, "sira": m.web.sira, "sekme": sekme,
+			"acik": m.webAcikOge(sekme),
 		})
 		// Çalışma klasörü dışarıdan değişmiş olabilir: özet tazelenir, sayfaya
 		// fark varsa {tur:"proje"} gider.
@@ -310,11 +319,24 @@ func (m model) webMesajGeldi(veri json.RawMessage) (tea.Model, tea.Cmd) {
 		if m.aktifProje == nil || m.aktifGrup == nil {
 			return m, arayuz.WebGonder(webCevap{Tur: "cevap", No: w.No, Hata: dil.T("Açık proje yok.")})
 		}
-		return m, webIstekCmd(m.dataDir, *m.aktifProje, *m.aktifGrup, w.No, w.Ne, w.webIstegi)
+		if w.Ne == "degisiklikler" {
+			// Değişiklikler modelin durumundan gelir: sayfanın işlemleri
+			// (hazırla, geri al…) bu listeye göre çalışır.
+			return m, arayuz.WebGonder(webCevapKodla(w.No, m.webDegisiklikleri(), nil))
+		}
+		return m, webIstekCmd(m.webBaglami(), w.No, w.Ne, w.webIstegi)
+	case "sekme":
+		return m.webSekmesi(w)
+	case "ac":
+		if !m.webGoster() {
+			return m, nil
+		}
+		return m.webBaglamiKur(w), nil
 	case "olay":
 		if !m.webGoster() || w.Oge == "" {
 			return m, nil
 		}
+		m = m.webBaglamiKur(w)
 		return m.olayIsle(arayuz.Olay{Olay: w.Olay, ID: w.Oge, Deger: w.Deger, Degerler: w.Degerler})
 	case "klasik":
 		if !m.webGoster() {
@@ -330,14 +352,67 @@ func (m model) webMesajGeldi(veri json.RawMessage) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// webAcilisSekmesi, sayfanın açılınca göstereceği sekmedir: klasik
-// görünümden dönülüyorsa oradaki sekme (sayfada varsa), yoksa Kod.
+// webSayfaSekmesiMi, sekmenin zengin sayfada olup olmadığıdır.
+func webSayfaSekmesiMi(s string) bool {
+	switch s {
+	case "kod", "degisiklikler", "gecmis", "sorunlar", "istekler", "surumler", "etkinlik", "ayarlar":
+		return true
+	}
+	return false
+}
+
+// webAcilisSekmesi, sayfanın açılınca göstereceği sekmedir: sayfanın bu
+// projede en son açtığı sekme (klasik görünümden dönülüyorsa oradaki sekme,
+// bkz. "gorunum" olayı), yoksa Kod. Modelin ekranına bakılmaz: proje
+// açılınca model Değişiklikler'dedir, sayfa ise Kod ile açılır.
 func (m model) webAcilisSekmesi() string {
-	switch s := m.sekmesi(m.arkaPlanEkrani()); s {
-	case "kod", "gecmis", "etkinlik":
-		return s
+	if webSayfaSekmesiMi(m.web.sekme) {
+		return m.web.sekme
 	}
 	return "kod"
+}
+
+// webAcikOge, sayfanın açılışta göstereceği konu ya da sürümdür: klasik
+// görünümde biri açıksa sayfa da onu açar.
+func (m model) webAcikOge(sekme string) map[string]string {
+	e := m.arkaPlanEkrani()
+	switch sekme {
+	case "sorunlar", "istekler":
+		if k, ok := m.acikSorun(); ok && e != ekSorunlar && e != ekIstekler && e != ekSorunOlustur && e != ekIstekOlustur {
+			return map[string]string{"konu": k.ID}
+		}
+	case "surumler":
+		if s, ok := m.acikSurum(); ok && e == ekSurum {
+			return map[string]string{"etiket": s.Etiket}
+		}
+	}
+	return nil
+}
+
+// webSekmesi, sayfada açılan sekmeyi modelde de açar: sayfanın işlemleri
+// modeldeki listelere (çalışma klasörünün durumu, konular, sürümler) göre
+// çalışır ve klasik görünüme geçince aynı sekme görünür. Kod, Geçmiş ve
+// Etkinlik yalnızca hatırlanır (veriyi sayfa kendisi okur).
+func (m model) webSekmesi(w webMesaji) (tea.Model, tea.Cmd) {
+	m.web.sekme = w.Sekme
+	e, ok := webSekmeEkranlari[w.Sekme]
+	if !ok || !m.webGoster() {
+		return m, nil
+	}
+	ayni := m.sekmesi(m.arkaPlanEkrani()) == w.Sekme
+	switch w.Sekme {
+	case "degisiklikler":
+		if ayni && !w.Yenile && m.durumProje == m.aktifProje.ID {
+			return m, nil
+		}
+	case "sorunlar", "istekler", "surumler":
+		if ayni && !w.Yenile {
+			return m, nil
+		}
+	default:
+		return m, nil
+	}
+	return m.sekmeyiAc(e)
 }
 
 // webIlet, bir güncellemeden sonra proje özeti değiştiyse onu sayfaya
@@ -399,6 +474,9 @@ type webProje struct {
 	Bildirim   string         `json:"bildirim,omitempty"`
 	Hata       bool           `json:"hata,omitempty"`
 	ImzaKurali bool           `json:"imzaKurali,omitempty"`
+	// Veri, sekmelerdeki verinin damgasıdır (bkz. webVeriDamgasi): değişince
+	// sayfa açık sekmesini yeniler.
+	Veri string `json:"veri"`
 }
 
 // webRef, bir dal ya da etiket ve gösterdiği kayıttır.
@@ -444,6 +522,7 @@ func (m model) webProjeOzeti() webProje {
 		}
 	}
 	o.Surum = len(m.surum.surumler)
+	o.Veri = m.webVeriDamgasi()
 	if n := strings.TrimSpace(m.notice); n != "" {
 		o.Bildirim, o.Hata = n, m.isErr
 	}

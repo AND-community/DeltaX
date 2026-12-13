@@ -222,7 +222,7 @@ func (m model) konuBilgiFormu(k Konu) arayuz.Oge {
 	if len(kutular) > 0 {
 		cocuklar = append(cocuklar, arayuz.Metin(dil.T("Atananlar"), arayuz.Soluk), arayuz.SatirOge(kutular...))
 	}
-	cocuklar = append(cocuklar, arayuz.SatirOge(arayuz.Dugme("konuBilgiKaydet", dil.T("Kaydet"), arayuz.Gonderir, arayuz.IleIkon("tamam"), arayuz.DevreDisiIse(m.pending))))
+	cocuklar = append(cocuklar, arayuz.SatirOge(arayuz.Dugme("konuBilgiKaydet", dil.T("Değişiklikleri kaydet"), arayuz.Gonderir, arayuz.IleIkon("tamam"), arayuz.DevreDisiIse(m.pending))))
 	return arayuz.Form("konuBilgiFormu", cocuklar...)
 }
 

@@ -423,7 +423,7 @@ func (m model) surumlerSekmesi(arka ekran) arayuz.Oge {
 func (m model) surumDiyalogu() *arayuz.Diyalog {
 	baslik, tamam := dil.T("Yeni sürüm"), dil.T("Yayınla")
 	if _, err := surumBul(m.surum.surumler, strings.TrimSpace(m.surum.etiketIn.Value())); err == nil {
-		baslik, tamam = dil.T("Sürümü düzenle"), dil.T("Kaydet")
+		baslik, tamam = dil.T("Sürümü düzenle"), dil.T("Değişiklikleri kaydet")
 	}
 	return formDiyalogu("surumD", baslik,
 		dil.T("Etiket yoksa kayda (boş: etkin dalın son kaydı) konur. Sürüm grup üyelerine gider."),

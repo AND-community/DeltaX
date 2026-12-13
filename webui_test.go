@@ -236,9 +236,10 @@ func TestWebIstekleri(t *testing.T) {
 	s, p, g := webProjesi(t)
 	dataDir := modeli(s).dataDir
 	simdi := time.Now()
+	b := webBaglam{dataDir: dataDir, p: p, g: g, ben: modeli(s).kendiUye(), simdi: simdi}
 	iste := func(ne string, ist webIstegi) any {
 		t.Helper()
-		v, err := webIstekYanitla(dataDir, p, g, ne, ist, simdi)
+		v, err := webIstekYanitla(b, ne, ist)
 		if err != nil {
 			t.Fatalf("%s: %v", ne, err)
 		}
@@ -267,7 +268,7 @@ func TestWebIstekleri(t *testing.T) {
 	if len(alt.Girdiler) != 1 || alt.Girdiler[0].Yol != "src/a.go" || alt.Girdiler[0].Son.Mesaj != "ikinci kayıt" {
 		t.Errorf("src girdileri = %+v", alt.Girdiler)
 	}
-	if _, err := webIstekYanitla(dataDir, p, g, "agac", webIstegi{Klasor: "yok"}, simdi); err == nil {
+	if _, err := webIstekYanitla(b, "agac", webIstegi{Klasor: "yok"}); err == nil {
 		t.Error("olmayan klasör hata vermedi")
 	}
 
@@ -275,7 +276,7 @@ func TestWebIstekleri(t *testing.T) {
 	if d.Metin != "package a\n\nconst X = 2\n" || d.Kayit != bas || d.Ikili || d.Kirpildi {
 		t.Errorf("dosya = %+v", d)
 	}
-	if _, err := webIstekYanitla(dataDir, p, g, "dosya", webIstegi{Yol: "yok.txt"}, simdi); err == nil {
+	if _, err := webIstekYanitla(b, "dosya", webIstegi{Yol: "yok.txt"}); err == nil {
 		t.Error("olmayan dosya hata vermedi")
 	}
 
@@ -328,11 +329,11 @@ func TestWebIstekleri(t *testing.T) {
 		t.Errorf("ısı haritası başlangıcı %q (%v), %d gün", e.Baslangic, err, len(e.Gunler))
 	}
 
-	if _, err := webIstekYanitla(dataDir, p, g, "bilinmeyen", webIstegi{}, simdi); err == nil {
+	if _, err := webIstekYanitla(b, "bilinmeyen", webIstegi{}); err == nil {
 		t.Error("bilinmeyen istek hata vermedi")
 	}
 	var c webCevap
-	if err := json.Unmarshal(webCevapVerisi(dataDir, p, g, 9, "bilinmeyen", webIstegi{}, simdi), &c); err != nil ||
+	if err := json.Unmarshal(webCevapVerisi(b, 9, "bilinmeyen", webIstegi{}), &c); err != nil ||
 		c.Tur != "cevap" || c.No != 9 || c.Hata == "" || c.Veri != nil {
 		t.Errorf("hatalı isteğin yanıtı = %+v (%v)", c, err)
 	}
@@ -586,17 +587,56 @@ func TestWebUI_KlasikSekme(t *testing.T) {
 	if !m.web.klasik || m.ekran != ekSorunlar || !s.Ekran().WebGizle {
 		t.Errorf("klasik sekme: klasik=%v ekran=%v WebGizle=%v", m.web.klasik, m.ekran, s.Ekran().WebGizle)
 	}
-	// Klasikten zengine dönünce sayfa oradaki sekmeyi değil (sayfada yok) Kod'u açar.
+	// Klasikten zengine dönünce sayfa oradaki sekmeyi açar.
 	s.Tikla("gorunum")
 	s.WebMesajlari()
 	s.Yurut(s.Web(map[string]any{"tur": "hazir"}), 1)
-	if ms := webMesajlariniCoz(t, s); len(ms) != 1 || ms[0]["sekme"] != "kod" {
+	if ms := webMesajlariniCoz(t, s); len(ms) != 1 || ms[0]["sekme"] != "sorunlar" {
 		t.Errorf("açılış sekmesi = %v", ms)
 	}
 	s.Yurut(s.SekmeSec("projeSekmeleri", "gecmis"), 2)
 	s.Yurut(s.Web(map[string]any{"tur": "hazir"}), 1)
 	if ms := webMesajlariniCoz(t, s); len(ms) == 0 || ms[len(ms)-1]["sekme"] != "gecmis" {
 		t.Errorf("geçmişteyken açılış sekmesi = %v", ms)
+	}
+	// Sayfada olmayan bir sekmeden (Dallar) dönünce sayfa son sekmesinde kalır.
+	s.Yurut(s.Web(map[string]any{"tur": "klasik", "sekme": "dallar"}), 2)
+	if m := modeli(s); !m.web.klasik || m.ekran != ekDallar {
+		t.Fatalf("klasik Dallar: klasik=%v ekran=%v", m.web.klasik, m.ekran)
+	}
+	s.Tikla("gorunum")
+	s.WebMesajlari()
+	s.Yurut(s.Web(map[string]any{"tur": "hazir"}), 1)
+	if ms := webMesajlariniCoz(t, s); len(ms) != 1 || ms[0]["sekme"] != "gecmis" {
+		t.Errorf("Dallar'dan dönünce açılış sekmesi = %v", ms)
+	}
+}
+
+// TestWebUI_YeniProjeKodIleAcilir: proje açılınca model Değişiklikler'dedir;
+// sayfa ise Kod ile açılır. Başka bir projeye geçince sayfa yine Kod'dadır.
+func TestWebUI_YeniProjeKodIleAcilir(t *testing.T) {
+	s := webSurucusu(t, "")
+	projeKur(t, s)
+	if e := modeli(s).sekmesi(modeli(s).arkaPlanEkrani()); e != "degisiklikler" {
+		t.Fatalf("model proje açılınca %q sekmesinde", e)
+	}
+	s.WebMesajlari()
+	s.Yurut(s.Web(map[string]any{"tur": "hazir"}), 1)
+	if ms := webMesajlariniCoz(t, s); len(ms) != 1 || ms[0]["sekme"] != "kod" {
+		t.Fatalf("açılış sekmesi = %v", ms)
+	}
+	s.Yurut(s.Web(map[string]any{"tur": "sekme", "sekme": "surumler"}), 2)
+	s.Yurut(s.Web(map[string]any{"tur": "hazir"}), 1)
+	if ms := webMesajlariniCoz(t, s); len(ms) == 0 || ms[len(ms)-1]["sekme"] != "surumler" {
+		t.Errorf("sayfa yenilenince açılış sekmesi = %v", ms)
+	}
+	// Projeden çıkıp yeniden açınca sayfa Kod ile başlar.
+	id := modeli(s).aktifProje.ID
+	s.Tikla("yolGrup")
+	s.Yurut(s.Ac("projeler", id), 6)
+	s.Yurut(s.Web(map[string]any{"tur": "hazir"}), 1)
+	if ms := webMesajlariniCoz(t, s); len(ms) == 0 || ms[len(ms)-1]["sekme"] != "kod" {
+		t.Errorf("proje yeniden açılınca açılış sekmesi = %v", ms)
 	}
 }
 

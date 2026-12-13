@@ -375,6 +375,7 @@ func (m model) durumGeldi(msg durumSonucu) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.durum = msg.durum
+	m.durumProje = msg.projeID
 	m.birlesme = msg.birlesme
 	m.hazir = msg.hazir
 	m.saklanan = msg.saklanan
