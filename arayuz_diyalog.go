@@ -24,8 +24,12 @@ func (m model) uzakSekmesi() arayuz.Oge {
 		}
 		ogeler = append(ogeler, o)
 	}
-	return bolum(dil.T("Uzak dallar"),
-		[]arayuz.Oge{arayuz.Dugme("herkestenCek", dil.T("Çevrimiçi herkesten çek"), arayuz.Hayalet, arayuz.IleIkon("asagi"), arayuz.DevreDisiIse(m.pending))},
+	araclar := []arayuz.Oge{arayuz.Dugme("herkestenCek", dil.T("Çevrimiçi herkesten çek"), arayuz.Hayalet, arayuz.IleIkon("asagi"), arayuz.DevreDisiIse(m.pending))}
+	if m.aktifProje.Kaynak != nil {
+		_, suruyor := m.klonSuruyor(m.aktifProje.Kaynak.Adres)
+		araclar = append(araclar, arayuz.Dugme("kaynaktanGuncelle", dil.T("Kaynaktan güncelle"), arayuz.Hayalet, arayuz.IleIkon("asagi"), arayuz.DevreDisiIse(m.pending || suruyor)))
+	}
+	return bolum(dil.T("Uzak dallar"), araclar,
 		arayuz.Liste("uzaklar", ogeler, arayuz.IleBos(dil.T("Henüz uzak dal yok. Bir üye değişikliklerini gönderince burada görünür."))))
 }
 

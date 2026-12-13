@@ -2,6 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +38,15 @@ type sahteIstemci struct {
 	p2pYayinlar   [][]byte
 	p2pGonderiler []sahteP2PGonderi
 	p2pGelenler   []pluginapi.AppP2PMessage
+	// dosyalar: SendFile ile gönderilenler (peer, dosya adı ve içerik);
+	// onaylar: RespondConsent'e verilen yanıtlar ("aktarım|true").
+	dosyalar []sahteDosya
+	onaylar  []string
+}
+
+type sahteDosya struct {
+	peer, ad string
+	veri     []byte
 }
 
 type sahteP2PGonderi struct {
@@ -114,11 +126,27 @@ func (s *sahteIstemci) SendDMQueued(peerID, message string) error {
 	return nil
 }
 
-func (s *sahteIstemci) SendFile(string, string) error                    { return nil }
+func (s *sahteIstemci) SendFile(peerID, yol string) error {
+	veri, err := os.ReadFile(yol)
+	if err != nil {
+		return nil // gönderilen dosyayı denetlemeyen testler
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dosyalar = append(s.dosyalar, sahteDosya{peer: peerID, ad: filepath.Base(yol), veri: veri})
+	return nil
+}
+
 func (s *sahteIstemci) PollFile() ([]pluginapi.FileMsg, error)           { return nil, nil }
 func (s *sahteIstemci) PollConsent() ([]pluginapi.FileConsentReq, error) { return nil, nil }
-func (s *sahteIstemci) RespondConsent(string, bool) error                { return nil }
-func (s *sahteIstemci) Peers() ([]pluginapi.PeerInfo, error)             { return nil, nil }
+
+func (s *sahteIstemci) RespondConsent(id string, kabul bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onaylar = append(s.onaylar, fmt.Sprintf("%s|%t", id, kabul))
+	return nil
+}
+func (s *sahteIstemci) Peers() ([]pluginapi.PeerInfo, error) { return nil, nil }
 
 // gelsin, AND'ın geçmişine gelen bir mesaj ekler.
 func (s *sahteIstemci) gelsin(id, peerID, metin string, at time.Time) {

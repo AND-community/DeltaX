@@ -111,7 +111,7 @@ in the list.
 | `g` | Code | Browse the committed files of a branch, tag or commit (see Code browser) |
 | `b` | Branches | Lists the branches with their last commits; `enter` switches to a branch, `n` creates a branch, `d` deletes a branch (the active branch can't be deleted; its commits stay in the history), `p` sets the branch's protection (see Branch protection) |
 | `p` | Push | Send new commits as an encrypted packet to one member or (`a`) to everyone online; the last commit each member knows is shown |
-| `m` | Remote Branches (Merge) | Tips received from members, with **how many new commits** each has or whether it is "up to date"; `enter` merges three-way |
+| `m` | Remote Branches (Merge) | Tips received from members, with **how many new commits** each has or whether it is "up to date"; `enter` merges three-way; in a clone, `g` updates from the source |
 | `u` | Request Pull from Member | Ask one member or (`a`) everyone online to send their changes |
 | `s` | Issues | The project's bug reports and requests: `n` opens one, `enter` shows it with its comments, `y` comments, `x` closes or reopens it (see Issues) |
 | `i` | Pull Requests | Get a branch reviewed and merged: `n` opens a request, `enter` shows its commits, changed files and comments, `f` the whole diff, `o` approves, `b` merges into the active branch, `x` closes or reopens (see Pull requests) |
@@ -121,7 +121,7 @@ in the list.
 | `o` | Open Working Folder | Open the folder with the project's files in the system file manager |
 | `w` | Change Working Folder | Link the project to a folder of your choice (see Working folder) |
 | `e` | Export (.zip) | Pack the project's whole history (objects + working folder) into a single .zip |
-| `y` | Visibility (Public repository) | Publish the project to the public catalog, update its description and topics, or hide it (see Public repositories and Explore) |
+| `y` | Visibility (Public repository) | Publish the project to the public catalog, update its description and topics, or hide it; in a clone, `ctrl+r` turns mirroring on or off (see Public repositories and Explore) |
 
 **Commit details** (`enter` in the Log): the commit's full ID, author, date, its parent commits (two
 for a merge commit), the message and the files it changed. `enter` on a file shows what changed in it
@@ -482,6 +482,27 @@ ID; if the owner is in one of your groups, the name you know from the group is s
 a **group member** badge. Nobody can appear under someone else's Peer ID: every listing is signed
 by its owner, and peers that relay it can't change it.
 
+**Cloning** (`k` on a repository's details in Explore, **Clone** on the desktop): pick which of your
+groups the clone belongs to. It becomes a new project of that group, and you send it to your group
+mates yourself. All branches and tags are fetched; issues, pull requests and release notes stay in
+the owner's group. The details show who can serve the repository right now (**Access**: the owner
+and the mirrors that are online). DeltaX asks the owner first, then the mirrors, online ones first;
+a peer that is busy, has an outdated copy or doesn't answer within 45 seconds is skipped for the
+next one. Everything that arrives is checked against the owner's signed listing before it is
+written (see Security model), so a mirror can serve a repository but can't change it.
+
+A clone remembers its source. Its details in Explore show **On this computer**; `o` (**Open
+project**) opens it and `k` (**Update from source**; also `g` in Remote Branches and a button on the
+Remote tab) asks for what is new. The source's branches arrive as remote branches named **Source**,
+which you merge like a member's (`m`); an update never changes your own branches. Once the owner
+hides the repository, its clones can't be updated from the source any more.
+
+**Mirror** (on by default when cloning; `ctrl+r` in Visibility, a button in the Visibility dialog):
+a mirror serves its copy to others who clone the repository and publishes a signed mirror listing,
+so your Peer ID appears among those serving it. A mirror serves only the owner's signed listing it
+holds — never after the owner has hidden the repository, and never a copy older than the one the
+requester already knows. Making a clone public lists it as a fork of its source.
+
 The command line searches the same catalog without AND: `deltax katalog [search…] [--sirala
 etkinlik/yildiz/ad]` (see Command line).
 
@@ -623,7 +644,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Small control messages — invitation, member/admin list update, push notice, pull request, leaving a group, closing a group. They travel as base64 JSON prefixed with `AND-PROJEAG/1\|` (prefix: `protokol.DeltaXOnEki`); AND doesn't count messages with this prefix as unread, and Özel Chat doesn't show them. Messages that change the group state (invitation and its answer, member list, leaving, closing) go through the outbox; the push notice and the pull request go directly, because the file transfer needs both sides to be online. Incoming messages are read from AND's DM history (see Persistence). |
 | File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue, pull request and release events and the commits they point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. A packet carries only what the receiver lacks: the files of the commits it already has (the ones the new commits build on) are left out, so a push after a small change carries that change, not the whole snapshot. To a member whose DeltaX said it can read them (the `yetenekler` field of its push notice or pull request, 2.7.0 and later), a changed file over 256 bytes goes as a binary delta against its previous version at the same path — copy ranges from the old version plus the new bytes — when that is less than half the file; files over 64 MiB always go whole. Older versions don't send the field and keep getting whole files. |
-| Plugin P2P channel (`katalog`) | The public catalog (2.8.0 and later). Every message is a gzipped JSON of signed listings, at most 46 KiB, signed by the sending AND identity; AND limits a plugin to 30 messages a minute and DeltaX sends one every 3 seconds at most. A listing is broadcast to everyone who is on the channel; a DeltaX that has just opened asks two peers directly (`iste`) for the listings they received after a point in time, page by page (200 listings a page, 25 pages a peer). A peer answers a request only when it comes directly from the requester, and at most once every 20 seconds per peer. Older DeltaX versions don't join the channel. |
+| Plugin P2P channel (`katalog`) | The public catalog (2.8.0 and later). Every message is a gzipped JSON of signed listings, at most 46 KiB, signed by the sending AND identity; AND limits a plugin to 30 messages a minute and DeltaX sends one every 3 seconds at most. A listing is broadcast to everyone who is on the channel; a DeltaX that has just opened asks two peers directly (`iste`) for the listings they received after a point in time, page by page (200 listings a page, 25 pages a peer). A peer answers a request only when it comes directly from the requester, and at most once every 20 seconds per peer. Older DeltaX versions don't join the channel. Cloning (2.9.0 and later): a `klon` request goes directly to one peer (the owner or a mirror) with the repository, the sequence number of the listing the requester knows and the tips it already has (at most 64); the peer either answers with a `klon_yanit` (busy, doesn't serve it, outdated copy) or sends the repository over the file transfer as `projeacik-<repository>-<request ID>.pack`: the same gzipped tar of objects as a group packet, carrying only what the requester lacks, not encrypted (the repository is public), whose first entry is the owner's signed listing and the request ID. A peer serves at most 2 clones at a time, queues up to 8 and accepts one request per peer every 30 seconds. |
 
 ### Security model
 
@@ -639,6 +660,8 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 - **Signed catalog listings.** A listing (public repository, star, mirror) is signed over its exact bytes by its author's AND identity; the signature is checked against the public key in the author's Peer ID, so a relay can neither forge nor alter one. A repository listing's owner is its signer. A listing replaces an older one only with a higher sequence number, removals are signed the same way and kept for a year so an old copy can't bring a repository back, and listings dated more than 10 minutes into the future are rejected.
 - **Catalog limits.** A listing is at most 8 KiB; names, descriptions and topics are checked for length and may not contain control characters, line separators or invisible formatting characters (bidirectional overrides, zero-width spaces, BOM), so a name can't imitate another or be shown reversed. The catalog keeps at most 20,000 listings and at most 100 repositories, 2,000 stars and 200 mirrors per author; your own listings are never evicted. Hidden authors' listings are neither stored nor relayed.
 - **Making a project public is restricted.** Only the group's founder or an admin can publish or hide a project, and only the identity that published it can update or hide its listing; this is checked where the listing is signed, not only in the interface.
+- **Verified clones.** A clone packet is accepted only from the peer it was requested from, only while that request is pending and only up to 4 GiB; any other `projeacik-` file is rejected without asking. Its first entry must be the owner's signed listing of the requested repository together with the request ID, and the listing's signature, owner and sequence number (never older than the one already known) are checked before any object is written. Every object is checked against its hash, only commits, trees and files are accepted, the unpacked size is capped, and the listing's branch and tag tips must arrive complete with their whole history. Paths in the trees may not contain `..`, `.git`, `:`, backslashes, empty parts or control characters, so a repository can't write outside its folder. If any check fails, a new clone is removed entirely and an update changes no branch.
+- **Mirrors can't change a repository.** A mirror only passes on the owner's signed listing and the objects it names; its own mirror listing is signed by the mirror and only says that it serves the repository.
 
 ### Persistence
 
@@ -647,7 +670,7 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 ```
 DeltaX/
   gruplar/<groupID>.json
-  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips, pull request tips and issue events pushed to members, path of the linked working folder)
+  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips, pull request tips and issue events pushed to members, path of the linked working folder; for a clone, its source and mirror state)
   projeler/<projectID>/GORULEN.json    (when you last saw each issue, pull request and release; for the "new" marks)
   projeler/<projectID>/OLAYLAR.json    (hashes of the issue, pull request and release events, in the order they arrived; the events themselves are in the object store)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store, zlib-compressed)
@@ -680,7 +703,7 @@ are received.
 - **Renames are not detected.** A moved or renamed file counts as a delete plus an add in a merge; if one side moved a file and the other changed it, the change stays at the old path. In binary files a conflict covers the whole file.
 - **Large files.** There are limits of 200 MB for single files included in a snapshot, 16 MB or 1 million lines for line diffs and 2 MB for files that can be opened in the built-in editor; anything larger is skipped/reported. Binary files get no line diff (an external editor/file manager can be used). The built-in editor keeps a file's line endings and tabs exactly; it doesn't open files it couldn't save back unchanged (binary or non-UTF-8 files, files with mixed line endings or control characters and, in the terminal, files over 10,000 lines).
 - **Symbolic links and file permissions are not stored.** Symbolic links are not tracked; the executable bit (`chmod +x`) is not recorded.
-- **Public repositories can be found but not yet cloned.** 2.8.0 publishes and lists public repositories; cloning one from its owner or another peer comes in the next version. The catalog only reaches DeltaX instances that are online on AND's network; listings published while you were away arrive when your DeltaX asks its peers.
+- **Cloning needs a peer that is online.** A public repository can be cloned or updated only while its owner or one of its mirrors is online on AND's network. The catalog only reaches DeltaX instances that are online; listings published while you were away arrive when your DeltaX asks its peers. A clone takes the repository's commits, branches and tags; its issues, pull requests and releases stay in the owner's group.
 
 ---
 
@@ -690,7 +713,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.8.0",
+  "version":     "2.9.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p"],
@@ -745,6 +768,8 @@ Source code: [this repository](.)
 | `katalog_ag.go` | The catalog on AND's plugin P2P channel: message codec, broadcasting, asking peers for missing listings, the send queue |
 | `acik_depo.go` | Making a project public: building and signing its listing, permission checks, hiding, re-signing when the branches change |
 | `kesfet_ekran.go` | Explore and Visibility: terminal screens, the desktop page and dialog, confirmations |
+| `acik_klon.go` | Cloning a public repository: the request and answer on the catalog channel, preparing and serving the packet (owner and mirrors), checking and applying a received packet, updating from the source, mirror listings |
+| `klon_ekran.go` | Cloning in the interface: the terminal screen and the desktop dialog, the clone rows and buttons in Explore, updating from the source, the mirror switch in Visibility |
 | `katalog_cli.go` | `deltax katalog` |
 | `crypto.go` | AES-256-GCM encryption with the group secret |
 | `sync.go` | DM control protocol, packet creation/application, push/pull/invite/admin |
@@ -766,6 +791,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.9.0 | Cloning public repositories: `k` in Explore (**Clone** on the desktop) fetches a repository with all its branches and tags from its owner or a mirror into a new project of one of your groups; everything is checked against the owner's signed listing before it is written, and a packet nobody asked for is rejected. A clone remembers its source (shown in the project header and in Visibility) and gets what is new with **Update from source** (`k` in Explore, `g` in Remote Branches) as remote branches named Source. Cloners can be mirrors (on by default) and serve the repository while its owner is away; a published clone is listed as a fork |
 | 2.8.0 | Public repositories and Explore: the group's founder or an admin publishes a project to a catalog that every DeltaX shares over AND's plugin P2P channel (`y` in the project panel, Visibility on the desktop). The listing is signed by its owner, carries the branch and tag tips, updates itself when they change and can be hidden again; Explore (main menu, a card on the desktop home screen, `deltax katalog`) searches it by name, description, language and topic, sorts by activity, stars or name, and can hide an author. Needs AND's new `p2p` permission |
 | 2.7.0 | Smaller packets for large repositories: a push or pull carries only what the receiver lacks — before, every packet after the first also carried every unchanged file of the snapshot — and a changed file goes as a binary delta against the version the receiver has, to members whose DeltaX says it can read deltas (older versions keep getting whole files) |
 | 2.6.0 | Pull request merge methods, like GitHub's merge button: create a merge commit (the default), squash and merge (one commit whose message carries the request's commits' messages; recognized as merged on every member, accepted on protected branches when its contents are exactly the merge) or fast-forward; `b` opens the choice in the terminal, a dialog on the desktop, a select next to Merge on the rich page, `deltax istek birlestir --sikistir/--ileri` on the command line. A visual conflict resolver: during a merge, cherry-pick or revert each conflict region of a file is resolved by taking the local side, the remote side or both (`z` in Changes, **Resolve** on the desktop and the rich page); unpicked regions keep their markers |

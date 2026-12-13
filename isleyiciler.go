@@ -101,6 +101,14 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.acikDepoSonucuGeldi(msg)
 	case acikDepolarMsg:
 		return m.acikDepolarYayinlandi(msg)
+	case klonSunulduMsg:
+		return m.klonSunuldu(msg)
+	case klonZamanAsimiMsg:
+		return m.klonZamanAsimi(msg)
+	case klonAlindiMsg:
+		return m.klonAlindi(msg)
+	case aynaSonucu:
+		return m.aynaSonucuGeldi(msg)
 	case basitSonuc:
 		return m.basitSonucGeldi(msg)
 	case grupOlusturSonucu:
@@ -220,6 +228,13 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 	}
 	var bildirimler []tea.Cmd
 	for _, fm := range msg.msgs {
+		if strings.HasPrefix(filepath.Base(fm.Filename), acikPaketOneki) {
+			var cmd tea.Cmd
+			if m, cmd = m.acikPaketiGeldi(fm); cmd != nil {
+				bildirimler = append(bildirimler, cmd)
+			}
+			continue
+		}
 		if !strings.HasPrefix(filepath.Base(fm.Filename), "projeag-") {
 			continue
 		}
@@ -268,6 +283,12 @@ func (m model) dosyaOnayiIstendi(msg consentPollResultMsg) (tea.Model, tea.Cmd) 
 		return m, consentPollCmd(m.client)
 	}
 	req := msg.reqs[0]
+	if strings.HasPrefix(filepath.Base(req.Filename), acikPaketOneki) {
+		// Açık depo paketi yalnızca bekleyen bir klona gelir: sorulmaz,
+		// beklenmiyorsa reddedilir.
+		m, cmd := m.acikPaketOnayi(req)
+		return m, tea.Batch(cmd, consentPollCmd(m.client))
+	}
 	if strings.HasPrefix(req.Filename, "projeag-") && paketGonderenGuvenilirMi(m.dataDir, req.Filename, req.SenderID) {
 		return m, tea.Batch(onayCmd(m.client, req.TransferID, true), consentPollCmd(m.client))
 	}

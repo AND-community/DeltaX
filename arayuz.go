@@ -41,6 +41,8 @@ func (m model) arkaPlanEkrani() ekran {
 		return ekAnaMenu
 	case ekGrupPaneli, ekProjeOlustur, ekUyeDavet, ekYoneticiSecim:
 		return ekGrupPaneli
+	case ekKlon:
+		return ekKesfetDepo
 	}
 	return e
 }
@@ -339,6 +341,8 @@ func (m model) diyalogu() *arayuz.Diyalog {
 		return m.dalKorumaDiyalogu()
 	case ekAcikDepo:
 		return m.acikDepoDiyalogu()
+	case ekKlon:
+		return m.klonDiyalogu()
 	case ekYeniDal:
 		aciklama := ""
 		if m.dalKaynak != "" {

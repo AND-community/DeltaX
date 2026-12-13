@@ -275,6 +275,9 @@ type Proje struct {
 	// Acik, proje herkese açık katalogda yayınlandıysa yayının bilgisidir
 	// (yalnızca yayınlayanın makinesinde; bkz. acik_depo.go).
 	Acik *AcikDepo `json:"acik,omitempty"`
+	// Kaynak, proje bir açık depodan klonlandıysa o depodur (yalnızca
+	// klonlayanın makinesinde; bkz. acik_klon.go).
+	Kaynak *KaynakDepo `json:"kaynak,omitempty"`
 }
 
 // calismaDizini, projenin çalışma klasörüdür.

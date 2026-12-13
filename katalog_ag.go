@@ -69,6 +69,10 @@ type katalogMesaji struct {
 	Sonra time.Time `json:"sonra,omitzero"`
 	Son   time.Time `json:"son,omitzero"`
 	Devam bool      `json:"devam,omitempty"`
+	// Klon, "klon" isteğidir; Yanit, sunanın reddi ("klon_yanit"; bkz.
+	// acik_klon.go).
+	Klon  *klonIstegi `json:"klon,omitempty"`
+	Yanit *klonYaniti `json:"yanit,omitempty"`
 }
 
 func katalogMesajiKodla(m katalogMesaji) []byte {
@@ -189,6 +193,15 @@ type katalogAgi struct {
 	sonYayin     time.Time
 	sonTazele    time.Time
 	yenilendi    int
+
+	// klonlar, bu kullanıcının süren klonlarıdır (istek kimliği →; bkz.
+	// acik_klon.go). sunumKuyrugu başkalarının sıradaki klon istekleri,
+	// sunuluyor şu an hazırlanan ya da gönderilen paket sayısı, sonKlon eş
+	// başına son klon isteğidir (hız sınırı).
+	klonlar      map[string]*bekleyenKlon
+	sunumKuyrugu []klonTalebi
+	sunuluyor    int
+	sonKlon      map[string]time.Time
 }
 
 type katalogGiden struct {
@@ -197,7 +210,8 @@ type katalogGiden struct {
 }
 
 func yeniKatalogAgi() *katalogAgi {
-	return &katalogAgi{esler: map[string]time.Time{}, sonYanit: map[string]time.Time{}, sayfalar: map[string]int{}, imlecler: map[string]time.Time{}}
+	return &katalogAgi{esler: map[string]time.Time{}, sonYanit: map[string]time.Time{}, sayfalar: map[string]int{}, imlecler: map[string]time.Time{},
+		klonlar: map[string]*bekleyenKlon{}, sonKlon: map[string]time.Time{}}
 }
 
 // kuyrugaEkle, bir iletiyi giden kuyruğuna koyar; kuyruk doluysa ileti
@@ -310,7 +324,8 @@ func (m model) katalogPollGeldi(msg katalogPollMsg) (tea.Model, tea.Cmd) {
 	if len(msg.msgs) > 0 {
 		bekle = 0
 	}
-	return m, tea.Batch(katalogPollCmd(m.client, m.katAg.imlec, bekle), m.katalogKuyrukCmd())
+	m, klonCmds := m.klonlariIlerlet()
+	return m, tea.Batch(append(klonCmds, katalogPollCmd(m.client, m.katAg.imlec, bekle), m.katalogKuyrukCmd())...)
 }
 
 // katalogIletisiIsle, bir P2P iletisini işler; kataloğa eklenen kayıt
@@ -368,6 +383,8 @@ func (m model) katalogIletisiIsle(p pluginapi.AppP2PMessage, simdi time.Time) in
 			son = km.Sonra
 		}
 		a.kuyrugaEkle(gonderen, katalogIletileri(kayitlar, son, devam)...)
+	case katalogMsgKlon, katalogMsgKlonYanit:
+		m.klonIletisiIsle(km, gonderen, p.Direct, simdi)
 	}
 	return 0
 }

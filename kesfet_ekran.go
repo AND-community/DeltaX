@@ -311,6 +311,10 @@ func (m model) keyKesfetDepo(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if o, ok := m.kesfetSecili(); ok && o.K.Sahip != m.identity.PeerID {
 			m.onayTip, m.onayGeriEkran, m.ekran = onayYazarGizle, ekKesfetDepo, ekOnay
 		}
+	case "k":
+		return m.kesfetKlonTusu()
+	case "o":
+		return m.kesfetKlonuAc(), nil
 	}
 	return m, nil
 }
@@ -349,6 +353,7 @@ func (m model) depoAyrintisi(o katalogDepoOzeti) []arayuz.Cift {
 		}
 		ciftler = append(ciftler, arayuz.Cift{Anahtar: dil.T("Kaynak"), Deger: kaynak})
 	}
+	ciftler = append(ciftler, m.klonSatirlari(k.adres())...)
 	return append(ciftler, arayuz.Cift{Anahtar: dil.T("Peer ID"), Deger: k.Sahip, Kod: true, Kopyala: true},
 		arayuz.Cift{Anahtar: dil.T("Depo"), Deger: k.Depo, Kod: true, Kopyala: true})
 }
@@ -389,7 +394,7 @@ func (m model) viewKesfetDepo(w int) (string, []ui.Hint) {
 		b.WriteString(ui.KV(etW, c.Anahtar, ui.Truncate(deger, max(w-etW, 10))) + "\n")
 	}
 	b.WriteString("\n" + ui.S.Muted.Render(ui.Wrap(depoImzaNotu(), ui.Measure(w))) + "\n")
-	ipuclari := []ui.Hint{}
+	ipuclari := m.kesfetKlonIpuclari(o)
 	if o.K.Sahip != m.identity.PeerID {
 		ipuclari = append(ipuclari, ui.H("g", dil.T("yazarı gizle")))
 	}
@@ -432,7 +437,7 @@ func (m model) kesfetGorunumu() arayuz.Oge {
 		ogeler = append(ogeler, lo)
 	}
 	secili := ""
-	if m.ekran == ekKesfetDepo || m.onayGeriEkran == ekKesfetDepo {
+	if m.ekran == ekKesfetDepo || m.ekran == ekKlon || m.onayGeriEkran == ekKesfetDepo {
 		secili = adresAnahtari(m.kesfet.secili)
 	}
 	solCocuklar := []arayuz.Oge{}
@@ -463,8 +468,9 @@ func (m model) kesfetAyrintisi(secimVar bool) arayuz.Oge {
 	kart := arayuz.Kart(arayuz.Baslik(2, safe(o.K.Ad)), arayuz.AnahtarDeger(m.depoAyrintisi(o)...),
 		arayuz.Metin(depoImzaNotu(), arayuz.Soluk, arayuz.IleBoyut("kucuk")))
 	if o.K.Sahip != m.identity.PeerID {
-		kart.Cocuklar = append(kart.Cocuklar, arayuz.SatirOge(arayuz.Dugme("yazariGizle", dil.T("Yazarı gizle"), arayuz.Tehlikeli,
-			arayuz.IleOnay(dil.T("Yazarı gizle"), dil.F("%s yazarının bütün depoları kataloğundan kaldırılır ve yenileri alınmaz.", m.sahipEtiketi(o.K)), dil.T("Gizle")))))
+		dugmeler := append(m.kesfetKlonDugmeleri(o), arayuz.Dugme("yazariGizle", dil.T("Yazarı gizle"), arayuz.Tehlikeli,
+			arayuz.IleOnay(dil.T("Yazarı gizle"), dil.F("%s yazarının bütün depoları kataloğundan kaldırılır ve yenileri alınmaz.", m.sahipEtiketi(o.K)), dil.T("Gizle"))))
+		kart.Cocuklar = append(kart.Cocuklar, arayuz.SatirOge(dugmeler...))
 	}
 	return arayuz.Yigin(kart)
 }
@@ -588,6 +594,10 @@ func (m model) keyAcikDepo(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.onayTip, m.onayGeriEkran, m.ekran = onayAcikGizle, ekAcikDepo, ekOnay
 		}
 		return m, nil
+	case "ctrl+r":
+		// Klonun aynalığı (bkz. klon_ekran.go): yazı alanlarının ctrl+a'sı
+		// satır başına gittiği için ctrl+r.
+		return m.aynaDegistir()
 	}
 	var cmd tea.Cmd
 	if m.acik.odak == 0 {
@@ -699,9 +709,15 @@ func (m model) viewAcikDepo(w int) (string, []ui.Hint) {
 	} else {
 		s.WriteString(ui.S.Muted.Render("○ "+dil.T("Gizli: yalnızca grup üyeleri görür.")) + "\n\n")
 	}
+	var ayna []ui.Hint
+	if p.Kaynak != nil {
+		s.WriteString(ui.S.Muted.Render(dil.T("Kaynak")+": ") + ui.Truncate(kaynakSatiri(*p), max(w-12, 10)) + "\n")
+		s.WriteString(ui.S.Muted.Render(ui.Wrap(aynaMetni(*p), ui.Measure(w))) + "\n\n")
+		ayna = []ui.Hint{ui.H("ctrl+r", dil.T("ayna"))}
+	}
 	if b.engel != "" {
 		s.WriteString(ui.Notice(ui.KindWarning, b.engel) + "\n")
-		return s.String(), []ui.Hint{ui.H("esc", dil.T("geri"))}
+		return s.String(), append(ayna, ui.H("esc", dil.T("geri")))
 	}
 	if b.kanalHatasi != "" {
 		s.WriteString(ui.Notice(ui.KindError, b.kanalHatasi) + "\n\n")
@@ -719,7 +735,7 @@ func (m model) viewAcikDepo(w int) (string, []ui.Hint) {
 	if b.acik {
 		ipuclari = append(ipuclari, ui.H("ctrl+x", dil.T("gizle")))
 	}
-	return s.String(), append(ipuclari, ui.H("esc", dil.T("vazgeç")))
+	return s.String(), append(append(ipuclari, ayna...), ui.H("esc", dil.T("vazgeç")))
 }
 
 // acikDepoDiyalogu, masaüstündeki görünürlük diyaloğudur.
@@ -732,6 +748,16 @@ func (m model) acikDepoDiyalogu() *arayuz.Diyalog {
 			arayuz.Parca{Metin: "  " + dil.F("son yayın: %s", goreliZaman(p.Acik.Zaman, simdi())), Stil: "soluk"}))
 	} else {
 		govde.Cocuklar = append(govde.Cocuklar, arayuz.Metin("○ "+dil.T("Gizli: yalnızca grup üyeleri görür."), arayuz.Soluk))
+	}
+	if p.Kaynak != nil {
+		etiket := dil.T("Ayna ol")
+		if p.Kaynak.Ayna {
+			etiket = dil.T("Aynalığı kapat")
+		}
+		govde.Cocuklar = append(govde.Cocuklar, arayuz.Kart(
+			arayuz.AnahtarDeger(arayuz.Cift{Anahtar: dil.T("Kaynak"), Deger: kaynakSatiri(*p)}),
+			arayuz.SatirOge(arayuz.Metin(aynaMetni(*p), arayuz.Soluk),
+				arayuz.Dugme("aynaDegistir", etiket, arayuz.Hayalet, arayuz.DevreDisiIse(m.pending)))))
 	}
 	if b.engel != "" {
 		govde.Cocuklar = append(govde.Cocuklar, arayuz.Metin(b.engel, arayuz.IleStil("uyari")))

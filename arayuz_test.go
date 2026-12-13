@@ -452,7 +452,23 @@ func TestArayuz_HerDilde(t *testing.T) {
 		kapali := kesfet
 		kapali.katAg = yeniKatalogAgi()
 		kapali.katAg.hata = katalogHatasi(&pluginapi.APIError{Status: 403})
+		klonM, haritaA := klonluModel(t, 140, 40)
+		klonM.arayuzKipi = true
+		klonDepo := kesfetDeposu(t, klonM, haritaA)
+		klonEkrani := bas(t, klonDepo, "k")
+		klonSuruyor, _ := tusla(klonEkrani, tusBas("enter"))
+		klonlu, haritaB := klonluModel(t, 140, 40)
+		ornekKlonEkle(t, klonlu, haritaB, false)
+		klonlu.arayuzKipi = true
+		klonluDepo := kesfetDeposu(t, klonlu, haritaB)
+		klonProje := bas(t, klonluDepo, "o")
 		ekranlar := map[string]model{
+			"klon":          klonEkrani,
+			"klon-suruyor":  klonSuruyor,
+			"klonlu-depo":   klonluDepo,
+			"klon-proje":    klonProje,
+			"klon-uzak":     bas(t, klonProje, "m"),
+			"klon-acik":     bas(t, klonProje, "y"),
 			"kesfet":        kesfet,
 			"kesfet-depo":   kesfetDepo,
 			"kesfet-gizle":  bas(t, kesfetDepo, "g"),

@@ -151,6 +151,8 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewKesfetDepo(w)
 	case ekAcikDepo:
 		return m.viewAcikDepo(w)
+	case ekKlon:
+		return m.viewKlon(w)
 	case ekDiff:
 		return m.viewDiff()
 	case ekGonderSecim:
@@ -224,6 +226,7 @@ var ekranAdlari = map[ekran][]string{
 	ekDalKoruma:       {dil.K("Dallar"), dil.K("Koruma")},
 	ekKesfet:          {dil.K("Keşfet")},
 	ekAcikDepo:        {dil.K("Görünürlük")},
+	ekKlon:            {dil.K("Keşfet"), dil.K("Klonla")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -379,6 +382,9 @@ func (m model) cevrimiciUyeSayisi(g Grup) int {
 
 // uyeAdi, aktif grupta peerID'nin adıdır; bilinmiyorsa kısaltılmış Peer ID.
 func (m model) uyeAdi(peerID string) string {
+	if peerID == uzakKaynak {
+		return dil.T("Kaynak")
+	}
 	if m.aktifGrup != nil {
 		for _, u := range m.aktifGrup.Uyeler {
 			if u.PeerID == peerID && u.Ad != "" {
@@ -763,6 +769,9 @@ func (m model) viewProjePaneli(w int) (string, []ui.Hint) {
 	b.WriteString(ui.KV(etW, dil.T("Çalışma"), calisma) + "\n")
 	b.WriteString(ui.KV(etW, dil.T("Ekip"), dil.F("%d/%d çevrimiçi", m.cevrimiciUyeSayisi(*m.aktifGrup), len(m.aktifGrup.Uyeler)-1)) + ekip + "\n")
 	b.WriteString(ui.KV(etW, dil.T("Klasör"), ui.S.Muted.Render(ui.Truncate(m.calismaDir(), w-etW))) + "\n")
+	if p.Kaynak != nil {
+		b.WriteString(ui.KV(etW, dil.T("Kaynak"), ui.Truncate(kaynakSatiri(*p), w-etW)) + "\n")
+	}
 	if is, var_ := bekleyenIslemOku(m.dataDir, p.ID); var_ {
 		b.WriteString("\n" + ui.Notice(ui.KindWarning, dil.F("Bekleyen bir %s var: Değişiklikler'de (d) çakışmaları çöz ve kaydet ya da iptal et.", islemAdi(is.Tur))) + "\n")
 	}
@@ -1044,6 +1053,10 @@ func (m model) viewUyeSecimi(w, secili int, aciklama string, ipuclari ...ui.Hint
 func (m model) viewUzakDallar(w int) (string, []ui.Hint) {
 	var b strings.Builder
 	if len(m.uzakAnahtarlari) == 0 {
+		if m.aktifProje.Kaynak != nil {
+			b.WriteString(ui.S.Muted.Render(ui.Wrap(dil.T("Kaynaktan henüz bir uç gelmedi: g ile kaynaktan güncelle."), ui.Measure(w))) + "\n")
+			return b.String(), []ui.Hint{ui.H("g", dil.T("kaynaktan güncelle")), ui.H("esc", dil.T("geri"))}
+		}
 		b.WriteString(ui.S.Muted.Render(ui.Wrap(dil.T("Henüz bir üyeden değişiklik gelmedi. Bir üyeden Çek İste (u) ya da üyelerin sana göndermesini bekle."), ui.Measure(w))) + "\n")
 		return b.String(), []ui.Hint{ui.H("esc", dil.T("geri"))}
 	}
@@ -1067,7 +1080,11 @@ func (m model) viewUzakDallar(w int) (string, []ui.Hint) {
 		}
 		b.WriteString(ui.S.Muted.Render(ui.Wrap(dil.T("Bu dosyaları <<<<<<< / ======= / >>>>>>> işaretlerine göre düzenleyip kaydet (c)."), ui.Measure(w))) + "\n")
 	}
-	return b.String(), []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("birleştir")), ui.H("esc", dil.T("geri"))}
+	ipuclari := []ui.Hint{ui.H("↑↓", dil.T("seç")), ui.H("enter", dil.T("birleştir"))}
+	if m.aktifProje.Kaynak != nil {
+		ipuclari = append(ipuclari, ui.H("g", dil.T("kaynaktan güncelle")))
+	}
+	return b.String(), append(ipuclari, ui.H("esc", dil.T("geri")))
 }
 
 // ─── Dosyalar ───────────────────────────────────────────────────────────────

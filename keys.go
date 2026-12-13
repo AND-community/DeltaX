@@ -65,6 +65,8 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyKesfetDepo(msg)
 	case ekAcikDepo:
 		return m.keyAcikDepo(msg)
+	case ekKlon:
+		return m.keyKlon(msg)
 	case ekDiff:
 		return m.keyDiff(msg)
 	case ekGonderSecim:
@@ -1207,6 +1209,10 @@ func (m model) keyUzakDallar(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.onayTip = onayBirlestir
 		m.onayGeriEkran = ekUzakDallar
 		m.ekran = ekOnay
+	case "g":
+		if m.aktifProje.Kaynak != nil && !m.pending {
+			return m.kaynaktanGuncelle(*m.aktifProje)
+		}
 	}
 	return m, nil
 }

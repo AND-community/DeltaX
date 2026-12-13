@@ -304,7 +304,16 @@ func paketOlusturKoklu(dataDir, projeID string, manifest paketManifest, bilinenN
 // sınırdaki eski sürümlerine göre delta olarak gider — alıcı yetenekDelta'yı
 // bildirmiş olmalıdır.
 func paketYap(dataDir, projeID string, manifest paketManifest, bilinenNesneler map[string]bool, ekKokler, olaylar []string, deltaIle bool) ([]byte, int, error) {
-	kokler := append([]string{manifest.HeadHash}, ekKokler...)
+	manifestVeri, err := json.Marshal(manifest)
+	if err != nil {
+		return nil, 0, err
+	}
+	return paketYazHam(dataDir, projeID, manifestVeri, append([]string{manifest.HeadHash}, ekKokler...), bilinenNesneler, olaylar, deltaIle)
+}
+
+// paketYazHam, paketYap'ın kendisidir: manifest hazır JSON'dur, kökler
+// nesnelerin toplandığı uçlardır (bkz. acik_klon.go: açık depo paketi).
+func paketYazHam(dataDir, projeID string, manifestVeri []byte, kokler []string, bilinenNesneler map[string]bool, olaylar []string, deltaIle bool) ([]byte, int, error) {
 	sinir := paketSiniriBul(dataDir, projeID, kokler, bilinenNesneler)
 	toplanan := map[string]bool{}
 	yollar := map[string]string{} // dosya hash'i → ağaçtaki yolu (delta tabanı için)
@@ -363,10 +372,6 @@ func paketYap(dataDir, projeID string, manifest paketManifest, bilinenNesneler m
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 
-	manifestVeri, err := json.Marshal(manifest)
-	if err != nil {
-		return nil, 0, err
-	}
 	if err := tw.WriteHeader(&tar.Header{Name: manifestGirdiAdi, Size: int64(len(manifestVeri)), Mode: 0o600, ModTime: time.Now()}); err != nil {
 		return nil, 0, err
 	}

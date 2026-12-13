@@ -77,6 +77,7 @@ const (
 	ekKesfet
 	ekKesfetDepo
 	ekAcikDepo
+	ekKlon
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -302,6 +303,8 @@ type model struct {
 	// (bkz. kesfet_ekran.go).
 	kesfet kesfetDurumu
 	acik   acikFormu
+	// klon, açık depoyu klonlama ekranının durumudur (bkz. klon_ekran.go).
+	klon klonFormu
 
 	ekran   ekran
 	w, h    int
@@ -698,7 +701,9 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 		}
 		return []kisayol{{"↑/↓", dil.T("depo seç")}, {"enter", dil.T("deponun ayrıntısı")}, {"/", dil.T("ara (konu:x yalnızca konularda)")}, {"s", dil.T("sıralamayı değiştir")}, {"r", dil.T("kataloğu eşlerden yenile")}, {"h", dil.T("gizlenen yazarları yeniden göster")}, {"esc", dil.T("geri")}}
 	case ekKesfetDepo:
-		return []kisayol{{"g", dil.T("yazarın bütün depolarını gizle")}, {"esc", dil.T("listeye dön")}}
+		return []kisayol{{"k", dil.T("klonla ya da klonu kaynaktan güncelle")}, {"o", dil.T("klonu aç")}, {"g", dil.T("yazarın bütün depolarını gizle")}, {"esc", dil.T("listeye dön")}}
+	case ekKlon:
+		return []kisayol{{"↑/↓", dil.T("grup seç")}, {"a", dil.T("aynalığı aç ya da kapat")}, {"enter", dil.T("klonla")}, {"esc", dil.T("vazgeç")}}
 	case ekDalKoruma:
 		return []kisayol{{"i", dil.T("istek")}, {"+ -", dil.T("onay")}, {"s", dil.T("imza")}, {"enter", dil.T("kaydet")}, {"x", dil.T("korumayı kaldır")}, {"esc", dil.T("geri")}}
 	case ekDiff:

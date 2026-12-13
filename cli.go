@@ -445,6 +445,9 @@ func uzakCoz(p Proje, g Grup, ad string) (string, error) {
 
 // uyeAdiBul, grubun üye listesinden peer'in adını, yoksa Peer ID'nin başını verir.
 func uyeAdiBul(g Grup, peer string) string {
+	if peer == uzakKaynak {
+		return dil.T("Kaynak")
+	}
 	for _, u := range g.Uyeler {
 		if u.PeerID == peer && u.Ad != "" {
 			return u.Ad

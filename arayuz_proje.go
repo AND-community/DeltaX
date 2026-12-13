@@ -193,6 +193,9 @@ func (m model) ozetSatiri() arayuz.Oge {
 			parcalar = append(parcalar, arayuz.Parca{Metin: dil.F("uzaklarda %d yeni kayıt", n), Stil: "iyi"})
 		}
 	}
+	if p.Kaynak != nil {
+		parcalar = append(parcalar, arayuz.Parca{Metin: dil.F("kaynak: %s", safe(p.Kaynak.Ad)), Stil: "soluk"})
+	}
 	return arayuz.Zengin(parcalar...)
 }
 

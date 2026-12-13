@@ -99,7 +99,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `g` | Kod | Bir dalın, etiketin ya da kaydın kayıtlı dosyalarını gez (bkz. Kod gezgini) |
 | `b` | Dallar | Dalları son kayıtlarıyla listeler; `enter` dala geç, `n` yeni dal, `d` dalı sil (etkin dal silinemez; kayıtlar geçmişte kalır), `p` dalın korumasını ayarla (bkz. Dal koruması) |
 | `p` | Gönder (Push) | Yeni kayıtları bir üyeye ya da (`a`) çevrimiçi herkese şifreli paket olarak gönder; her üyenin bildiği son kayıt görünür |
-| `m` | Uzak Dallar (Birleştir) | Üyelerden gelen uçlar, her birinde **kaç yeni kayıt** olduğu ya da "güncel" olduğu; `enter` üç yönlü birleştirir |
+| `m` | Uzak Dallar (Birleştir) | Üyelerden gelen uçlar, her birinde **kaç yeni kayıt** olduğu ya da "güncel" olduğu; `enter` üç yönlü birleştirir; bir klonda `g` kaynaktan günceller |
 | `u` | Üyeden Çek İste (Pull) | Bir üyeden ya da (`a`) çevrimiçi herkesten değişikliklerini göndermesini iste |
 | `s` | Sorunlar | Projenin hata ve istek kayıtları: `n` yenisini açar, `enter` yorumlarıyla gösterir, `y` yorum yazar, `x` kapatır ya da yeniden açar (bkz. Sorunlar) |
 | `i` | Birleştirme İstekleri | Bir dalı incelet ve birleştir: `n` istek açar, `enter` kayıtlarını, değişen dosyalarını ve yorumlarını gösterir, `f` bütün farkı, `o` onaylar, `b` etkin dala birleştirir, `x` kapatır ya da yeniden açar (bkz. Birleştirme istekleri) |
@@ -109,7 +109,7 @@ taşıyan uzak uçlar. Her işlemin bir kısayolu vardır; listede seçmeden do�
 | `o` | Çalışma Klasörünü Aç | Projenin dosyalarının bulunduğu klasörü sistem dosya yöneticisinde aç |
 | `w` | Çalışma Klasörünü Değiştir | Projeyi kendi seçtiğin bir klasöre bağla (bkz. Çalışma klasörü) |
 | `e` | Dışa Aktar (.zip) | Projenin tüm geçmişini (nesneler + çalışma klasörü) tek bir .zip'e paketle |
-| `y` | Görünürlük (Açık depo) | Projeyi herkese açık katalogda yayınla, açıklamasını ve konularını güncelle ya da gizle (bkz. Açık depolar ve Keşfet) |
+| `y` | Görünürlük (Açık depo) | Projeyi herkese açık katalogda yayınla, açıklamasını ve konularını güncelle ya da gizle; bir klonda `ctrl+r` aynalığı açar ya da kapatır (bkz. Açık depolar ve Keşfet) |
 
 **Kaydın ayrıntısı** (Günlük'te `enter`): kaydın tam kimliği, yazarı, tarihi, önceki kayıtları
 (birleştirme kaydıysa ikisi), mesajı ve değiştirdiği dosyalar. Bir dosyada `enter` o kayıtta neyin
@@ -408,6 +408,27 @@ gösterilir. Sahip gruplarından birindeyse gruptan bildiğin ad ✓ ve **grup a
 görünür. Kimse başkasının Peer ID'siyle görünemez: her kayıt sahibince imzalanır, aktaran eşler onu
 değiştiremez.
 
+**Klonlamak** (Keşfet'te deponun ayrıntısında `k`, masaüstünde **Klonla**): klonun hangi grubunun
+olacağını seç. Klon o grubun yeni bir projesi olur; grup arkadaşlarına onu sen gönderirsin. Bütün
+dallar ve etiketler alınır; sorunlar, pull istekleri ve sürüm notları sahibinin grubunda kalır.
+Ayrıntılar depoyu şu an kimin sunabileceğini gösterir (**Erişim**: çevrimiçi olan sahip ve aynalar).
+DeltaX önce sahibine, sonra aynalara sorar, çevrimiçi olanlara önce; meşgul olan, kopyası eski kalan
+ya da 45 saniye içinde yanıt vermeyen eş geçilir, sıradakine sorulur. Gelen her şey yazılmadan önce
+sahibin imzalı kaydıyla karşılaştırılır (bkz. Güvenlik modeli); bu yüzden bir ayna depoyu sunabilir
+ama değiştiremez.
+
+Klon kaynağını hatırlar. Keşfet'teki ayrıntısında **Bu bilgisayarda** görünür; `o` (**Projeyi aç**)
+onu açar, `k` (**Kaynaktan güncelle**; Uzak Dallar'da `g` ve Uzak sekmesinde bir düğme de) yenileri
+ister. Kaynağın dalları **Kaynak** adlı uzak dallar olarak gelir ve bir üyeninkiler gibi birleştirilir
+(`m`); güncelleme senin dallarını hiç değiştirmez. Sahibi depoyu gizledikten sonra klonları
+kaynaktan güncellenemez.
+
+**Ayna** (klonlarken varsayılan olarak açık; Görünürlük'te `ctrl+r`, Görünürlük diyaloğunda bir
+düğme): ayna, depoyu klonlayan başkalarına kendi kopyasını sunar ve imzalı bir ayna kaydı yayınlar;
+böylece Peer ID'n depoyu sunanlar arasında görünür. Ayna yalnızca elindeki, sahibin imzaladığı kaydı
+sunar — sahibi depoyu gizledikten sonra hiç, isteyenin bildiğinden eski bir kopyayı da hiçbir zaman
+sunmaz. Bir klonu herkese açmak onu kaynağının çatalı (fork) olarak listeler.
+
 Komut satırı aynı kataloğu AND olmadan arar: `deltax katalog [arama…] [--sirala
 etkinlik/yildiz/ad]` (bkz. Komut satırı).
 
@@ -522,7 +543,7 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Küçük kontrol mesajları — davet, üye/yönetici listesi güncellemesi, push bildirimi, pull isteği, gruptan ayrılma, grup kapatma. `AND-PROJEAG/1\|`-önekli base64 JSON olarak taşınır (önek: `protokol.DeltaXOnEki`); AND bu önekli mesajları okunmamış sayısına katmaz, Özel Chat göstermez. Grup durumunu değiştirenler (davet ve yanıtı, üye listesi, ayrılma, kapatma) giden kutusuyla gönderilir; push bildirimi ve pull isteği doğrudan gider, çünkü dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir. Gelenler AND'ın DM geçmişinden okunur (bkz. Kalıcılık). |
 | Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin, sorun, istek ve sürüm olaylarının ve bunların işaret ettiği kayıtların `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. Paket yalnızca alıcıda olmayanı taşır: alıcının zaten sahip olduğu kayıtların (yeni kayıtların üstüne kurulduğu kayıtların) dosyaları pakete girmez; küçük bir değişiklikten sonraki gönderim bütün anlık görüntüyü değil o değişikliği taşır. DeltaX'i deltayı okuyabildiğini bildiren bir üyeye (gönderim bildiriminin ya da çekme isteğinin `yetenekler` alanı, 2.7.0 ve sonrası), 256 bayttan büyük değişen bir dosya, aynı yoldaki önceki sürümüne göre ikili delta olarak gider — eski sürümden kopyalanacak aralıklar ve yeni baytlar — yeter ki dosyanın yarısından küçük olsun; 64 MiB'tan büyük dosyalar her zaman bütün gider. Eski sürümler bu alanı göndermez ve bütün dosya almaya devam eder. |
-| Eklenti P2P kanalı (`katalog`) | Herkese açık katalog (2.8.0 ve sonrası). Her ileti, imzalı kayıtların gzip'lenmiş bir JSON'udur, en çok 46 KiB'tır ve gönderen AND kimliğince imzalanır; AND bir eklentiye dakikada 30 ileti izin verir, DeltaX en çok 3 saniyede bir gönderir. Bir kayıt kanaldaki herkese yayılır; yeni açılan bir DeltaX iki eşten, belli bir andan sonra aldıkları kayıtları doğrudan ister (`iste`), sayfa sayfa (sayfada 200 kayıt, bir eşten 25 sayfa). Eş, bir isteği yalnızca doğrudan isteyenden geldiyse ve her eşe en çok 20 saniyede bir yanıtlar. Eski DeltaX sürümleri kanala katılmaz. |
+| Eklenti P2P kanalı (`katalog`) | Herkese açık katalog (2.8.0 ve sonrası). Her ileti, imzalı kayıtların gzip'lenmiş bir JSON'udur, en çok 46 KiB'tır ve gönderen AND kimliğince imzalanır; AND bir eklentiye dakikada 30 ileti izin verir, DeltaX en çok 3 saniyede bir gönderir. Bir kayıt kanaldaki herkese yayılır; yeni açılan bir DeltaX iki eşten, belli bir andan sonra aldıkları kayıtları doğrudan ister (`iste`), sayfa sayfa (sayfada 200 kayıt, bir eşten 25 sayfa). Eş, bir isteği yalnızca doğrudan isteyenden geldiyse ve her eşe en çok 20 saniyede bir yanıtlar. Eski DeltaX sürümleri kanala katılmaz. Klonlama (2.9.0 ve sonrası): `klon` isteği doğrudan tek bir eşe (sahibe ya da bir aynaya) gider; depoyu, isteyenin bildiği kaydın sıra numarasını ve isteyende zaten olan uçları (en çok 64) taşır. Eş ya `klon_yanit` ile yanıt verir (meşgul, bu depoyu sunmuyor, kopyası eski) ya da depoyu dosya aktarımıyla `projeacik-<depo>-<istek kimliği>.pack` olarak gönderir: grup paketiyle aynı gzip'li tar nesne arşivi; yalnızca isteyende olmayanı taşır, şifrelenmez (depo zaten herkese açıktır) ve ilk girdisi sahibin imzalı kaydıyla istek kimliğidir. Bir eş aynı anda en çok 2 klon sunar, en çok 8 isteği sıraya alır ve her eşten 30 saniyede bir istek kabul eder. |
 
 ### Güvenlik modeli
 
@@ -538,6 +559,8 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 - **İmzalı katalog kayıtları.** Bir kayıt (açık depo, yıldız, ayna) tam baytları üzerinden yazarının AND kimliğiyle imzalanır; imza, yazarın Peer ID'sindeki açık anahtarla doğrulanır, bu yüzden aktaran biri kayıt uyduramaz ya da değiştiremez. Depo kaydının sahibi onu imzalayandır. Bir kayıt eskisinin yerine yalnızca daha büyük bir sıra numarasıyla geçer; kaldırma kayıtları da aynı şekilde imzalanır ve eski bir kopya depoyu geri getiremesin diye bir yıl tutulur; 10 dakikadan fazla ileri tarihli kayıtlar reddedilir.
 - **Katalog sınırları.** Bir kayıt en çok 8 KiB'tır; adlar, açıklamalar ve konuların uzunluğu denetlenir ve denetim karakteri, satır ayırıcı ya da görünmez biçim karakteri (yön değiştiriciler, sıfır genişlikli boşluk, BOM) içeremezler: bir ad başkasını taklit edemez ya da ters görünemez. Katalog en çok 20.000 kayıt, yazar başına en çok 100 depo, 2.000 yıldız ve 200 ayna tutar; kendi kayıtların hiç düşmez. Gizlenen yazarların kayıtları ne saklanır ne aktarılır.
 - **Projeyi açmak kısıtlıdır.** Bir projeyi yalnızca grubun kurucusu ya da bir yönetici yayınlayabilir ya da gizleyebilir ve kaydı yalnızca onu yayınlayan kimlik güncelleyebilir ya da gizleyebilir; bu yalnızca arayüzde değil, kaydın imzalandığı yerde denetlenir.
+- **Doğrulanan klonlar.** Bir klon paketi yalnızca istendiği eşten, yalnızca o istek sürerken ve en çok 4 GiB'a kadar kabul edilir; başka her `projeacik-` dosyası sorulmadan reddedilir. İlk girdisi, istenen deponun sahibince imzalanmış kaydı ve istek kimliği olmalıdır; kaydın imzası, sahibi ve sıra numarası (bilinenden hiçbir zaman eski olamaz) tek bir nesne yazılmadan önce denetlenir. Her nesne hash'iyle doğrulanır, yalnızca kayıt, ağaç ve dosya nesneleri kabul edilir, açılmış boyut sınırlıdır ve kaydın dal ve etiket uçları bütün geçmişleriyle eksiksiz gelmelidir. Ağaçlardaki yollar `..`, `.git`, `:`, ters bölü, boş parça ya da denetim karakteri içeremez; böylece bir depo kendi klasörünün dışına yazamaz. Bir denetim tutmazsa yeni klon tümüyle silinir, güncelleme de hiçbir dalı değiştirmez.
+- **Aynalar depoyu değiştiremez.** Ayna yalnızca sahibin imzalı kaydını ve onun gösterdiği nesneleri aktarır; kendi ayna kaydını kendisi imzalar ve bu kayıt yalnızca depoyu sunduğunu söyler.
 
 ### Kalıcılık
 
@@ -546,7 +569,7 @@ Tüm veriler `AND_DATA_DIR/DeltaX/` altında yerel olarak saklanır — hiçbir 
 ```
 DeltaX/
   gruplar/<grupID>.json
-  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, istek uçları ve sorun olayları, bağlı çalışma klasörünün yolu)
+  projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, istek uçları ve sorun olayları, bağlı çalışma klasörünün yolu; bir klonda kaynağı ve aynalık durumu)
   projeler/<projeID>/GORULEN.json    (her sorun, istek ve sürümü en son ne zaman gördüğün; "yeni" işaretleri için)
   projeler/<projeID>/OLAYLAR.json    (sorun, istek ve sürüm olaylarının hash'leri, geliş sırasıyla; olayların kendisi nesne deposundadır)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu, zlib ile sıkıştırılmış)
@@ -575,7 +598,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 - **Yeniden adlandırma algılanmaz.** Taşınan ya da adı değişen bir dosya, birleştirmede bir silme ve bir ekleme sayılır; bir taraf dosyayı taşıyıp öbürü değiştirdiyse değişiklik eski yolda kalır. İkili dosyalarda çakışma bütün dosyadır.
 - **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır farkı için 16 MB ya da 1 milyon satır, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir. İkili (binary) dosyaların satır farkı gösterilmez (harici bir editör/dosya yöneticisi kullanılabilir). Gömülü düzenleyici dosyanın satır sonlarını ve sekmelerini olduğu gibi korur; değiştirmeden geri yazamayacağı dosyaları (ikili ya da UTF-8 olmayan, satır sonları karışık ya da denetim karakterli dosyalar ve terminalde 10 000 satırdan uzunlar) açmaz.
 - **Sembolik bağlantılar ve dosya izinleri saklanmaz.** Sembolik bağlantılar izlenmez; çalıştırılabilirlik izni (`chmod +x`) kayda girmez.
-- **Açık depolar bulunur ama henüz klonlanamaz.** 2.8.0 açık depoları yayınlar ve listeler; bir açık depoyu sahibinden ya da başka bir eşten klonlamak bir sonraki sürümde geliyor. Katalog yalnızca AND ağında çevrimiçi olan DeltaX'lere ulaşır; sen yokken yayınlanan kayıtlar, DeltaX'in eşlerinden istediğinde gelir.
+- **Klonlamak çevrimiçi bir eş gerektirir.** Açık bir depo ancak sahibi ya da aynalarından biri AND ağında çevrimiçiyken klonlanabilir ya da güncellenebilir. Katalog yalnızca çevrimiçi olan DeltaX'lere ulaşır; sen yokken yayınlanan kayıtlar, DeltaX'in eşlerinden istediğinde gelir. Klon deponun kayıtlarını, dallarını ve etiketlerini alır; sorunları, istekleri ve sürümleri sahibinin grubunda kalır.
 
 ---
 
@@ -585,7 +608,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.8.0",
+  "version":     "2.9.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p"],
@@ -637,6 +660,8 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `katalog_ag.go` | AND'ın eklenti P2P kanalında katalog: ileti kodlama, yayma, eksik kayıtları eşlerden isteme, gönderim kuyruğu |
 | `acik_depo.go` | Projeyi herkese açmak: kaydını oluşturup imzalama, yetki denetimi, gizleme, dallar değişince yeniden imzalama |
 | `kesfet_ekran.go` | Keşfet ve Görünürlük: terminal ekranları, masaüstü sayfası ve diyaloğu, onaylar |
+| `acik_klon.go` | Açık depoyu klonlama: katalog kanalındaki istek ve yanıt, paketin hazırlanıp sunulması (sahip ve aynalar), gelen paketin denetlenip uygulanması, kaynaktan güncelleme, ayna kayıtları |
+| `klon_ekran.go` | Arayüzde klonlama: terminal ekranı ve masaüstü diyaloğu, Keşfet'teki klon satırları ve düğmeleri, kaynaktan güncelleme, Görünürlük'teki aynalık anahtarı |
 | `katalog_cli.go` | `deltax katalog` |
 | `crypto.go` | Grup sırrı AES-256-GCM şifreleme |
 | `sync.go` | DM kontrol protokolü, paket oluşturma/uygulama, push/pull/davet/yönetici |
@@ -658,6 +683,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.9.0 | Açık depoları klonlama: Keşfet'te `k` (masaüstünde **Klonla**) bir depoyu bütün dalları ve etiketleriyle sahibinden ya da bir aynadan, gruplarından birinin yeni bir projesine alır; her şey yazılmadan önce sahibin imzalı kaydıyla karşılaştırılır, istenmeyen paket reddedilir. Klon kaynağını hatırlar (proje başlığında ve Görünürlük'te görünür) ve yenileri **Kaynaktan güncelle** ile (Keşfet'te `k`, Uzak Dallar'da `g`) Kaynak adlı uzak dallar olarak alır. Klonlayanlar ayna olabilir (varsayılan olarak açık) ve sahibi yokken depoyu sunar; yayınlanan bir klon çatal olarak listelenir |
 | 2.8.0 | Açık depolar ve Keşfet: grubun kurucusu ya da bir yönetici bir projeyi, her DeltaX'in AND'ın eklenti P2P kanalı üzerinden paylaştığı kataloğa yayınlar (proje panelinde `y`, masaüstünde Görünürlük). Kayıt sahibince imzalanır, dal ve etiket uçlarını taşır, onlar değişince kendini günceller ve yeniden gizlenebilir; Keşfet (ana menü, masaüstü giriş ekranında bir kart, `deltax katalog`) adda, açıklamada, dilde ve konuda arar, etkinliğe, yıldıza ya da ada göre sıralar ve bir yazarı gizleyebilir. AND'ın yeni `p2p` iznini ister |
 | 2.7.0 | Büyük depolar için daha küçük paketler: gönderim ve çekme yalnızca alıcıda olmayanı taşır — eskiden ilkinden sonraki her paket anlık görüntünün değişmeyen bütün dosyalarını da taşıyordu — ve değişen bir dosya, alıcıdaki sürümüne göre ikili delta olarak gider; delta yalnızca DeltaX'i deltayı okuyabildiğini bildiren üyelere gider (eski sürümler bütün dosya almaya devam eder) |
 | 2.6.0 | GitHub'daki birleştirme düğmesi gibi istek birleştirme yöntemleri: birleştirme kaydı oluştur (varsayılan), sıkıştırarak birleştir (mesajı isteğin kayıtlarının mesajlarını taşıyan tek kayıt; her üyede birleşmiş tanınır, içeriği tam olarak birleşimse korunan dala da girer) ya da ileri sar; terminalde `b` seçimi açar, masaüstünde pencere, zengin sayfada Birleştir'in yanında seçim, komut satırında `deltax istek birlestir --sikistir/--ileri`. Görsel çakışma çözücü: birleştirme, kayıt uygulama ya da tersine çevirme sırasında bir dosyanın her çakışma bölgesi yerel taraf, uzak taraf ya da ikisi alınarak çözülür (Değişiklikler'de `z`, masaüstünde ve zengin sayfada **Çöz**); seçilmeyen bölgelerin işaretleri kalır |

@@ -114,6 +114,11 @@ func depoDili(agac Agac) string {
 func depoKaydiIcerigi(dataDir string, p Proje, a AcikDepo, yazarAd string) (KatalogKaydi, error) {
 	k := KatalogKaydi{Tur: katalogDepo, YazarAd: katalogAdiKisalt(yazarAd), Depo: p.ID, Ad: katalogAdi(p.Ad),
 		Aciklama: a.Aciklama, Konular: a.Konular, Dallar: map[string]string{}}
+	if p.Kaynak != nil {
+		// Bir klonun yayını, kaynağına bağlı bir çataldır (fork).
+		kaynak := p.Kaynak.Adres
+		k.Kaynak = &kaynak
+	}
 	type dal struct {
 		ad string
 		ts time.Time
