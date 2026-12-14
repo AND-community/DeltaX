@@ -23,3 +23,7 @@ go.work.sum
 
 # env file
 .env
+
+# Zengin proje sayfası: exe açılışta onu yanındaki assets/ui klasörüne
+# çıkarır (kaynağı eklenti/assets/ui).
+/assets/

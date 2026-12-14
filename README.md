@@ -38,6 +38,10 @@ go build -o Eklentiler/DeltaX/and-plugin-DeltaX.exe ./Eklentiler/DeltaX
 
 AND discovers `Eklentiler/DeltaX/plugin.json` next to its own binary together with the binary above.
 
+AND's Android and iOS apps can't start a plugin binary, so they build DeltaX into their own process:
+with DeltaX cloned as above, AND's mobile build adds the `deltax` build tag
+(`gomobile bind -tags deltax ./mobile`). See On the phone.
+
 ---
 
 ## Usage
@@ -186,7 +190,26 @@ The **Classic view** button in the toolbar switches the project to AND's compone
 switches back); menus, dialogs and the other screens always use AND's components. The page runs in
 AND's sandbox: it has no network access and reads the project only through DeltaX. Its files are
 embedded in the plugin and written next to it, to `assets/ui`, when DeltaX starts (a folder there
-that DeltaX didn't write, e.g. a development copy, is left alone).
+that DeltaX didn't write, e.g. a development copy, is left alone); on the phone they are written to
+`DeltaX/arayuz/assets/ui` in AND's data folder.
+
+### On the phone (Android, iOS)
+
+AND's mobile app runs DeltaX inside its own process, like its other official plugins; install it under
+Settings › Plugins › Official plugins. Groups, projects, the rich project page, issues, pull requests
+(reviewing, commenting, approving, merging), releases, the code browser, pushing and pulling work as on
+the desktop, and records are signed with the same identity. What's different:
+
+- **No folders of your own.** Projects live in DeltaX's own folder in AND's data; opening, changing or
+  exporting a project's folder, and writing a release's source `.zip`, are not offered.
+- **Checks don't run on the phone.** A phone has no compilers, and a project's commands don't need to
+  run there: a pull request shows the signed results of the members who ran them on the desktop.
+- **Its own translations.** DeltaX's texts are translated from its own dictionary, so in the shared
+  process they don't change AND's or other plugins' texts (DeltaX's "Gönder" is "Push", the
+  chat's stays "Send").
+
+If AND's identity isn't available yet when DeltaX starts, DeltaX doesn't open without one: it shows the
+reason and a **Try again** button.
 
 ### Signed commits
 
@@ -779,12 +802,13 @@ are received.
 ## Limitations
 
 - **File transfer needs both sides to be online.** Group messages (invitation, member list, leaving, closing) are delivered to an offline recipient when they connect, and those that arrive while DeltaX is closed aren't lost; but a push packet and a pull request only work while the other side is connected at that moment, unless the group has an encrypted mirror (see Encrypted mirror).
-- **An encrypted mirror stores whole packets.** Packets left on a mirror carry whole files (no deltas), and a mirror keeps at most 2 GB per group; when it is full, a reset makes the members upload what they have again. AND's background scheduler only runs in the desktop AND: a mirror or member running in a terminal syncs while DeltaX is open.
+- **An encrypted mirror stores whole packets.** Packets left on a mirror carry whole files (no deltas), and a mirror keeps at most 2 GB per group; when it is full, a reset makes the members upload what they have again. AND's background scheduler only runs in the desktop AND: a mirror or member running in a terminal or on the phone syncs while DeltaX is open.
 - **AND's DM history is limited.** The history keeps at most 300 machine messages (separately from people's messages); if DeltaX stays closed for a very long time, the oldest group messages may drop out. The member list converges again with the next update.
 - **The founder can't be changed or handed over.** Only an "admin" (backup founder) can be appointed — see Usage/"Appoint an admin". The founder can't "leave" a group — they can only close the group entirely.
 - **Renames are not detected.** A moved or renamed file counts as a delete plus an add in a merge; if one side moved a file and the other changed it, the change stays at the old path. In binary files a conflict covers the whole file.
 - **Large files.** There are limits of 200 MB for single files included in a snapshot, 16 MB or 1 million lines for line diffs and 2 MB for files that can be opened in the built-in editor; anything larger is skipped/reported. Binary files get no line diff (an external editor/file manager can be used). The built-in editor keeps a file's line endings and tabs exactly; it doesn't open files it couldn't save back unchanged (binary or non-UTF-8 files, files with mixed line endings or control characters and, in the terminal, files over 10,000 lines).
 - **Symbolic links and file permissions are not stored.** Symbolic links are not tracked; the executable bit (`chmod +x`) is not recorded.
+- **No folders or checks on the phone.** See On the phone.
 - **Cloning needs a peer that is online.** A public repository can be cloned or updated only while its owner or one of its mirrors is online on AND's network. The catalog only reaches DeltaX instances that are online; listings published while you were away arrive when your DeltaX asks its peers. A clone takes the repository's commits, branches and tags; its issues, pull requests and releases stay in the owner's group.
 
 ---
@@ -795,7 +819,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.13.0",
+  "version":     "2.14.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p", "background"],
@@ -816,11 +840,16 @@ project page (see Rich project page).
 
 ## Source
 
-Source code: [this repository](.)
+Source code: [this repository](.). The plugin is the `eklenti` package: the paths below are inside
+`eklenti/`, except those starting with `/`, which are at the repository root. The root `main.go` only
+calls `eklenti.Main()`, so AND's mobile app can build the same package into its own process
+(`eklenti.New`).
 
 | File | Contents |
 |-------|--------|
-| `main.go` | Manifest, entry point, styles |
+| `/main.go` | The program: `and-plugin-DeltaX`, the `deltax` command line and `git-remote-and` (calls `eklenti.Main`) |
+| `main.go` | Manifest (`Manifest`), entry point (`Main`), styles |
+| `gomulu.go` | Running inside AND's own process on the phone (`New`): the identity wait screen, the folder and checks limits, where the rich page is written |
 | `model.go` | Bubble Tea model, async commands, DM envelope handling (`zarfIsle`) |
 | `isleyiciler.go` | `Update`: one handler per message type; refreshes a screen's summary when you enter it |
 | `gecmis.go` | Reading from the DM history, the cursor, the ledger of sent invitations |
@@ -870,6 +899,7 @@ Source code: [this repository](.)
 | `export.go` | Exporting a project as a `.zip` |
 | `and_kopru.go` | Git bridge: importing a Git repository, exporting to Git, the `and://` address and the `git-remote-and` remote helper (clone, fetch, pull, push) |
 | `ceviri.go` | Embeds the translations of the plugin's texts (`ceviri.json`); the interface opens in AND's language |
+| `/internal/dil/` | DeltaX's own dictionary: the same `dil.T`/`dil.F`/`dil.N` calls as AND's, with DeltaX's translations kept out of AND's shared catalog |
 | `webui.go` | The rich project page: embedding and writing out `assets/ui`, when the page is shown, the classic/rich view switch, messages with the page |
 | `webui_veri.go` | The page's read-only requests: folder listing, file, branch graph, commit, diff, activity |
 | `webui_konu.go` | The page's Changes, Issues, Pull requests and Releases tabs: lists, details, a pull request's diff with line comments, and running the page's actions through the classic handlers |
@@ -882,6 +912,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.14.0 | On the phone: AND's Android and iOS apps run DeltaX in their own process (the code moved to the `eklenti` package; `eklenti.New`). There, projects live in DeltaX's own folder, folder actions, exporting and checks are off, and the rich page is written to AND's data folder. DeltaX's translations no longer go into AND's shared catalog (own dictionary, `internal/dil`) |
 | 2.13.0 | Encrypted mirror: an always-on DeltaX keeps a group's packets encrypted with the group key, without ever getting the key, and hands them to members who come online later. The founder or an admin adds one by Peer ID (`a` › `n` in the group panel), its owner accepts on Main menu › **Encrypted mirror**; pushing to everyone also leaves the change there, and members sync with it every 5 minutes, when AND's background scheduler wakes DeltaX (new `background` permission) or with `e` |
 | 2.12.0 | Required checks: a protected branch can require passing checks (`c` in the branch protection screen, **Checks must pass before merging** in the desktop dialog); such a request is merged only when the badge on its latest commit says passed. The pull request lists show ✓/✗, and a request that changes `.deltax/checks.json` warns its reviewers |
 | 2.11.0 | DeltaX Checks: a project lists its tests and linters in `.deltax/checks.json`; `c` on a pull request (**Run checks** on the desktop, `deltax istek kontrol`) runs them on your computer in a temporary copy of the request's tip and attaches a signed ✓/✗ result, shown as a badge on the request and in the rich page's list. A checks.json runs only after you approve its commands (again when they change), the output stays on your computer, and `deltax kontrol` runs the checks in the working folder for scripts and git hooks |

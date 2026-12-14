@@ -32,6 +32,10 @@ go build -o Eklentiler/DeltaX/and-plugin-DeltaX.exe ./Eklentiler/DeltaX
 
 AND, kendi binary'sinin yanındaki `Eklentiler/DeltaX/plugin.json` + yukarıdaki binary'yi otomatik keşfeder.
 
+AND'ın Android ve iOS uygulamaları eklenti binary'si başlatamaz; DeltaX'i kendi süreçlerine katarak
+derlerler: DeltaX yukarıdaki gibi klonlanmışsa AND'ın mobil derlemesi `deltax` derleme etiketini ekler
+(`gomobile bind -tags deltax ./mobile`). Bkz. Telefonda.
+
 ---
 
 ## Kullanım
@@ -173,7 +177,26 @@ Araç çubuğundaki **Klasik görünüm** düğmesi projeyi AND'ın bileşenleri
 geri döner); menüler, diyaloglar ve öbür ekranlar hep AND'ın bileşenleriyle kalır. Sayfa AND'ın
 korumalı alanında çalışır: ağa erişemez, projeyi yalnızca DeltaX üzerinden okur. Dosyaları eklentiye
 gömülüdür ve DeltaX açılırken eklentinin yanına, `assets/ui` klasörüne yazılır (oradaki, DeltaX'in
-yazmadığı bir klasöre — ör. bir geliştirme kopyası — dokunulmaz).
+yazmadığı bir klasöre — ör. bir geliştirme kopyası — dokunulmaz); telefonda AND'ın veri klasöründeki
+`DeltaX/arayuz/assets/ui`'ye yazılır.
+
+### Telefonda (Android, iOS)
+
+AND'ın mobil uygulaması DeltaX'i öbür resmi eklentileri gibi kendi sürecinde çalıştırır; Ayarlar ›
+Eklentiler › Resmi eklentiler'den kurulur. Gruplar, projeler, zengin proje sayfası, sorunlar,
+birleştirme istekleri (inceleme, yorum, onay, birleştirme), sürümler, kod gezgini, gönderme ve çekme
+masaüstündeki gibidir; kayıtlar aynı kimlikle imzalanır. Farklar:
+
+- **Kendi klasörün yok.** Projeler AND'ın veri klasöründe, DeltaX'in kendi klasöründe durur;
+  projenin klasörünü açma, değiştirme, dışa aktarma ve bir sürümün kaynak kodu `.zip`'ini yazma
+  sunulmaz.
+- **Kontroller telefonda çalışmaz.** Telefonda derleyici yoktur ve projenin komutlarının orada
+  çalışması gerekmez: istek, onları masaüstünde çalıştıran üyelerin imzalı sonuçlarını gösterir.
+- **Kendi çevirileri.** DeltaX'in metinleri kendi sözlüğünden çevrilir; ortak süreçte AND'ın ve öbür
+  eklentilerin metinlerini değiştirmez (DeltaX'te "Gönder" "Push" olur, sohbette "Send" kalır).
+
+DeltaX açılırken AND kimliği henüz alınamıyorsa kimliksiz açılmaz: nedenini ve **Yeniden dene**
+düğmesini gösterir.
 
 ### İmzalı kayıtlar
 
@@ -674,12 +697,13 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 ## Sınırlamalar
 
 - **Dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir.** Grup mesajları (davet, üye listesi, ayrılma, kapatma) çevrimdışı alıcıya bağlandığında iletilir ve DeltaX kapalıyken gelenler kaybolmaz; ama push paketi ve pull isteği ancak karşı taraf o an bağlıyken çalışır; grubun şifreli aynası varsa bu gerekmez (bkz. Şifreli ayna).
-- **Şifreli ayna bütün paket saklar.** Aynaya bırakılan paketler dosyaları bütün taşır (delta yok) ve bir ayna grup başına en çok 2 GB saklar; dolunca sıfırlama üyelerin bildiklerini yeniden yüklemesini sağlar. AND'ın arka plan zamanlayıcısı yalnızca masaüstündeki AND'da çalışır: terminalde çalışan bir ayna ya da üye, DeltaX açıkken eşitlenir.
+- **Şifreli ayna bütün paket saklar.** Aynaya bırakılan paketler dosyaları bütün taşır (delta yok) ve bir ayna grup başına en çok 2 GB saklar; dolunca sıfırlama üyelerin bildiklerini yeniden yüklemesini sağlar. AND'ın arka plan zamanlayıcısı yalnızca masaüstündeki AND'da çalışır: terminalde ya da telefonda çalışan bir ayna ya da üye, DeltaX açıkken eşitlenir.
 - **AND'ın DM geçmişi sınırlıdır.** Geçmiş en fazla 300 makine mesajı tutar (insanların mesajlarından ayrı); DeltaX çok uzun süre kapalı kalırsa en eski grup mesajları düşebilir. Üye listesi bir sonraki güncellemede yeniden yakınsar.
 - **Kurucu değişmez/devredilemez.** Yalnızca "yönetici" (yedek kurucu) ataması yapılabilir — bkz. Kullanım/"Yönetici ata". Kurucu gruptan "çıkamaz" — yalnızca grubu tamamen kapatabilir.
 - **Yeniden adlandırma algılanmaz.** Taşınan ya da adı değişen bir dosya, birleştirmede bir silme ve bir ekleme sayılır; bir taraf dosyayı taşıyıp öbürü değiştirdiyse değişiklik eski yolda kalır. İkili dosyalarda çakışma bütün dosyadır.
 - **Büyük dosyalar.** Anlık görüntüye dahil edilecek tekil dosyalar 200 MB, satır farkı için 16 MB ya da 1 milyon satır, gömülü düzenleyiciyle açılabilecek dosyalar için 2 MB sınırı vardır; üzerindekiler atlanır/bildirilir. İkili (binary) dosyaların satır farkı gösterilmez (harici bir editör/dosya yöneticisi kullanılabilir). Gömülü düzenleyici dosyanın satır sonlarını ve sekmelerini olduğu gibi korur; değiştirmeden geri yazamayacağı dosyaları (ikili ya da UTF-8 olmayan, satır sonları karışık ya da denetim karakterli dosyalar ve terminalde 10 000 satırdan uzunlar) açmaz.
 - **Sembolik bağlantılar ve dosya izinleri saklanmaz.** Sembolik bağlantılar izlenmez; çalıştırılabilirlik izni (`chmod +x`) kayda girmez.
+- **Telefonda klasör ve kontrol yok.** Bkz. Telefonda.
 - **Klonlamak çevrimiçi bir eş gerektirir.** Açık bir depo ancak sahibi ya da aynalarından biri AND ağında çevrimiçiyken klonlanabilir ya da güncellenebilir. Katalog yalnızca çevrimiçi olan DeltaX'lere ulaşır; sen yokken yayınlanan kayıtlar, DeltaX'in eşlerinden istediğinde gelir. Klon deponun kayıtlarını, dallarını ve etiketlerini alır; sorunları, istekleri ve sürümleri sahibinin grubunda kalır.
 
 ---
@@ -690,7 +714,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.13.0",
+  "version":     "2.14.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p", "background"],
@@ -708,11 +732,15 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 
 ## Kaynak
 
-Kaynak kod: [Eklentiler/DeltaX/](.)
+Kaynak kod: [Eklentiler/DeltaX/](.). Eklenti `eklenti` paketidir: aşağıdaki yollar `eklenti/`
+içindedir, `/` ile başlayanlar deponun kökündedir. Kökteki `main.go` yalnızca `eklenti.Main()`'i
+çağırır; böylece AND'ın mobil uygulaması aynı paketi kendi sürecine katabilir (`eklenti.New`).
 
 | Dosya | İçerik |
 |-------|--------|
-| `main.go` | Manifest, giriş noktası, stiller |
+| `/main.go` | Program: `and-plugin-DeltaX`, `deltax` komut satırı ve `git-remote-and` (`eklenti.Main`'i çağırır) |
+| `main.go` | Manifest (`Manifest`), giriş noktası (`Main`), stiller |
+| `gomulu.go` | Telefonda AND'ın kendi sürecinde çalışma (`New`): kimlik bekleme ekranı, klasör ve kontrol sınırları, zengin sayfanın yazıldığı yer |
 | `model.go` | Bubble Tea modeli, async komutlar, DM zarf işleme (`zarfIsle`) |
 | `isleyiciler.go` | `Update`: mesaj türü başına işleyiciler; bir ekrana girilince özetini tazeler |
 | `gecmis.go` | DM geçmişinden okuma, imleç, gönderilen davetlerin defteri |
@@ -762,6 +790,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `export.go` | Projeyi `.zip` olarak dışa aktarma |
 | `and_kopru.go` | Git köprüsü: Git deposunu içe aktarma, Git'e dışa aktarma, `and://` adresi ve `git-remote-and` uzak yardımcısı (clone, fetch, pull, push) |
 | `ceviri.go` | Eklentinin metinlerinin çevirilerini (`ceviri.json`) gömer; arayüz AND'ın dilinde açılır |
+| `/internal/dil/` | DeltaX'in kendi sözlüğü: AND'ınkiyle aynı `dil.T`/`dil.F`/`dil.N` çağrıları; DeltaX'in çevirileri AND'ın ortak kataloğuna girmez |
 | `webui.go` | Zengin proje sayfası: `assets/ui`'nin gömülmesi ve yazılması, sayfanın ne zaman gösterileceği, klasik/zengin görünüm geçişi, sayfayla mesajlaşma |
 | `webui_veri.go` | Sayfanın salt okunur istekleri: klasör içeriği, dosya, dal grafiği, kayıt, fark, etkinlik |
 | `webui_konu.go` | Sayfanın Değişiklikler, Sorunlar, Çekme İstekleri ve Sürümler sekmeleri: listeler, ayrıntılar, satır yorumlu istek farkı ve sayfadaki eylemlerin klasik işleyicilerle yürütülmesi |
@@ -774,6 +803,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.14.0 | Telefonda: AND'ın Android ve iOS uygulamaları DeltaX'i kendi süreçlerinde çalıştırır (kod `eklenti` paketine taşındı; `eklenti.New`). Orada projeler DeltaX'in kendi klasöründe durur, klasör işlemleri, dışa aktarma ve kontroller kapalıdır, zengin sayfa AND'ın veri klasörüne yazılır. DeltaX'in çevirileri artık AND'ın ortak kataloğuna girmez (kendi sözlüğü, `internal/dil`) |
 | 2.13.0 | Şifreli ayna: sürekli açık duran bir DeltaX, grubun paketlerini grup anahtarıyla şifreli olarak, anahtarı hiç almadan saklar ve sonradan açılan üyelere iletir. Kurucu ya da bir yönetici onu Peer ID'siyle ekler (grup panelinde `a` › `n`), sahibi Ana menü › **Şifreli ayna**'da kabul eder; herkese gönderim değişikliği oraya da bırakır, üyeler aynayla 5 dakikada bir, AND'ın arka plan zamanlayıcısı DeltaX'i uyandırınca (yeni `background` izni) ya da `e` ile eşitlenir |
 | 2.12.0 | Zorunlu kontroller: korumalı bir dal kontrollerin geçmesini isteyebilir (dal koruması ekranında `c`, masaüstü penceresinde **Birleşmeden önce kontroller geçmeli**); böyle bir istek ancak son kaydındaki rozet geçti derse birleşir. İstek listeleri ✓/✗ gösterir; `.deltax/checks.json`'u değiştiren istek inceleyenlerini uyarır |
 | 2.11.0 | DeltaX Kontrolleri: proje testlerini ve denetimlerini `.deltax/checks.json`'da tanımlar; bir istekte `c` (masaüstünde **Kontrolleri çalıştır**, `deltax istek kontrol`) bunları bilgisayarında isteğin ucunun geçici bir kopyasında çalıştırır ve imzalı bir ✓/✗ sonucu ekler; sonuç istekte ve zengin sayfanın listesinde rozet olarak görünür. Bir checks.json ancak komutlarını onayladıktan sonra çalışır (değişince yeniden sorulur), çıktı bilgisayarında kalır; `deltax kontrol` kontrolleri betikler ve git kancaları için çalışma klasöründe çalıştırır |
