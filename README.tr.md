@@ -280,8 +280,12 @@ sonuç, GitHub'daki ✓/✗ durumu gibi isteğe imzalı bir olay olarak eklenir.
   her kontrolün adını, sonucunu ve süresini, kaydı ve işletim sistemini taşır.
 - İsteğin rozeti — "✓ Kontroller geçti (2)" ya da "✗ Kontroller kaldı: lint", kimin ne zaman
   çalıştırdığıyla — yalnızca isteğin güncel ucundaki sonuçları ve her üyenin orada son çalıştırmasını
-  sayar; birinin son çalıştırması kaldıysa kaldı yazar. Zengin sayfanın listesi de aynı rozeti gösterir.
-  İsteğe yeni bir kayıt gelince kontrollerin yeniden çalışması gerekir.
+  sayar; birinin son çalıştırması kaldıysa kaldı yazar. İstek listeleri (terminal, masaüstü ve zengin
+  sayfa) aynı ✓/✗ işaretini gösterir. İsteğe yeni bir kayıt gelince kontrollerin yeniden çalışması gerekir.
+- Kontroller isteğin kendi checks.json'uyla çalışır, yani isteği açan onları zayıflatabilir. Bir istek
+  `.deltax/checks.json`'u değiştiriyorsa sayfası inceleyenleri rozete güvenmeden önce o farka bakmaları
+  için uyarır.
+- Korumalı bir dal, isteğin birleşmesi için kontrollerin geçmesini isteyebilir (bkz. Dal koruması).
 - `deltax kontrol` kontrolleri çalışma klasöründe, hiçbir şey yayınlamadan çalıştırır ve biri kalırsa
   sıfırdan farklı kodla çıkar; böylece betiklere ve git kancalarına uyar.
 
@@ -298,6 +302,9 @@ içermeyen bir kayda taşınamaz). Kural ayrıca şunları isteyebilir:
   dala birleştir, çakışmaları orada çöz ve isteği güncelle.
 - **Gereken onay (0–10):** istek ancak bu kadar grup üyesi onayladıktan sonra birleşir; istek "Gereken
   onaylar: 1/2" diye gösterir. Onay istemek birleştirme isteğini de zorunlu kılar.
+- **Kontroller geçmeli** (terminal ekranında `c`): istek ancak son kaydındaki kontrol rozeti geçti derse
+  birleşir — en az bir üye kontrolleri orada çalıştırmış ve kimsenin son çalıştırması kalmamış olmalıdır (bkz.
+  Kontroller). Kontrol istemek birleştirme isteğini de zorunlu kılar.
 - **Yalnızca grup üyelerinin imzaladığı kayıtlar:** dala giren her kayıt bir grup üyesinin geçerli imzasını
   taşımalıdır (bkz. İmzalı kayıtlar).
 
@@ -306,8 +313,10 @@ birleştirirken, bir üyenin ucunu çekerken ve Git köprüsünden push alırken
 "protected branch" diye reddedilir). Bir üyenin ucu geldiğinde ilk-ebeveyn çizgisindeki her kayıt onaylı bir
 istekten gelmeli (birleştirme kaydıyla, sıkıştırılarak ya da ileri sarılarak; sıkıştırma kaydının içeriği
 tam olarak ebeveyniyle isteğin ucunun birleşimi olmalıdır) ya da bu tür iki çizginin temiz, kendiliğinden birleşmesi olmalıdır; değilse sorunlu kayıt
-adıyla reddedilir — isteğin onayları henüz gelmediyse önce çek. İlk kez görülen bir dal olduğu gibi kabul
-edilir. Eski DeltaX sürümleri ve VS Code eklentisi kuralları uygulamaz.
+adıyla reddedilir — isteğin onayları henüz gelmediyse önce çek. Kontroller zorunluysa gelen bir uç için
+isteğin ucunda geçen tek bir sonuç yeter: sonradan gelen bir "kaldı" sonucu, birleşmiş kayıtları geriye
+dönük reddettiremez. İlk kez görülen bir dal olduğu gibi kabul edilir. Eski DeltaX sürümleri ve VS Code
+eklentisi kuralları uygulamaz.
 
 ### Sürümler
 
@@ -658,7 +667,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.11.0",
+  "version":     "2.12.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p"],
@@ -738,6 +747,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.12.0 | Zorunlu kontroller: korumalı bir dal kontrollerin geçmesini isteyebilir (dal koruması ekranında `c`, masaüstü penceresinde **Birleşmeden önce kontroller geçmeli**); böyle bir istek ancak son kaydındaki rozet geçti derse birleşir. İstek listeleri ✓/✗ gösterir; `.deltax/checks.json`'u değiştiren istek inceleyenlerini uyarır |
 | 2.11.0 | DeltaX Kontrolleri: proje testlerini ve denetimlerini `.deltax/checks.json`'da tanımlar; bir istekte `c` (masaüstünde **Kontrolleri çalıştır**, `deltax istek kontrol`) bunları bilgisayarında isteğin ucunun geçici bir kopyasında çalıştırır ve imzalı bir ✓/✗ sonucu ekler; sonuç istekte ve zengin sayfanın listesinde rozet olarak görünür. Bir checks.json ancak komutlarını onayladıktan sonra çalışır (değişince yeniden sorulur), çıktı bilgisayarında kalır; `deltax kontrol` kontrolleri betikler ve git kancaları için çalışma klasöründe çalıştırır |
 | 2.10.0 | Yıldızlar ve fork'lar: Keşfet'te `y` (masaüstünde **Yıldızla**) bir depoyu AND kimliğinle imzalanan bir kayıtla yıldızlar ya da yıldızı kaldırır; `f` (**Yıldızladıkların** süzgeci, `deltax katalog --yildizli`) yalnızca yıldızladığın depoları gösterir. Fork'lar listede işaretlenir, bir fork'un ayrıntısı kaynağına götürür (`u`, **Kaynağı aç**), bir deponun ayrıntısı da fork'larını listeler |
 | 2.9.0 | Açık depoları klonlama: Keşfet'te `k` (masaüstünde **Klonla**) bir depoyu bütün dalları ve etiketleriyle sahibinden ya da bir aynadan, gruplarından birinin yeni bir projesine alır; her şey yazılmadan önce sahibin imzalı kaydıyla karşılaştırılır, istenmeyen paket reddedilir. Klon kaynağını hatırlar (proje başlığında ve Görünürlük'te görünür) ve yenileri **Kaynaktan güncelle** ile (Keşfet'te `k`, Uzak Dallar'da `g`) Kaynak adlı uzak dallar olarak alır. Klonlayanlar ayna olabilir (varsayılan olarak açık) ve sahibi yokken depoyu sunar; yayınlanan bir klon çatal olarak listelenir |

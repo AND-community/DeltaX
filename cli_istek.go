@@ -230,6 +230,9 @@ func (o *cliOturum) istekYaz(k Konu) {
 		o.yaz(o.boya(renkSoluk, tabanBilinmiyorMetni()))
 		return
 	}
+	if k.Durum == durumAcik && oz.kontrolDegisiyor() {
+		o.yaz(o.boya(renkSari, kontrolDegisiyorMetni()))
+	}
 	o.yaz("")
 	o.yaz(o.boya(renkKalin, dil.F("Kayıtlar (%d)", len(oz.kayitlar))))
 	for _, g := range oz.kayitlar {

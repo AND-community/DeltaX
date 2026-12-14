@@ -14,6 +14,8 @@ package main
 //     istek dalında çözülüp istek güncellenir;
 //   - Onay > 0 ise isteğin birleşmesi için en az o kadar imzalı onay gerekir
 //     (son güncellemeden sonra, isteği açan dışındaki üyelerden);
+//   - Kontrol açıksa isteğin güncel ucundaki kontroller geçmiş olmalıdır
+//     (bkz. kontrol.go: her üyenin o uçtaki son sonucu, hiçbiri kalmamış);
 //   - Imza açıksa dala giren her kayıt bir grup üyesince imzalanmış olmalıdır.
 // Denetim dalın ucu her değiştiğinde yapılır: kayıt, birleştirme (bir
 // üyeden gelen uç dahil), kayıt uygulama, Git köprüsünden push ya da içe
@@ -43,10 +45,32 @@ type DalKurali struct {
 	Onay int `json:"onay,omitempty"`
 	// Imza: dala giren her kayıt bir grup üyesince imzalanmış olmalı.
 	Imza bool `json:"imza,omitempty"`
+	// Kontrol: isteğin birleşmesi için güncel ucundaki kontroller (bkz.
+	// kontrol.go) geçmiş olmalı; açıksa Istek de açıktır.
+	Kontrol bool `json:"kontrol,omitempty"`
 }
 
 // istekZorunlu, dala doğrudan kayıt girip giremeyeceğidir.
-func (k DalKurali) istekZorunlu() bool { return k.Istek || k.Onay > 0 }
+func (k DalKurali) istekZorunlu() bool { return k.Istek || k.Onay > 0 || k.Kontrol }
+
+// kontrollerYeterli, birleştirme anında isteğin kontrollerinin kuralı
+// karşılayıp karşılamadığıdır: ucundaki rozet "geçti" olmalı (her üyenin
+// son sonucu geçmiş).
+func (k DalKurali) kontrollerYeterli(istek Konu) bool {
+	if !k.Kontrol {
+		return true
+	}
+	_, gecti, varMi := istek.kontrolDurumu()
+	return varMi && gecti
+}
+
+// kontrollerGecmis, gelen uçların denetiminde isteğin ucunda en az bir
+// geçen sonuç olduğudur. Tek yönlüdür: sonradan (ya da geriye tarihli)
+// gelen bir "kaldı" sonucu, birleşmiş bir isteğin kayıtlarını geriye dönük
+// reddettirip eşitlemeyi bozamaz.
+func (k DalKurali) kontrollerGecmis(istek Konu) bool {
+	return !k.Kontrol || slices.ContainsFunc(istek.Kontroller, func(c kontrolKaydi) bool { return c.Kayit == istek.Uc && c.gecti() })
+}
 
 // dalKurali, projenin dalının korumasıdır (yoksa false).
 func (g *Grup) dalKurali(projeID, dal string) (DalKurali, bool) {
@@ -107,7 +131,7 @@ func dalKuraliKoy(dataDir string, g Grup, ben Uye, k DalKurali) (Grup, error) {
 	if k.Onay < 0 || k.Onay > enCokOnay {
 		return g, fmt.Errorf(dil.T("onay sayısı 0 ile %d arasında olmalı"), enCokOnay)
 	}
-	if k.Onay > 0 {
+	if k.Onay > 0 || k.Kontrol {
 		k.Istek = true
 	}
 	g.DalKurallari = slices.DeleteFunc(slices.Clone(g.DalKurallari), func(x DalKurali) bool { return x.Proje == k.Proje && x.Dal == k.Dal })
@@ -134,8 +158,11 @@ func dalKuraliMetni(k DalKurali) string {
 	switch {
 	case k.Onay > 0:
 		parcalar = append(parcalar, dil.F("istekle, %d onay", k.Onay))
-	case k.Istek:
+	case k.istekZorunlu():
 		parcalar = append(parcalar, dil.T("yalnızca istekle"))
+	}
+	if k.Kontrol {
+		parcalar = append(parcalar, dil.T("kontroller geçmeli"))
 	}
 	if k.Imza {
 		parcalar = append(parcalar, dil.T("imzalı kayıtlar"))
@@ -167,22 +194,38 @@ func dogrudanKayitEngeli(dataDir string, p Proje) error {
 }
 
 // istekOnayEngeli, isteğin hedef dalı korumalıysa birleşmesine yetecek onayı
-// olmadığıdır.
+// ya da geçmiş kontrolleri olmadığıdır.
 func istekOnayEngeli(g Grup, projeID string, k Konu) error {
-	if kural, ok := g.dalKurali(projeID, k.HedefDal); ok && len(k.Onaylayanlar) < kural.Onay {
+	kural, ok := g.dalKurali(projeID, k.HedefDal)
+	switch {
+	case !ok:
+		return nil
+	case len(k.Onaylayanlar) < kural.Onay:
 		return fmt.Errorf(dil.T("%s dalı korumalı: birleştirmek için gereken onaylar %d/%d"), k.HedefDal, len(k.Onaylayanlar), kural.Onay)
+	case !kural.kontrollerYeterli(k):
+		return fmt.Errorf(dil.T("%s dalı korumalı: birleştirmek için isteğin son kaydındaki kontroller geçmeli"), k.HedefDal)
 	}
 	return nil
 }
 
-// istekOnayDurumu, korumalı dala giden bir isteğin onay durumudur ("1/2
-// onay"); dal korumalı değilse ya da onay istemiyorsa boştur.
+// istekOnayDurumu, korumalı dala giden bir isteğin birleşmeye hazır olup
+// olmadığıdır ("Gereken onaylar: 1/2", geçmemiş gereken kontroller); dal
+// korumalı değilse ya da ne onay ne kontrol istiyorsa boştur.
 func istekOnayDurumu(g Grup, projeID string, k Konu) (metin string, yeterli bool) {
 	kural, ok := g.dalKurali(projeID, k.HedefDal)
-	if !ok || kural.Onay == 0 {
+	if !ok || (kural.Onay == 0 && !kural.Kontrol) {
 		return "", true
 	}
-	return dil.F("Gereken onaylar: %d/%d", len(k.Onaylayanlar), kural.Onay), len(k.Onaylayanlar) >= kural.Onay
+	onayVar, kontrolVar := len(k.Onaylayanlar) >= kural.Onay, kural.kontrollerYeterli(k)
+	switch {
+	case kural.Onay > 0 && !kontrolVar:
+		metin = dil.F("Gereken onaylar: %d/%d", len(k.Onaylayanlar), kural.Onay) + " · " + dil.T("kontrollerin geçmesi gerekiyor")
+	case kural.Onay > 0:
+		metin = dil.F("Gereken onaylar: %d/%d", len(k.Onaylayanlar), kural.Onay)
+	case !kontrolVar:
+		metin = dil.T("Birleştirmek için kontrollerin geçmesi gerekiyor")
+	}
+	return metin, onayVar && kontrolVar
 }
 
 // gecmisYazmaEngeli, etkin dalın son kaydı düzeltilemiyorsa nedenidir.
@@ -232,13 +275,14 @@ func dalImzaDenetle(dataDir string, p Proje, g Grup, kural DalKurali, yeni, eski
 }
 
 // onayliIstekUclari, kuralın dalına birleşebilecek isteklerin uçlarıdır:
-// dalı hedefleyen, bir üyenin imzalayıp açtığı, kapatılmamış ve yeterince
-// onaylanmış istekler.
+// dalı hedefleyen, bir üyenin imzalayıp açtığı, kapatılmamış, yeterince
+// onaylanmış ve (kural istiyorsa) ucunda geçen bir kontrol sonucu olan
+// istekler.
 func onayliIstekUclari(dataDir, projeID string, g Grup, kural DalKurali) map[string]bool {
 	out := map[string]bool{}
 	for _, k := range konulariOku(dataDir, projeID, g) {
 		if k.Tur == olayIstek && k.HedefDal == kural.Dal && k.Durum != durumKapali && k.Imza == imzaGecerli &&
-			g.uyeMi(k.YazarPeer) && len(k.Onaylayanlar) >= kural.Onay && reHex64.MatchString(k.Uc) {
+			g.uyeMi(k.YazarPeer) && len(k.Onaylayanlar) >= kural.Onay && kural.kontrollerGecmis(k) && reHex64.MatchString(k.Uc) {
 			out[k.Uc] = true
 		}
 	}

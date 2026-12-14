@@ -226,6 +226,19 @@ func (m model) kontrolSonucuGeldi(msg kontrolBitti) (tea.Model, tea.Cmd) {
 	return m, m.olaylariYayCmd()
 }
 
+// kontrolRozeti, masaüstü istek listesindeki kontrol rozetidir (kontroller
+// isteğin güncel ucunda çalışmadıysa yok).
+func kontrolRozeti(k Konu) (arayuz.Rozet, bool) {
+	_, gecti, varMi := k.kontrolDurumu()
+	switch {
+	case !varMi:
+		return arayuz.Rozet{}, false
+	case gecti:
+		return arayuz.Rozet{Metin: dil.T("✓ kontroller geçti"), Renk: "iyi"}, true
+	}
+	return arayuz.Rozet{Metin: dil.T("✗ kontroller kaldı"), Renk: "hata"}, true
+}
+
 // kontrolOnayMetni, onay ekranının (ve masaüstü onay kutusunun) metnidir.
 func (m model) kontrolOnayMetni(k Konu, d kontrolDosyasi) (baslik string, satirlar []string) {
 	baslik = dil.T("Kontroller bu bilgisayarda çalıştırılsın mı?")
@@ -261,6 +274,9 @@ func (m model) kontrolSatirlari(k Konu, w int) []string {
 		satirlar = append(satirlar, ui.Truncate(ui.S.Warning.Render(dil.F("checks.json geçersiz: %s", describeErr(m.sorun.ozet.kontrol.hata))), w))
 	case m.sorun.ozet.kontrol.varMi && k.Durum == durumAcik:
 		satirlar = append(satirlar, ui.S.Muted.Render(dil.T("Kontroller isteğin son kaydında henüz çalışmadı.")))
+	}
+	if k.Durum == durumAcik && m.sorun.ozet.kontrolDegisiyor() {
+		satirlar = append(satirlar, ui.S.Warning.Render(ui.Wrap(kontrolDegisiyorMetni(), ui.Measure(w))))
 	}
 	r := m.kontrolRaporuBul(k.ID)
 	if r == nil {
@@ -308,6 +324,9 @@ func (m model) kontrolOgeleri(k Konu) []arayuz.Oge {
 		ogeler = append(ogeler, arayuz.Metin(dil.F("checks.json geçersiz: %s", describeErr(m.sorun.ozet.kontrol.hata)), arayuz.IleStil("uyari")))
 	case m.sorun.ozet.kontrol.varMi && k.Durum == durumAcik:
 		ogeler = append(ogeler, arayuz.Metin(dil.T("Kontroller isteğin son kaydında henüz çalışmadı."), arayuz.Soluk))
+	}
+	if k.Durum == durumAcik && m.sorun.ozet.kontrolDegisiyor() {
+		ogeler = append(ogeler, arayuz.Metin(kontrolDegisiyorMetni(), arayuz.IleStil("uyari")))
 	}
 	if m.kontrolSuruyor(k.ID) {
 		ogeler = append(ogeler, arayuz.SatirOge(arayuz.Dugme("kontrolDurdur", dil.T("Kontrolleri durdur"), arayuz.Hayalet, arayuz.IleIkon("kapat"))))

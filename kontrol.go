@@ -484,6 +484,18 @@ func (k Konu) kontrolDurumu() (son kontrolKaydi, gecti, varMi bool) {
 	return liste[0], true, true
 }
 
+// kontrolDegisiyor, açık isteğin kontrol tanımlarını (.deltax/checks.json)
+// değiştirip değiştirmediğidir: kontroller isteğin kendi checks.json'uyla
+// çalıştığından isteği açan onları zayıflatabilir; inceleyen bunu bilmeli.
+func (o istekOzeti) kontrolDegisiyor() bool {
+	return slices.ContainsFunc(o.dosyalar, func(d DosyaDegisikligi) bool { return d.Yol == kontrolDosyasiYolu })
+}
+
+// kontrolDegisiyorMetni, kontrolDegisiyor uyarısıdır.
+func kontrolDegisiyorMetni() string {
+	return dil.T("⚠ Bu istek .deltax/checks.json'u değiştiriyor: kontrol sonuçlarına güvenmeden önce farkı incele.")
+}
+
 // kontrolRozetMetni, rozetin tek satırlık metnidir (ad: çalıştıranın adı).
 func kontrolRozetMetni(c kontrolKaydi, gecti bool, ad string, simdi time.Time) string {
 	if gecti {

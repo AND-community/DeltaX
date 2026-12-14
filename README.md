@@ -305,8 +305,11 @@ the request as a signed event, like GitHub's ✓/✗ status.
   check's name, result and duration, the commit and your operating system.
 - The request's badge — "✓ Checks passed (2)" or "✗ Checks failed: lint", with who ran them and when —
   counts only results for the request's current tip and each member's latest run there; if anyone's
-  latest run failed, it says failed. The list on the rich page shows the same badge. After a new commit
-  on the request the checks need to run again.
+  latest run failed, it says failed. The pull request lists (terminal, desktop and the rich page) show
+  the same ✓/✗. After a new commit on the request the checks need to run again.
+- Checks run from the request's own checks.json, so its author could weaken them. When a request
+  changes `.deltax/checks.json`, its page warns reviewers to look at that diff before trusting the badge.
+- A protected branch can require passing checks before a request is merged (see Branch protection).
 - `deltax kontrol` runs the checks in the working folder without publishing anything and exits with a
   non-zero code when one fails, so it fits scripts and git hooks.
 
@@ -325,6 +328,9 @@ the rule can say:
   request.
 - **Required approvals (0–10):** a request is merged only after that many group members approved it; the
   request shows "Required approvals: 1/2". Requiring approvals also requires pull requests.
+- **Checks must pass** (`c` on the terminal screen): a request is merged only when the checks badge on its
+  latest commit says passed — at least one member ran them there and nobody's latest run failed (see
+  Checks). Requiring checks also requires pull requests.
 - **Only commits signed by group members:** every commit that enters the branch must carry a valid
   signature of a group member (see Signed commits).
 
@@ -334,7 +340,9 @@ push to a protected branch is rejected as "protected branch"). When a member's t
 on its first-parent line must come from an approved pull request (merged with a merge commit, squashed or
 fast-forwarded; a squash commit's contents must be exactly its parent merged with the request's tip) or be
 a clean automatic merge of two such lines; anything else is refused with the offending commit named — if the request's approvals haven't
-arrived yet, pull first. A branch seen for the first time is accepted as it is. Older DeltaX versions and
+arrived yet, pull first. With required checks, an arriving tip only needs one passing result on the
+request's tip: a failing result that arrives later can't make commits that were already merged
+unacceptable. A branch seen for the first time is accepted as it is. Older DeltaX versions and
 the VS Code extension don't enforce the rules.
 
 ### Releases
@@ -764,7 +772,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.11.0",
+  "version":     "2.12.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p"],
@@ -847,6 +855,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.12.0 | Required checks: a protected branch can require passing checks (`c` in the branch protection screen, **Checks must pass before merging** in the desktop dialog); such a request is merged only when the badge on its latest commit says passed. The pull request lists show ✓/✗, and a request that changes `.deltax/checks.json` warns its reviewers |
 | 2.11.0 | DeltaX Checks: a project lists its tests and linters in `.deltax/checks.json`; `c` on a pull request (**Run checks** on the desktop, `deltax istek kontrol`) runs them on your computer in a temporary copy of the request's tip and attaches a signed ✓/✗ result, shown as a badge on the request and in the rich page's list. A checks.json runs only after you approve its commands (again when they change), the output stays on your computer, and `deltax kontrol` runs the checks in the working folder for scripts and git hooks |
 | 2.10.0 | Stars and forks: `y` in Explore (**Star** on the desktop) stars a repository with a listing signed by your AND identity, or removes the star; `f` (the **Starred** filter, `deltax katalog --yildizli`) shows only the repositories you starred. Forks are marked in the list, a fork's details lead to its source (`u`, **Open source**) and a repository's details list its forks |
 | 2.9.0 | Cloning public repositories: `k` in Explore (**Clone** on the desktop) fetches a repository with all its branches and tags from its owner or a mirror into a new project of one of your groups; everything is checked against the owner's signed listing before it is written, and a packet nobody asked for is rejected. A clone remembers its source (shown in the project header and in Visibility) and gets what is new with **Update from source** (`k` in Explore, `g` in Remote Branches) as remote branches named Source. Cloners can be mirrors (on by default) and serve the repository while its owner is away; a published clone is listed as a fork |

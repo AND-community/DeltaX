@@ -710,7 +710,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 	case ekKlon:
 		return []kisayol{{"↑/↓", dil.T("grup seç")}, {"a", dil.T("aynalığı aç ya da kapat")}, {"enter", dil.T("klonla")}, {"esc", dil.T("vazgeç")}}
 	case ekDalKoruma:
-		return []kisayol{{"i", dil.T("istek")}, {"+ -", dil.T("onay")}, {"s", dil.T("imza")}, {"enter", dil.T("kaydet")}, {"x", dil.T("korumayı kaldır")}, {"esc", dil.T("geri")}}
+		return []kisayol{{"i", dil.T("istek")}, {"+ -", dil.T("onay")}, {"c", dil.T("kontroller")}, {"s", dil.T("imza")}, {"enter", dil.T("kaydet")}, {"x", dil.T("korumayı kaldır")}, {"esc", dil.T("geri")}}
 	case ekDiff:
 		return []kisayol{{"↑/↓, pgup/pgdn", dil.T("kaydır")}, {"esc", dil.T("geri")}}
 	case ekGonderSecim:

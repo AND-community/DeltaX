@@ -59,7 +59,7 @@ func (m model) keyDalKoruma(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "i":
 		k.Istek = !k.istekZorunlu()
 		if !k.Istek {
-			k.Onay = 0
+			k.Onay, k.Kontrol = 0, false
 		}
 	case "+", "=", "right", "l":
 		if k.Onay < enCokOnay {
@@ -69,6 +69,11 @@ func (m model) keyDalKoruma(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "-", "left", "h":
 		if k.Onay > 0 {
 			k.Onay--
+		}
+	case "c":
+		k.Kontrol = !k.Kontrol
+		if k.Kontrol {
+			k.Istek = true
 		}
 	case "s":
 		k.Imza = !k.Imza
@@ -139,6 +144,7 @@ func (m model) viewDalKoruma(w int) (string, []ui.Hint) {
 	satirlar := []struct{ tus, metin string }{
 		{"i", kutu(k.istekZorunlu()) + dil.T("Değişiklikler yalnızca birleştirme isteğiyle girer")},
 		{"+ -", "    " + dil.F("Gereken onay: %s", onay)},
+		{"c", kutu(k.Kontrol) + dil.T("Birleşmeden önce kontroller geçmeli (.deltax/checks.json)")},
 		{"s", kutu(k.Imza) + dil.T("Yalnızca grup üyelerinin imzaladığı kayıtlar")},
 	}
 	for _, s := range satirlar {
@@ -149,7 +155,7 @@ func (m model) viewDalKoruma(w int) (string, []ui.Hint) {
 		b.WriteString("\n" + ui.S.Muted.Render(ui.Wrap(dil.T("Dal korumasını yalnızca grubun kurucusu ya da bir yönetici değiştirebilir."), ui.Measure(w))) + "\n")
 		return b.String(), ipuclari
 	}
-	ipuclari = []ui.Hint{ui.H("i", dil.T("istek")), ui.H("+ -", dil.T("onay")), ui.H("s", dil.T("imza")), ui.H("enter", dil.T("kaydet"))}
+	ipuclari = []ui.Hint{ui.H("i", dil.T("istek")), ui.H("+ -", dil.T("onay")), ui.H("c", dil.T("kontroller")), ui.H("s", dil.T("imza")), ui.H("enter", dil.T("kaydet"))}
 	if m.koruma.vardi {
 		ipuclari = append(ipuclari, ui.H("x", dil.T("korumayı kaldır")))
 	}
@@ -176,6 +182,7 @@ func (m model) dalKorumaDiyalogu() *arayuz.Diyalog {
 		arayuz.Form("dalKorumaFormu",
 			arayuz.OnayKutusu("istek", dil.T("Değişiklikler yalnızca birleştirme isteğiyle girer"), k.istekZorunlu()),
 			arayuz.Secim("onay", dil.T("Gereken onay"), strconv.Itoa(k.Onay), secenekler),
+			arayuz.OnayKutusu("kontrol", dil.T("Birleşmeden önce kontroller geçmeli (.deltax/checks.json)"), k.Kontrol),
 			arayuz.OnayKutusu("imza", dil.T("Yalnızca grup üyelerinin imzaladığı kayıtlar"), k.Imza)),
 		arayuz.Metin(korumaAciklamasi(), arayuz.Soluk))
 	dugmeler := []arayuz.Oge{vazgecDugmesi()}
@@ -201,7 +208,8 @@ func (m model) dalKorumaOlayi(o arayuz.Olay) (tea.Model, tea.Cmd, bool) {
 		}
 		onay, _ := strconv.Atoi(o.Degerler["onay"])
 		m.koruma.kural.Onay = min(max(onay, 0), enCokOnay)
-		m.koruma.kural.Istek = o.Degerler["istek"] == "1" || m.koruma.kural.Onay > 0
+		m.koruma.kural.Kontrol = o.Degerler["kontrol"] == "1"
+		m.koruma.kural.Istek = o.Degerler["istek"] == "1" || m.koruma.kural.Onay > 0 || m.koruma.kural.Kontrol
 		m.koruma.kural.Imza = o.Degerler["imza"] == "1"
 		yeni, cmd := m.dalKorumasiniKaydet()
 		return yeni, cmd, true

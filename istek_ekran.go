@@ -375,6 +375,11 @@ func (m model) viewIstekler(w int) (string, []ui.Hint) {
 		segs := []ui.Seg{{Text: konuNo(k.ID) + "  ", Color: ui.P.Accent, Fixed: true},
 			{Text: sutun(durumAdi(k.Durum), durumW) + "  ", Color: durumRengiP(k.Durum), Fixed: true},
 			{Text: safe(k.Baslik), Bold: true}}
+		if _, gecti, varMi := k.kontrolDurumu(); varMi && gecti {
+			segs = append(segs, ui.Seg{Text: "  ✓", Color: ui.P.Success, Fixed: true})
+		} else if varMi {
+			segs = append(segs, ui.Seg{Text: "  ✗", Color: ui.P.Error, Fixed: true})
+		}
 		if konuYeniMi(k, m.gorulen, m.kendiUye()) {
 			segs = append(segs, ui.Seg{Text: "  ● " + dil.T("yeni"), Color: ui.P.Warning, Fixed: true})
 		}
@@ -502,6 +507,9 @@ func (m model) isteklerSekmesi(arka ekran) arayuz.Oge {
 		}
 		o := arayuz.ListeOgesi{ID: i.ID, Baslik: safe(i.Baslik), Ikon: "yanitla", Alt: alt,
 			Sag: i.Son.Local().Format(zamanBicimi), Rozetler: []arayuz.Rozet{durumRozeti(i.Durum)}}
+		if r, ok := kontrolRozeti(i); ok {
+			o.Rozetler = append(o.Rozetler, r)
+		}
 		if konuYeniMi(i, m.gorulen, m.kendiUye()) {
 			o.Rozetler = append(o.Rozetler, arayuz.Rozet{Metin: dil.T("yeni"), Renk: "uyari"})
 		}
