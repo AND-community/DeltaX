@@ -182,6 +182,8 @@ func (m model) keyAnaMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.menuIdx < len(opts)-1 {
 			m.menuIdx++
 		}
+	case "e":
+		return m.cihazlariEsitle()
 	case "enter":
 		switch m.menuIdx {
 		case 0:

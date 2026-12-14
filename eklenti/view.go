@@ -394,6 +394,9 @@ func (m model) uyeAdi(peerID string) string {
 	if peerID == uzakKaynak {
 		return dil.T("Kaynak")
 	}
+	if ad, ok := uzakCihazAdi(peerID); ok {
+		return ad
+	}
 	if m.aktifGrup != nil {
 		for _, u := range m.aktifGrup.Uyeler {
 			if u.PeerID == peerID && u.Ad != "" {
@@ -536,10 +539,15 @@ func (m model) viewAnaMenu(w int) (string, []ui.Hint) {
 			}
 		}
 	}
-	ozetW := etiketW(12, "Gruplar", "Çevrimiçi", "Davetler")
+	ozetW := etiketW(12, "Gruplar", "Çevrimiçi", "Davetler", "Cihazlar")
 	sag.WriteString(ui.KV(ozetW, dil.T("Gruplar"), fmt.Sprint(len(m.gruplar))) + "\n")
 	sag.WriteString(ui.KV(ozetW, dil.T("Çevrimiçi"), ui.Dot(len(cevrimici) > 0)+dil.F(" %d grup arkadaşı", len(cevrimici))) + "\n")
-	sag.WriteString(ui.KV(ozetW, dil.T("Davetler"), fmt.Sprint(len(m.bekleyenDavetler))) + "\n\n")
+	sag.WriteString(ui.KV(ozetW, dil.T("Davetler"), fmt.Sprint(len(m.bekleyenDavetler))) + "\n")
+	if m.cihazGorunur() {
+		sag.WriteString(ui.KV(ozetW, dil.T("Cihazlar"), m.cihazOzetSatiri()) + "\n")
+		ipuclari = []ui.Hint{ipuclari[0], ipuclari[1], ui.H("e", dil.T("cihazlarla eşitle")), ipuclari[2]}
+	}
+	sag.WriteString("\n")
 	sag.WriteString(ui.Section(dil.T("Son kayıtlar")) + "\n")
 	if len(m.sonKayitlar) == 0 {
 		sag.WriteString(ui.S.Muted.Render(dil.T("Henüz kayıt yok.")) + "\n")

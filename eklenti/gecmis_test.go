@@ -42,6 +42,9 @@ type sahteIstemci struct {
 	// onaylar: RespondConsent'e verilen yanıtlar ("aktarım|true").
 	dosyalar []sahteDosya
 	onaylar  []string
+	// kendi: kendi cihazlar kanalı (bkz. cihaz_esitle_test.go); nil ise
+	// AND eskidir (404).
+	kendi *sahteKendi
 }
 
 type sahteDosya struct {

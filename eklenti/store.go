@@ -17,6 +17,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/lucian95511/and/Eklentiler/DeltaX/internal/dil"
@@ -109,6 +110,14 @@ type Grup struct {
 	// Aynalar, grubun şifreli aynalarıdır: grup anahtarını bilmeden şifreli
 	// paketleri saklayan düğümler (bkz. sifreli_ayna.go).
 	Aynalar []Uye `json:"aynalar,omitempty"`
+	// Guncelleme, kaydın bu kimlikle en son değiştiği andır (bkz. grupKaydet).
+	// Kendi cihazlar arasında eşitlemede yeni olan kayıt kazanır (bkz.
+	// cihaz_esitle.go); üyelere gönderilmez.
+	Guncelleme time.Time `json:"guncelleme,omitzero"`
+	// Katildi, bu kimliğin grubu kurduğu ya da davetini kabul ettiği andır:
+	// bir cihazda gruptan çıkılması, ancak bu andan sonraysa öbür cihazlarda
+	// grubu siler (yeniden katılma çıkmayı geçersiz kılar). Gönderilmez.
+	Katildi time.Time `json:"katildi,omitzero"`
 }
 
 func (g *Grup) aynaMi(peerID string) bool {
@@ -184,16 +193,32 @@ func grupYolu(dataDir, id string) string { return filepath.Join(gruplarDizini(da
 // grupSil, grubun yerel kaydını siler. Grubun projeleri (nesneler, çalışma
 // klasörü) kasıtlı olarak diskte bırakılır — kaydedilmemiş yerel çalışma bu
 // yüzden kaybolmaz; kullanıcı gruba tekrar katılırsa proje verileri yerinde
-// kalmaya devam eder.
+// kalmaya devam eder. Silme kendi cihazlara da gitsin diye zamanı saklanır
+// (bkz. silinenGruplar).
 func grupSil(dataDir, id string) error {
+	return grupSilZamanla(dataDir, id, simdi().UTC())
+}
+
+// grupSilZamanla, grupSil'dir; silmenin zamanı verilir (eşitlemede öbür
+// cihazın sildiği an).
+func grupSilZamanla(dataDir, id string, an time.Time) error {
 	err := os.Remove(grupYolu(dataDir, id))
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
+	silinenGrupKaydet(dataDir, id, an)
 	return nil
 }
 
+// grupKaydet, grubu yazar ve değiştiği anı (Guncelleme) işler.
 func grupKaydet(dataDir string, g Grup) error {
+	g.Guncelleme = simdi().UTC()
+	return grupYaz(dataDir, g)
+}
+
+// grupYaz, grubu olduğu gibi yazar (kendi cihazdan gelen kayıt kendi
+// zamanını korur). Grup yeniden var olduğu için silinme kaydı kalkar.
+func grupYaz(dataDir string, g Grup) error {
 	if dataDir == "" {
 		return errors.New(dil.T("AND_DATA_DIR tanımlı değil"))
 	}
@@ -204,7 +229,85 @@ func grupKaydet(dataDir string, g Grup) error {
 	if err != nil {
 		return err
 	}
-	return dosya.AtomikYaz(grupYolu(dataDir, g.ID), data, 0o600)
+	if err := dosya.AtomikYaz(grupYolu(dataDir, g.ID), data, 0o600); err != nil {
+		return err
+	}
+	silinenGrupKaldir(dataDir, g.ID)
+	return nil
+}
+
+// ─── Silinen gruplar ────────────────────────────────────────────────────────
+//
+// Bir cihazda gruptan çıkılınca (ya da grup kapatılınca) öbür kendi cihazlar
+// grubu yeniden getirmesin diye silinme anı saklanır. Kayıtlar
+// silinenGrupOmru sonra düşer.
+
+const silinenGrupOmru = 180 * 24 * time.Hour
+
+var silinenGrupMu sync.Mutex
+
+func silinenGruplarYolu(dataDir string) string {
+	return filepath.Join(kokDizin(dataDir), "silinen_gruplar.json")
+}
+
+// silinenGruplar, grup kimliği → silinme anıdır (eskiyenler atılmış).
+func silinenGruplar(dataDir string) map[string]time.Time {
+	silinenGrupMu.Lock()
+	defer silinenGrupMu.Unlock()
+	return silinenGruplarOkuKilitli(dataDir)
+}
+
+func silinenGruplarOkuKilitli(dataDir string) map[string]time.Time {
+	out := map[string]time.Time{}
+	data, err := os.ReadFile(silinenGruplarYolu(dataDir))
+	if err != nil {
+		return out
+	}
+	_ = json.Unmarshal(data, &out)
+	sinir := simdi().Add(-silinenGrupOmru)
+	for id, an := range out {
+		if !reRastgeleID.MatchString(id) || an.Before(sinir) {
+			delete(out, id)
+		}
+	}
+	return out
+}
+
+func silinenGruplarYazKilitli(dataDir string, liste map[string]time.Time) {
+	if len(liste) == 0 {
+		_ = os.Remove(silinenGruplarYolu(dataDir))
+		return
+	}
+	if err := os.MkdirAll(kokDizin(dataDir), 0o700); err != nil {
+		return
+	}
+	if data, err := json.Marshal(liste); err == nil {
+		_ = dosya.AtomikYaz(silinenGruplarYolu(dataDir), data, 0o600)
+	}
+}
+
+func silinenGrupKaydet(dataDir, id string, an time.Time) {
+	if dataDir == "" || !reRastgeleID.MatchString(id) {
+		return
+	}
+	silinenGrupMu.Lock()
+	defer silinenGrupMu.Unlock()
+	liste := silinenGruplarOkuKilitli(dataDir)
+	if an.After(liste[id]) {
+		liste[id] = an
+	}
+	silinenGruplarYazKilitli(dataDir, liste)
+}
+
+func silinenGrupKaldir(dataDir, id string) {
+	silinenGrupMu.Lock()
+	defer silinenGrupMu.Unlock()
+	liste := silinenGruplarOkuKilitli(dataDir)
+	if _, varMi := liste[id]; !varMi {
+		return
+	}
+	delete(liste, id)
+	silinenGruplarYazKilitli(dataDir, liste)
 }
 
 func grupOku(dataDir, id string) (Grup, error) {
@@ -290,6 +393,10 @@ type Proje struct {
 	// yükleyenin beyan ettiği zamanıdır: ayna eski bir paketi yeniden
 	// sunarsa uç geri gitmez.
 	AynaZamanlari map[string]time.Time `json:"ayna_zamanlari,omitempty"`
+	// CihazUclari, kendi cihaz kimliği başına o cihazın dallarının son
+	// eşitlemedeki uçlarıdır (dal → uç): bir dalın orada yeni açıldığı mı,
+	// burada silindiği mi buradan ayrılır (bkz. cihaz_esitle.go).
+	CihazUclari map[string]map[string]string `json:"cihaz_uclari,omitempty"`
 }
 
 // calismaDizini, projenin çalışma klasörüdür.

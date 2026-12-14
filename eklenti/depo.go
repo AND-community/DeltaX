@@ -226,16 +226,23 @@ const (
 // kaydının ilk ebeveyni olacak kayıt yoktur. kipIleriSar'da dal ileri
 // sarılamıyorsa hiçbir şey değişmez.
 func birlestirIslemiSec(dataDir, projeID, uzakHead, yazar, kaynakAdi string, kip birlestirmeKipi) (birlestirmeBilgisi, error) {
-	var b birlestirmeBilgisi
 	birak, err := projeKilitle(dataDir, projeID)
 	if err != nil {
-		return b, err
+		return birlestirmeBilgisi{}, err
 	}
 	defer birak()
 	p, err := projeOku(dataDir, projeID)
 	if err != nil {
-		return b, err
+		return birlestirmeBilgisi{}, err
 	}
+	return birlestirKilitli(dataDir, p, uzakHead, yazar, kaynakAdi, kip)
+}
+
+// birlestirKilitli, birlestirIslemiSec'in kendisidir: çağıran projenin
+// kilidini tutar ve p'yi kilit altında taze okumuştur.
+func birlestirKilitli(dataDir string, p Proje, uzakHead, yazar, kaynakAdi string, kip birlestirmeKipi) (birlestirmeBilgisi, error) {
+	var b birlestirmeBilgisi
+	projeID := p.ID
 	if is, bekliyor := bekleyenIslemOku(dataDir, projeID); bekliyor {
 		return b, errIslemVar(is)
 	}

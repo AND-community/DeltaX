@@ -168,6 +168,7 @@ func cliMain(args []string) int {
 		}
 	}
 	dil.Baslat(dataDir)
+	cihazKayitlari(dataDir) // uzak uçlardaki kendi cihaz adları
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "deltax:", err)
@@ -448,6 +449,9 @@ func uzakCoz(p Proje, g Grup, ad string) (string, error) {
 func uyeAdiBul(g Grup, peer string) string {
 	if peer == uzakKaynak {
 		return dil.T("Kaynak")
+	}
+	if ad, ok := uzakCihazAdi(peer); ok {
+		return ad
 	}
 	for _, u := range g.Uyeler {
 		if u.PeerID == peer && u.Ad != "" {

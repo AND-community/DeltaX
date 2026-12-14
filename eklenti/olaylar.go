@@ -137,6 +137,10 @@ func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	case "imzaKurali":
 		m.ekran = ekGrupPaneli
 		return m.tus("s")
+	case "cihazEsitle":
+		return m.cihazlariEsitle()
+	case "cihazlar":
+		return m, nil // cihaz satırının kendi işlemi yok
 	}
 	if y, c, islendi := m.kesfetOlayi(o); islendi {
 		return y, c

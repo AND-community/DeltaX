@@ -97,6 +97,12 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.katalogTik(msg)
 	case katalogKaydedildiMsg:
 		return m, nil
+	case cihazTikZamaniMsg:
+		return m.cihazTikZamani(msg)
+	case cihazTikSonucu:
+		return m.cihazTikGeldi(msg)
+	case cihazPollMsg:
+		return m.cihazPollGeldi(msg)
 	case acikDepoSonucu:
 		return m.acikDepoSonucuGeldi(msg)
 	case acikDepolarMsg:

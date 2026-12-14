@@ -295,6 +295,9 @@ type paketManifest struct {
 	// onların hash'leri (gönderilmez).
 	AlinanOlay    int      `json:"-"`
 	AlinanOlaylar []string `json:"-"`
+	// Cihaz, yalnızca kendi cihazlar arası pakette projenin kaydıdır (bkz.
+	// cihaz_esitle.go); üyelerin paketlerinde yoktur ve okunmaz.
+	Cihaz *cihazProjeKaydi `json:"cihaz,omitempty"`
 }
 
 const manifestGirdiAdi = "MANIFEST"

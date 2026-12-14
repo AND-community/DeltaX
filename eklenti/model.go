@@ -308,6 +308,9 @@ type model struct {
 	katAg *katalogAgi
 	// sa, şifreli aynanın durumudur (bkz. sifreli_ayna_ag.go).
 	sa *sAyna
+	// cihaz, kendi cihazlar eşitlemesinin durumudur (bkz. cihaz_ag.go).
+	// Testlerin kurduğu modellerde nil olabilir.
+	cihaz *cihazDurumu
 	// kontrol, isteklerin kontrollerinin (yerel CI) çalışma durumu (bkz.
 	// kontrol_ekran.go). Testlerin kurduğu modellerde nil olabilir.
 	kontrol *kontrolEkrani
@@ -578,6 +581,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		kat:                katalogAc(dataDir, id.PeerID),
 		katAg:              yeniKatalogAgi(),
 		sa:                 yeniSAyna(dataDir, time.Now()),
+		cihaz:              yeniCihazDurumu(dataDir),
 		kontrol:            &kontrolEkrani{},
 		kesfet:             yeniKesfetDurumu(),
 		acik:               yeniAcikFormu(),
@@ -638,6 +642,9 @@ func (m model) bildirGuncelle(mesaj string, hata bool) model {
 func (m model) kisayollarIcin(e ekran) []kisayol {
 	switch e {
 	case ekAnaMenu:
+		if m.cihazGorunur() {
+			return []kisayol{{"↑/↓, j/k", dil.T("menüde gez")}, {"enter", dil.T("seç")}, {"e", dil.T("kendi cihazlarınla şimdi eşitle")}, {"q, esc", dil.T("çıkış")}}
+		}
 		return []kisayol{{"↑/↓, j/k", dil.T("menüde gez")}, {"enter", dil.T("seç")}, {"q, esc", dil.T("çıkış")}}
 	case ekKimlik:
 		return []kisayol{{"esc", dil.T("geri")}}
@@ -751,6 +758,7 @@ func (m model) Init() tea.Cmd {
 		peersPollCmd(m.client),
 		sonKayitlarCmd(m.dataDir),
 		m.katalogBaslat(),
+		m.cihazBaslat(),
 	)
 }
 
@@ -935,7 +943,7 @@ func grupOlusturCmd(dataDir, ad string, kendi Uye) tea.Cmd {
 		g := Grup{
 			ID: rastgeleID(), Ad: ad, Sir: sir,
 			KurucuAd: kendi.Ad, KurucuPeer: kendi.PeerID,
-			Uyeler: []Uye{kendi}, OlusturmaTS: time.Now().UTC(),
+			Uyeler: []Uye{kendi}, OlusturmaTS: time.Now().UTC(), Katildi: simdi().UTC(),
 		}
 		if err := grupKaydet(dataDir, g); err != nil {
 			return grupOlusturSonucu{err: err}
@@ -959,7 +967,7 @@ func kabulCmd(c istemci, dataDir string, davet bekleyenDavet, kendi Uye, kabul b
 			ID: davet.GrupID, Ad: davet.Payload.GrupAd, Sir: davet.Payload.Sir,
 			KurucuAd: davet.Payload.Kurucu.Ad, KurucuPeer: davet.Payload.Kurucu.PeerID,
 			Yoneticiler: davet.Payload.Yoneticiler,
-			Uyeler:      davet.Payload.Uyeler, OlusturmaTS: time.Now().UTC(),
+			Uyeler:      davet.Payload.Uyeler, OlusturmaTS: time.Now().UTC(), Katildi: simdi().UTC(),
 		}
 		if davet.Payload.ImzaZorunlu != nil {
 			g.ImzaZorunlu = *davet.Payload.ImzaZorunlu

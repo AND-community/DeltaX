@@ -170,6 +170,9 @@ func (m model) girisGorunumu() (sol, sag []arayuz.Oge) {
 		arayuz.Metin(dil.T("Seni bir gruba davet etmek isteyen kişi bu Peer ID'yi kullanır."), arayuz.Soluk),
 		arayuz.Metin(dil.T("Bir grubun şifreli aynası olmak için de bu Peer ID'yi grubun kurucusuna ver."), arayuz.Soluk),
 	))
+	if k := m.cihazKarti(); k != nil {
+		sag = append(sag, *k)
+	}
 	if b := m.barindirmaBolumu(); b != nil {
 		sag = append(sag, *b)
 	}

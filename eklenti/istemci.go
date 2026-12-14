@@ -19,4 +19,10 @@ type istemci interface {
 	P2PPublish(channel string, payload []byte) error
 	P2PSend(peerID, channel string, payload []byte) error
 	P2PPoll(since uint64) ([]pluginapi.AppP2PMessage, uint64, error)
+	// Kendi cihazlar kanalı (aynı kimliğin öbür cihazları, bkz.
+	// cihaz_ag.go); API sürüm 6, "p2p" ve dosya için "file" izni gerekir.
+	OwnDevices() (pluginapi.OwnDevice, []pluginapi.OwnDevice, error)
+	OwnDeviceSend(device, channel string, payload []byte) error
+	OwnDeviceSendFile(device, channel, localPath string) error
+	OwnDevicePoll(since uint64) ([]pluginapi.OwnDeviceMessage, uint64, error)
 }

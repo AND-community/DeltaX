@@ -216,6 +216,29 @@ button; the full address is under Settings), diffs are always unified, code line
 shows names without the commit message column, and buttons and rows are sized for fingers. Text fields
 use a 16 px font, so iOS doesn't zoom in when you start typing.
 
+### Your own devices (2.16.0)
+
+When the same AND account is open on several devices (for example a computer and a phone, added with
+AND's **Settings › Account › Add device**), DeltaX keeps them in step by itself while they are on the
+same network: groups (with their keys), leaving a group, projects with all their branches, tags,
+issues, pull requests and releases, and the tips that came from members. A member's push reaches only
+one of your devices; the others get it from there. It needs an AND that offers plugin API 6; with an
+older AND the feature stays hidden.
+
+- **Branches follow like remote-tracking branches.** If your branch is behind the other device's, it is
+  fast-forwarded (the active branch together with its working folder); if both have new commits, the
+  other device's tip appears in Remote Branches as "<device> (your device)/<branch>" and you merge it
+  like a member's. A fast-forward that would overwrite uncommitted changes, or that the group's
+  signing rule or branch protection doesn't allow, isn't done: the tip waits in Remote Branches.
+- **New and deleted branches.** A branch opened on one device is opened on the others; a branch deleted
+  on one device is deleted on the others too if it hasn't moved there since, and a branch you deleted
+  isn't brought back.
+- **Groups.** The most recently changed copy of a group wins; leaving or closing a group on one device
+  removes it from the others, unless you joined it again there afterwards.
+- **Seeing it.** The home screen's **My devices** card lists your devices, whether they are online and
+  when they last synced, with a **Sync now** button; in the terminal the main menu's summary has a
+  Devices line and **e** syncs now.
+
 ### Signed commits
 
 Every commit is signed with its author's AND identity: it carries the author's Peer ID and a signature
@@ -748,6 +771,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 | File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue, pull request and release events and the commits they point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. A packet carries only what the receiver lacks: the files of the commits it already has (the ones the new commits build on) are left out, so a push after a small change carries that change, not the whole snapshot. To a member whose DeltaX said it can read them (the `yetenekler` field of its push notice or pull request, 2.7.0 and later), a changed file over 256 bytes goes as a binary delta against its previous version at the same path — copy ranges from the old version plus the new bytes — when that is less than half the file; files over 64 MiB always go whole. Older versions don't send the field and keep getting whole files. |
 | Encrypted mirror (2.13.0) | Control messages go directly (never broadcast) on the plugin P2P channel `katalog`, as types `sa_iste` (an admin asks a node to host the group: group ID and name, founder, admins, the members' Peer IDs and names), `sa_yanit` (accepted or declined, with the mirror's generation and quota), `sa_uyeler` (the current member list), `sa_birak` (stop hosting, or stopped hosting), `sa_sifirla` (delete what is stored and start a new generation), `sa_cek` (a member asks for the packets after its cursor) and `sa_durum` (nothing new, full, busy or not hosting); none of them carries the group key. Data goes over the file transfer: a member uploads `aynaya-<groupID>-<random>.pack`, the group-key AES-256-GCM encryption of a header (project ID and name, uploader, time) followed by the same gzipped tar as a group packet, without deltas. The mirror stores it as received and numbers it; to a member's `sa_cek` it sends `aynadan-<groupID>-<random>.pack`, a plain header listing the packets (sequence, size, uploader, time) followed by the encrypted packets, at most 500 packets or 64 MiB per bundle. A mirror serves at most 2 members at a time and each member once every 10 seconds. |
 | Plugin P2P channel (`katalog`) | The public catalog (2.8.0 and later). Every message is a gzipped JSON of signed listings, at most 46 KiB, signed by the sending AND identity; AND limits a plugin to 30 messages a minute and DeltaX sends one every 3 seconds at most. A listing is broadcast to everyone who is on the channel; a DeltaX that has just opened asks two peers directly (`iste`) for the listings they received after a point in time, page by page (200 listings a page, 25 pages a peer). A peer answers a request only when it comes directly from the requester, and at most once every 20 seconds per peer. Older DeltaX versions don't join the channel. Cloning (2.9.0 and later): a `klon` request goes directly to one peer (the owner or a mirror) with the repository, the sequence number of the listing the requester knows and the tips it already has (at most 64); the peer either answers with a `klon_yanit` (busy, doesn't serve it, outdated copy) or sends the repository over the file transfer as `projeacik-<repository>-<request ID>.pack`: the same gzipped tar of objects as a group packet, carrying only what the requester lacks, not encrypted (the repository is public), whose first entry is the owner's signed listing and the request ID. A peer serves at most 2 clones at a time, queues up to 8 and accepts one request per peer every 30 seconds. |
+| Own devices (2.16.0) | AND's own-devices channel (`and-cihaz-v1`, plugin API 6): only between devices that proved they hold the same identity, end-to-end encrypted. On the channel `deltax-cihaz` a device sends a summary (`ozet`: its groups with a content hash, change and join times, the groups it left, every project's branch tips, members' tips and the hashes of its event and tag sets, at most 40 KiB a message); the other side asks (`iste`) for what it lacks. A group goes as its whole record (`grup`, with the group key; as a file `dxg-<groupID>.json` when it doesn't fit a message), a project as a file `dxc-<groupID>-<projectID>-<time>.pack`: the same gzipped tar as a group packet (with deltas), encrypted with the group key, carrying all branches, members' tips, tags and, when they differ, all events — without the history the asker already has — and the project's record (branches, active branch, members' tips, tips sent to members). A device sends its summary when it has changed, when another device appears, when the other side doesn't know its latest summary and every 5 minutes; summaries and packets leave in order, so an older state never arrives after a newer one. |
 
 ### Security model
 
@@ -766,6 +790,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 - **Catalog limits.** A listing is at most 8 KiB; names, descriptions and topics are checked for length and may not contain control characters, line separators or invisible formatting characters (bidirectional overrides, zero-width spaces, BOM), so a name can't imitate another or be shown reversed. The catalog keeps at most 20,000 listings and at most 100 repositories, 2,000 stars and 200 mirrors per author; your own listings are never evicted. Hidden authors' listings are neither stored nor relayed.
 - **Making a project public is restricted.** Only the group's founder or an admin can publish or hide a project, and only the identity that published it can update or hide its listing; this is checked where the listing is signed, not only in the interface.
 - **Verified clones.** A clone packet is accepted only from the peer it was requested from, only while that request is pending and only up to 4 GiB; any other `projeacik-` file is rejected without asking. Its first entry must be the owner's signed listing of the requested repository together with the request ID, and the listing's signature, owner and sequence number (never older than the one already known) are checked before any object is written. Every object is checked against its hash, only commits, trees and files are accepted, the unpacked size is capped, and the listing's branch and tag tips must arrive complete with their whole history. Paths in the trees may not contain `..`, `.git`, `:`, backslashes, empty parts or control characters, so a repository can't write outside its folder. If any check fails, a new clone is removed entirely and an update changes no branch.
+- **Own devices only.** Device sync runs only on AND's own-devices channel, which connects only devices that proved they hold the same identity's private key and encrypts end to end; a group's key leaves the device only there. What arrives is still checked: IDs, branch names and hashes are validated, objects are checked against their names, a branch is only fast-forwarded (never rewritten) and only if the group's signing rule and branch protection allow it, and a working folder with uncommitted changes in the affected files is never overwritten.
 - **Mirrors can't change a repository.** A mirror only passes on the owner's signed listing and the objects it names; its own mirror listing is signed by the mirror and only says that it serves the repository.
 
 ### Persistence
@@ -775,7 +800,7 @@ All data is stored locally under `AND_DATA_DIR/DeltaX/` — nothing is sent to a
 ```
 DeltaX/
   gruplar/<groupID>.json
-  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips, pull request tips and issue events pushed to members, path of the linked working folder; for a clone, its source and mirror state)
+  projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips, pull request tips and issue events pushed to members, path of the linked working folder; for a clone, its source and mirror state; each of your other devices' branch tips at the last sync)
   projeler/<projectID>/GORULEN.json    (when you last saw each issue, pull request and release; for the "new" marks)
   projeler/<projectID>/OLAYLAR.json    (hashes of the issue, pull request and release events, in the order they arrived; the events themselves are in the object store)
   projeler/<projectID>/kontrol_guveni.json (SHA-256 of the checks.json contents you approved to run on this computer)
@@ -794,6 +819,8 @@ DeltaX/
   sifreli_ayna/baglantilar.json        (your state with each group's encrypted mirrors: cursor, generation, last sync, pushes waiting for them)
   sifreli_ayna/gelen_istekler.json     (requests to host a group that wait for your answer; dropped after 7 days)
   sifreli_ayna/barindirilan/<groupID>/ (as a mirror: durum.json with the group's members, admins, generation and packet index, and the encrypted packets <n>.pack)
+  cihazlar.json                        (your other devices with the same account: name, platform, last sync)
+  silinen_gruplar.json                 (groups you left or closed and when, for 180 days, so another device doesn't bring them back)
 ```
 
 DeltaX reads group messages from AND's DM history and writes how far it has processed them to
@@ -815,6 +842,7 @@ are received.
 - **Symbolic links and file permissions are not stored.** Symbolic links are not tracked; the executable bit (`chmod +x`) is not recorded.
 - **No folders or checks on the phone.** See On the phone.
 - **Cloning needs a peer that is online.** A public repository can be cloned or updated only while its owner or one of its mirrors is online on AND's network. The catalog only reaches DeltaX instances that are online; listings published while you were away arrive when your DeltaX asks its peers. A clone takes the repository's commits, branches and tags; its issues, pull requests and releases stay in the owner's group.
+- **Own devices sync on the same network.** AND finds your other devices on the local network; devices on different networks don't sync with each other (each still gets members' pushes). DeltaX has to be running on both (AND's background scheduler keeps it running on the desktop). Commits are synced, uncommitted work in a working folder isn't. If a group is changed on two devices at the same time, the later change wins.
 
 ---
 
@@ -824,7 +852,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.15.0",
+  "version":     "2.16.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p", "background"],
@@ -882,6 +910,8 @@ calls `eklenti.Main()`, so AND's mobile app can build the same package into its 
 | `kontrol_surec_unix.go`, `kontrol_surec_windows.go`, `kontrol_surec_diger.go` | Starting a check through the system shell and stopping it with all its child processes (a process group on Unix, `taskkill /T` on Windows) |
 | `sifreli_ayna.go` | Encrypted mirror: control messages, the encrypted packet and bundle formats, the mirror's storage and quota, incoming requests, preparing an upload and applying a bundle with all its checks |
 | `sifreli_ayna_ag.go` | Encrypted mirror in the model: handling control messages, uploads and pulls, serving members, file consent, the periodic sync and the background scheduler |
+| `cihaz_esitle.go` | Own-device sync: the summary, request and group messages, packets with the project's record, applying a record (fast-forward, divergence as a remote tip, new and deleted branches), group change and join times, left groups, the device registry |
+| `cihaz_ag.go` | Own-device sync in the model: the device list and summary tick, polling, the reply rule, reflecting changes on screen, the My devices card and the terminal line |
 | `sifreli_ayna_ekran.go` | Encrypted mirror screens: the group's mirrors and adding one, hosting on the main menu, the desktop sections and dialog |
 | `kontrol_ekran.go` | Checks in the interface: `c` and the confirmation in the terminal, the card, button and dialog on the desktop, publishing the result |
 | `cli_kontrol.go` | `deltax kontrol` and `deltax istek kontrol` |
@@ -918,6 +948,7 @@ calls `eklenti.Main()`, so AND's mobile app can build the same package into its 
 
 | Version | Change |
 |-------|------------|
+| 2.16.0 | Your own devices: devices with the same account on the same network keep groups, projects, branches, tags, issues, pull requests and releases in step by themselves (AND's own-devices channel, plugin API 6); diverged branches appear in Remote Branches as the device's tip. A My devices card with Sync now on the home screen, a Devices line and **e** in the terminal. A group remembers when it last changed and when you joined it; a left group is remembered for 180 days |
 | 2.15.0 | The rich page on the phone: compact header, always-unified diffs, wrapped code lines, finger-sized buttons and rows, the selected tab always in view, 16 px text fields (no iOS zoom). Fixed a doubled ✓ in a commit's signature line. A preview server for the page (`onizleme_test.go`) |
 | 2.14.0 | On the phone: AND's Android and iOS apps run DeltaX in their own process (the code moved to the `eklenti` package; `eklenti.New`). There, projects live in DeltaX's own folder, folder actions, exporting and checks are off, and the rich page is written to AND's data folder. DeltaX's translations no longer go into AND's shared catalog (own dictionary, `internal/dil`) |
 | 2.13.0 | Encrypted mirror: an always-on DeltaX keeps a group's packets encrypted with the group key, without ever getting the key, and hands them to members who come online later. The founder or an admin adds one by Peer ID (`a` › `n` in the group panel), its owner accepts on Main menu › **Encrypted mirror**; pushing to everyone also leaves the change there, and members sync with it every 5 minutes, when AND's background scheduler wakes DeltaX (new `background` permission) or with `e` |

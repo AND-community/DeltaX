@@ -127,7 +127,11 @@ func gelenEtiketleriAl(dataDir string, p *Proje, gelen map[string]Etiket) int {
 // paylasildiMi, kaydın bir grup üyesine ulaştığı biliniyor mu: bir üyeden
 // gelen ya da bir üyeye gönderilen herhangi bir uç onu içeriyorsa evet.
 func paylasildiMi(dataDir string, p Proje, hash string) bool {
-	for _, uclar := range []map[string]string{p.Uzaklar, p.Gonderilen} {
+	kumeler := []map[string]string{p.Uzaklar, p.Gonderilen}
+	for _, uclar := range p.CihazUclari {
+		kumeler = append(kumeler, uclar) // öbür kendi cihazlara geçmiş uçlar
+	}
+	for _, uclar := range kumeler {
 		for _, uc := range uclar {
 			if uc == hash || atalariTopla(dataDir, p.ID, uc)[hash] {
 				return true
