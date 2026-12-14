@@ -67,6 +67,12 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyAcikDepo(msg)
 	case ekKlon:
 		return m.keyKlon(msg)
+	case ekSifreliAynalar:
+		return m.keySifreliAynalar(msg)
+	case ekAynaEkle:
+		return m.keyAynaEkle(msg)
+	case ekAynaBarindir:
+		return m.keyAynaBarindir(msg)
 	case ekDiff:
 		return m.keyDiff(msg)
 	case ekGonderSecim:
@@ -158,6 +164,7 @@ func (m model) anaMenuSecenekleri() []string {
 		davetler,
 		dil.T("Keşfet"),
 		dil.T("Kimlik Bilgileri"),
+		dil.T("Şifreli ayna"),
 		dil.T("Çıkış"),
 	}
 }
@@ -194,6 +201,8 @@ func (m model) keyAnaMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case 4:
 			m.ekran = ekKimlik
 		case 5:
+			return m.barindirmayiAc(), nil
+		case 6:
 			return m, tea.Quit
 		}
 	}
@@ -356,6 +365,8 @@ func (m model) keyGrupPaneli(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "s", "S":
 		mm, cmd := m.imzaKuraliniCevir()
 		return mm, cmd
+	case "a", "A":
+		return m.aynalariAc(), nil
 	case "x", "X":
 		m.notice = ""
 		m.onayTip = onayGrupCikKapat
@@ -1151,7 +1162,7 @@ func (m model) keyGonderSecim(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.pushIdx++
 		}
 	case "a", "A":
-		if len(m.uyelerHar) == 0 || m.pending {
+		if m.pending || (len(m.uyelerHar) == 0 && len(m.aktifGrup.Aynalar) == 0) {
 			return m, nil
 		}
 		var cmds []tea.Cmd
@@ -1162,13 +1173,23 @@ func (m model) keyGonderSecim(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			bilinen := m.aktifProje.Uzaklar[u.PeerID+"/"+m.aktifProje.AktifDal]
 			cmds = append(cmds, pushCmd(m.client, m.dataDir, *m.aktifGrup, *m.aktifProje, u, bilinen))
 		}
+		// Gönderim grubun şifreli aynalarına da bırakılır: o an açık
+		// olmayan üyeler açılınca oradan alır.
+		aynaSayisi, aynaCmds := m.aynalaraGonder(*m.aktifGrup, *m.aktifProje, simdi())
 		if len(cmds) == 0 {
-			m.notice, m.isErr = dil.T("Çevrimiçi üye yok."), true
-			return m, nil
+			switch {
+			case aynaSayisi == 0:
+				m.notice, m.isErr = dil.T("Çevrimiçi üye yok."), true
+			case len(aynaCmds) == 0:
+				m.notice, m.isErr = dil.T("Çevrimiçi üye yok ve şifreli ayna şu an erişilemiyor: ayna bağlanınca bırakılacak."), false
+			default:
+				m.notice, m.isErr = dil.T("Çevrimiçi üye yok; değişiklikler şifreli aynaya bırakılıyor."), false
+			}
+			return m, tea.Batch(aynaCmds...)
 		}
 		m.pending = true
 		m.notice, m.isErr = dil.T("Çevrimiçi üyelere gönderiliyor…"), false
-		return m, tea.Batch(append(cmds, m.spinner.Tick)...)
+		return m, tea.Batch(append(append(cmds, aynaCmds...), m.spinner.Tick)...)
 	case "enter":
 		if len(m.uyelerHar) == 0 || m.pending {
 			return m, nil
@@ -1330,6 +1351,8 @@ func (m model) keyOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.pending = false
 			m.ekran = ekIstek
 			return m.kontrolOnaylandi()
+		case onayAynaKaldir, onayAynaSifirla, onayBarindirmaBirak:
+			return m.saOnaylandi()
 		case onayBirlesmeIptal:
 			m.ekran = ekDurum
 			return m, pendingCmd(m, birlesmeIptalCmd(m.dataDir, m.aktifProje.ID))

@@ -79,6 +79,9 @@ func (m model) projeDiyalogu() *arayuz.Diyalog {
 		govde := arayuz.Yigin(
 			arayuz.Metin(dil.T("Yeni kayıtlarını seçtiğin üyeye grup anahtarıyla şifreli bir paket olarak gönderir. Üyenin çevrimiçi olması gerekir."), arayuz.Soluk),
 			m.uyeSecimListesi("gonderHedefleri"))
+		if m.aktifGrup != nil && len(m.aktifGrup.Aynalar) > 0 {
+			govde = arayuz.Yigin(govde, arayuz.Metin(dil.T("Herkese gönderim grubun şifreli aynasına da bırakılır: çevrimdışı üyeler açılınca oradan alır."), arayuz.Soluk, arayuz.IleBoyut("kucuk")))
+		}
 		return &arayuz.Diyalog{ID: "gonderD", Baslik: dil.T("Gönder"), Govde: &govde, Dugmeler: []arayuz.Oge{vazgecDugmesi(),
 			arayuz.Dugme("herkeseGonder", dil.T("Çevrimiçi herkese gönder"), arayuz.Birincil, arayuz.DevreDisiIse(m.pending))}}
 	case ekPullIste:

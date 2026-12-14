@@ -1,10 +1,11 @@
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.12.0",
+  "version":     "2.13.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
-  "permissions": ["dm", "file", "sign", "p2p"],
+  "permissions": ["dm", "file", "sign", "p2p", "background"],
+  "schedule_seconds": 300,
   "category":    "development",
   "ui":          1,
   "web_ui":      "index.html",

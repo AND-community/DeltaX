@@ -14,6 +14,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -105,6 +106,13 @@ type Grup struct {
 	ImzaZorunlu bool `json:"imza_zorunlu,omitempty"`
 	// DalKurallari, projelerin korunan dallarıdır (bkz. dal_koruma.go).
 	DalKurallari []DalKurali `json:"dal_kurallari,omitempty"`
+	// Aynalar, grubun şifreli aynalarıdır: grup anahtarını bilmeden şifreli
+	// paketleri saklayan düğümler (bkz. sifreli_ayna.go).
+	Aynalar []Uye `json:"aynalar,omitempty"`
+}
+
+func (g *Grup) aynaMi(peerID string) bool {
+	return peerID != "" && slices.ContainsFunc(g.Aynalar, func(u Uye) bool { return u.PeerID == peerID })
 }
 
 func (g *Grup) benKurucuMuyum(kendiPeerID string) bool { return g.KurucuPeer == kendiPeerID }
@@ -278,6 +286,10 @@ type Proje struct {
 	// Kaynak, proje bir açık depodan klonlandıysa o depodur (yalnızca
 	// klonlayanın makinesinde; bkz. acik_klon.go).
 	Kaynak *KaynakDepo `json:"kaynak,omitempty"`
+	// AynaZamanlari, şifreli aynadan alınan uçların ("peerID/dal")
+	// yükleyenin beyan ettiği zamanıdır: ayna eski bir paketi yeniden
+	// sunarsa uç geri gitmez.
+	AynaZamanlari map[string]time.Time `json:"ayna_zamanlari,omitempty"`
 }
 
 // calismaDizini, projenin çalışma klasörüdür.

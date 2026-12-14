@@ -73,6 +73,8 @@ type katalogMesaji struct {
 	// acik_klon.go).
 	Klon  *klonIstegi `json:"klon,omitempty"`
 	Yanit *klonYaniti `json:"yanit,omitempty"`
+	// SA, şifreli ayna denetim iletisidir (sa_* türleri; bkz. sifreli_ayna.go).
+	SA *sAynaMesaji `json:"sa,omitempty"`
 }
 
 func katalogMesajiKodla(m katalogMesaji) []byte {
@@ -316,8 +318,19 @@ func (m model) katalogPollGeldi(msg katalogPollMsg) (tea.Model, tea.Cmd) {
 	}
 	simdi := simdi()
 	yeni := 0
+	var cmds []tea.Cmd
 	for _, p := range msg.msgs {
-		yeni += m.katalogIletisiIsle(p, simdi)
+		km, gonderen, ok := m.katalogIletisiCoz(p)
+		if !ok {
+			continue
+		}
+		if sAynaTuruMu(km.T) {
+			var cmd tea.Cmd
+			m, cmd = m.sAynaIletisiIsle(km, gonderen, p.FromName, p.Direct, simdi)
+			cmds = append(cmds, cmd)
+			continue
+		}
+		yeni += m.katalogCozulmusIsle(p, km, gonderen, simdi)
 	}
 	m.katAg.yenilendi += yeni
 	bekle := katalogPollAraligi
@@ -325,24 +338,40 @@ func (m model) katalogPollGeldi(msg katalogPollMsg) (tea.Model, tea.Cmd) {
 		bekle = 0
 	}
 	m, klonCmds := m.klonlariIlerlet()
-	return m, tea.Batch(append(klonCmds, katalogPollCmd(m.client, m.katAg.imlec, bekle), m.katalogKuyrukCmd())...)
+	cmds = append(cmds, klonCmds...)
+	return m, tea.Batch(append(cmds, katalogPollCmd(m.client, m.katAg.imlec, bekle), m.katalogKuyrukCmd())...)
+}
+
+// katalogIletisiCoz, katalog kanalındaki bir iletiyi çözer; gönderen,
+// AND'ın imzaladığı anahtardan çıkan Peer ID'dir (kendi iletilerimiz sayılmaz).
+func (m model) katalogIletisiCoz(p pluginapi.AppP2PMessage) (katalogMesaji, string, bool) {
+	if p.Channel != katalogKanali {
+		return katalogMesaji{}, "", false
+	}
+	gonderen, ok := peerIDAnahtardan(p.FromKey)
+	if !ok || gonderen == m.identity.PeerID {
+		return katalogMesaji{}, "", false
+	}
+	km, err := katalogMesajiCoz(p.Veri())
+	if err != nil {
+		return katalogMesaji{}, "", false
+	}
+	return km, gonderen, true
 }
 
 // katalogIletisiIsle, bir P2P iletisini işler; kataloğa eklenen kayıt
 // sayısını döner.
 func (m model) katalogIletisiIsle(p pluginapi.AppP2PMessage, simdi time.Time) int {
+	km, gonderen, ok := m.katalogIletisiCoz(p)
+	if !ok {
+		return 0
+	}
+	return m.katalogCozulmusIsle(p, km, gonderen, simdi)
+}
+
+// katalogCozulmusIsle, çözülmüş bir katalog iletisini işler.
+func (m model) katalogCozulmusIsle(p pluginapi.AppP2PMessage, km katalogMesaji, gonderen string, simdi time.Time) int {
 	a := m.katAg
-	if p.Channel != katalogKanali {
-		return 0
-	}
-	gonderen, ok := peerIDAnahtardan(p.FromKey)
-	if !ok || gonderen == m.identity.PeerID {
-		return 0
-	}
-	km, err := katalogMesajiCoz(p.Veri())
-	if err != nil {
-		return 0
-	}
 	switch km.T {
 	case katalogMsgKayitlar:
 		if len(a.esler) < katalogEsSiniri || !a.esler[gonderen].IsZero() {
@@ -442,6 +471,7 @@ func (m model) katalogTik(katalogTikMsg) (tea.Model, tea.Cmd) {
 	if cmd := m.acikDepolariDenetleCmd(); cmd != nil {
 		cmds = append(cmds, cmd)
 	}
+	cmds = append(cmds, m.sAynaTik(simdi, false)...)
 	cmds = append(cmds, m.katalogKuyrukCmd())
 	return m, tea.Batch(cmds...)
 }

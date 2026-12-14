@@ -78,6 +78,9 @@ const (
 	ekKesfetDepo
 	ekAcikDepo
 	ekKlon
+	ekSifreliAynalar
+	ekAynaEkle
+	ekAynaBarindir
 )
 
 // kisayol, ? yardım kutusunda gösterilen tek bir klavye kısayolunu tanımlar.
@@ -104,6 +107,9 @@ const (
 	onayAcikYayinla       // projeyi herkese aç (m.acik.taslak)
 	onayAcikGizle         // projenin yayınını kaldır
 	onayKontrol           // isteğin checks.json komutlarını onayla ve çalıştır (m.kontrol.bekleyen)
+	onayAynaKaldir        // şifreli aynayı gruptan çıkar (m.sa.secili)
+	onayAynaSifirla       // şifreli aynanın sakladıklarını sil (m.sa.secili)
+	onayBarindirmaBirak   // bu düğümün barındırdığı grubu bırak (m.sa.secili)
 )
 
 // bekleyenDavet, kabul edilmemiş bir grup davetidir. store.go'daki
@@ -300,6 +306,8 @@ type model struct {
 	// katalog.go, katalog_ag.go). Testlerin kurduğu modellerde nil olabilir.
 	kat   *katalog
 	katAg *katalogAgi
+	// sa, şifreli aynanın durumudur (bkz. sifreli_ayna_ag.go).
+	sa *sAyna
 	// kontrol, isteklerin kontrollerinin (yerel CI) çalışma durumu (bkz.
 	// kontrol_ekran.go). Testlerin kurduğu modellerde nil olabilir.
 	kontrol *kontrolEkrani
@@ -566,6 +574,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		arama:              yeniAramaDurumu(),
 		kat:                katalogAc(dataDir, id.PeerID),
 		katAg:              yeniKatalogAgi(),
+		sa:                 yeniSAyna(dataDir, time.Now()),
 		kontrol:            &kontrolEkrani{},
 		kesfet:             yeniKesfetDurumu(),
 		acik:               yeniAcikFormu(),
@@ -640,6 +649,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 			if m.aktifGrup.benKurucuMuyum(m.identity.PeerID) {
 				ks = append(ks, kisayol{"y", dil.T("yönetici ata/kaldır")})
 			}
+			ks = append(ks, kisayol{"a", dil.T("şifreli aynalar")})
 			if m.aktifGrup.yetkiliMi(m.identity.PeerID) {
 				ks = append(ks, kisayol{"s", dil.T("imza kuralını aç ya da kapat")})
 				ks = append(ks, kisayol{"x", dil.T("grubu kapat")})
@@ -954,6 +964,9 @@ func kabulCmd(c istemci, dataDir string, davet bekleyenDavet, kendi Uye, kabul b
 		if davet.Payload.DalKurallari != nil {
 			g.DalKurallari = dalKurallariniTemizle(*davet.Payload.DalKurallari)
 		}
+		if davet.Payload.Aynalar != nil {
+			g.Aynalar = saUyeleriTemizle(*davet.Payload.Aynalar)
+		}
 		g.uyeEkleGuncelle(kendi)
 		if err := grupKaydet(dataDir, g); err != nil {
 			return kabulSonucu{err: err}
@@ -965,6 +978,14 @@ func kabulCmd(c istemci, dataDir string, davet bekleyenDavet, kendi Uye, kabul b
 
 func rosterYayinCmd(c istemci, g Grup, kendi Uye) tea.Cmd {
 	return func() tea.Msg {
+		// Aynalar da güncel üye listesini alır: çıkarılan üye artık
+		// aynadan alamaz.
+		if g.yetkiliMi(kendi.PeerID) {
+			veri := saIletisi(saUyeler, saUyelerMesaji(g))
+			for _, a := range g.Aynalar {
+				_ = c.P2PSend(a.PeerID, katalogKanali, veri)
+			}
+		}
 		if hatalar := uyeGuncellemesiYayinla(c, g, kendi); len(hatalar) > 0 {
 			return basitSonuc{islem: "roster", err: fmt.Errorf(dil.T("%d üyeye ulaşılamadı"), len(hatalar))}
 		}
@@ -1245,6 +1266,10 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 			}
 			if dp.DalKurallari != nil {
 				g.DalKurallari = dalKurallariniTemizle(*dp.DalKurallari)
+			}
+			if dp.Aynalar != nil {
+				m.aynalarDegisti(g, saUyeleriTemizle(*dp.Aynalar))
+				g.Aynalar = saUyeleriTemizle(*dp.Aynalar)
 			}
 			_ = grupKaydet(m.dataDir, g)
 			if m.aktifGrup != nil && m.aktifGrup.ID == g.ID {

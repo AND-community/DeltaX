@@ -153,6 +153,12 @@ func (m model) govde(w int) (string, []ui.Hint) {
 		return m.viewAcikDepo(w)
 	case ekKlon:
 		return m.viewKlon(w)
+	case ekSifreliAynalar:
+		return m.viewSifreliAynalar(w)
+	case ekAynaEkle:
+		return m.viewAynaEkle(w)
+	case ekAynaBarindir:
+		return m.viewAynaBarindir(w)
 	case ekDiff:
 		return m.viewDiff()
 	case ekGonderSecim:
@@ -227,6 +233,9 @@ var ekranAdlari = map[ekran][]string{
 	ekKesfet:          {dil.K("Keşfet")},
 	ekAcikDepo:        {dil.K("Görünürlük")},
 	ekKlon:            {dil.K("Keşfet"), dil.K("Klonla")},
+	ekSifreliAynalar:  {dil.K("Şifreli aynalar")},
+	ekAynaEkle:        {dil.K("Şifreli aynalar"), dil.K("Ayna ekle")},
+	ekAynaBarindir:    {dil.K("Şifreli ayna")},
 }
 
 // projeEkraniMi, ekranın bir projenin içinde olup olmadığıdır.
@@ -243,7 +252,7 @@ func projeEkraniMi(e ekran) bool {
 
 func grupEkraniMi(e ekran) bool {
 	switch e {
-	case ekGrupPaneli, ekUyeDavet, ekProjeOlustur, ekYoneticiSecim:
+	case ekGrupPaneli, ekUyeDavet, ekProjeOlustur, ekYoneticiSecim, ekSifreliAynalar, ekAynaEkle:
 		return true
 	}
 	return false
@@ -491,6 +500,7 @@ func (m model) anaMenuSatirlari() [][2]string {
 		{dil.T("Davetler"), davet},
 		{dil.T("Keşfet"), kesfet},
 		{dil.T("Kimlik Bilgileri"), dil.T("Peer ID'ni paylaş")},
+		{dil.T("Şifreli ayna"), m.barindirmaOzeti()},
 		{dil.T("Çıkış"), ""},
 	}
 }
@@ -654,12 +664,18 @@ func (m model) viewGrupPaneli(w int) (string, []ui.Hint) {
 	if g.benKurucuMuyum(m.identity.PeerID) {
 		ipuclari = append(ipuclari, ui.H("y", dil.T("yöneticiler")))
 	}
+	ipuclari = append(ipuclari, ui.H("a", dil.T("aynalar")))
 	if g.yetkiliMi(m.identity.PeerID) {
 		ipuclari = append(ipuclari, ui.H("x", dil.T("grubu kapat")))
 	} else {
 		ipuclari = append(ipuclari, ui.H("x", dil.T("gruptan çık")))
 	}
 	ipuclari = append(ipuclari, ui.H("r", dil.T("yenile")), ui.H("esc", dil.T("geri")))
+	aynaW := w
+	if sagW > 0 {
+		aynaW = sagW
+	}
+	sag.WriteString(m.saGrupSatirlari(aynaW))
 
 	if sagW == 0 {
 		return sol.String() + "\n" + sag.String(), ipuclari
@@ -1026,8 +1042,15 @@ func (m model) viewYeniDal() (string, []ui.Hint) {
 func (m model) viewUyeSecimi(w, secili int, aciklama string, ipuclari ...ui.Hint) (string, []ui.Hint) {
 	var b strings.Builder
 	b.WriteString(ui.S.Muted.Render(ui.Wrap(aciklama, ui.Measure(w))) + "\n\n")
+	aynali := m.ekran == ekGonderSecim && m.aktifGrup != nil && len(m.aktifGrup.Aynalar) > 0
+	if aynali {
+		b.WriteString(ui.S.Muted.Render(ui.Wrap(dil.T("Herkese gönderim grubun şifreli aynasına da bırakılır: çevrimdışı üyeler açılınca oradan alır."), ui.Measure(w))) + "\n\n")
+	}
 	if len(m.uyelerHar) == 0 {
 		b.WriteString(ui.S.Muted.Render(dil.T("Grupta başka üye yok. Grup panelinde i ile üye davet edebilirsin.")) + "\n")
+		if aynali {
+			return b.String(), []ui.Hint{ui.H("a", dil.T("aynaya bırak")), ui.H("esc", dil.T("geri"))}
+		}
 		return b.String(), []ui.Hint{ui.H("esc", dil.T("geri"))}
 	}
 	var adlar []string
@@ -1139,8 +1162,10 @@ func boyutYaz(n int64) string {
 		return fmt.Sprintf("%d B", n)
 	case n < 1024*1024:
 		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	case n < 1024*1024*1024:
+		return fmt.Sprintf("%.1f MB", float64(n)/1024/1024)
 	}
-	return fmt.Sprintf("%.1f MB", float64(n)/1024/1024)
+	return fmt.Sprintf("%.1f GB", float64(n)/1024/1024/1024)
 }
 
 // onayMetni, yıkıcı işlemin onayının başlığı ve satırlarıdır (m.onayTip);
@@ -1148,6 +1173,8 @@ func boyutYaz(n int64) string {
 // gösterir. Gösterilecek bir şey yoksa başlık boştur.
 func (m model) onayMetni() (baslik string, satirlar []string) {
 	switch m.onayTip {
+	case onayAynaKaldir, onayAynaSifirla, onayBarindirmaBirak:
+		return m.saOnayMetni()
 	case onayGrupCikKapat:
 		if m.aktifGrup == nil {
 			return "", nil

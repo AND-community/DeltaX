@@ -91,6 +91,9 @@ type davetPayload struct {
 	// DalKurallari, grubun dal korumalarıdır; eski sürümler göndermez (nil:
 	// alıcı bildiğini korur). Kural yoksa boş liste gider.
 	DalKurallari *[]DalKurali `json:"dal_kurallari,omitempty"`
+	// Aynalar, grubun şifreli aynalarıdır; eski sürümler göndermez (nil:
+	// alıcı bildiğini korur). Ayna yoksa boş liste gider.
+	Aynalar *[]Uye `json:"aynalar,omitempty"`
 }
 
 type davetYanitPayload struct {
@@ -163,7 +166,18 @@ func davetPayloadOlustur(g Grup, gonderen Uye) davetPayload {
 		Gonderen:     gonderen,
 		ImzaZorunlu:  &g.ImzaZorunlu,
 		DalKurallari: dalKurallariYukunu(g),
+		Aynalar:      aynalarYukunu(g),
 	}
+}
+
+// aynalarYukunu, grubun aynalarını üye listesi iletisine koyar: liste boş
+// olsa da gider, böylece son aynanın kaldırılması da yayılır.
+func aynalarYukunu(g Grup) *[]Uye {
+	aynalar := saUyeleriTemizle(g.Aynalar)
+	if aynalar == nil {
+		aynalar = []Uye{}
+	}
+	return &aynalar
 }
 
 // davetGonder, kendi (kurucu ya da bir yönetici) adına hedefPeer'a davet

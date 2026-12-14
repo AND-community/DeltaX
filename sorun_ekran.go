@@ -335,11 +335,13 @@ func (m model) olaylariYayCmd() tea.Cmd {
 			hedefler = append(hedefler, u)
 		}
 	}
+	// Olaylar grubun şifreli aynalarına da bırakılır.
+	aynaCmds := m.olaylariAynalaraBirak()
 	if len(hedefler) == 0 {
-		return nil
+		return tea.Batch(aynaCmds...)
 	}
 	c, dataDir, g, projeID := m.client, m.dataDir, *m.aktifGrup, m.aktifProje.ID
-	return func() tea.Msg {
+	return tea.Batch(append(aynaCmds, func() tea.Msg {
 		var r olayYayimSonucu
 		for _, u := range hedefler {
 			p, err := projeOku(dataDir, projeID)
@@ -351,7 +353,7 @@ func (m model) olaylariYayCmd() tea.Cmd {
 			}
 		}
 		return r
-	}
+	})...)
 }
 
 func (m model) olaylarYayildi(msg olayYayimSonucu) (tea.Model, tea.Cmd) {

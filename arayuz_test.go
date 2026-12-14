@@ -157,7 +157,7 @@ func TestArayuz_GecerliEkran(t *testing.T) {
 	arayuztest.Denetle(t, s.Ekran())
 	s.Ac("gruplar", id)
 	arayuztest.Denetle(t, s.Ekran())
-	for _, d := range []string{"yeniProje", "uyeDavet", "yoneticiAta", "gruptanCik"} {
+	for _, d := range []string{"yeniProje", "uyeDavet", "yoneticiAta", "gruptanCik", "aynaEkle"} {
 		s.Tikla(d)
 		if s.Ekran().Diyalog == nil {
 			t.Errorf("%s diyalog açmadı", d)

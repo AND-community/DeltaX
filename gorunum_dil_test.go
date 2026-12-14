@@ -16,7 +16,7 @@ import (
 // (üye, grup ve kayıt adları) özel addır.
 func TestGorunum_HerDilde(t *testing.T) {
 	denetci := diltest.YeniDenetci(t,
-		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Proje Ekibi"}, append(append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...), kesfetOrnekIcerigi...)...),
+		append([]string{"ayşe", "kurucu", "İlk sürüm", "Başlık güncellendi", "Merhaba dünya", "Proje Ekibi"}, append(append(append(sorunOrnekIcerigi, istekOrnekIcerigi...), surumOrnekIcerigi...), append(kesfetOrnekIcerigi, aynaOrnekIcerigi...)...)...),
 		diltest.Oku(t, "ceviri.json", ceviriVerisi))
 	diltest.HerDilde(t, func(kod string) {
 		for _, boyut := range [][2]int{{80, 24}, {140, 40}} {
@@ -145,6 +145,7 @@ func TestGorunum_HerDilde(t *testing.T) {
 				"klon-acik-kapali":     bas(t, ucsuzKlon, "y"),
 			}
 			maps.Copy(ekranlar, kontrol)
+			maps.Copy(ekranlar, ornekAynaEkranlari(t, boyut[0], boyut[1]))
 			dokum := os.Getenv("DELTAX_EKRAN_DOKUM")
 			for ad, e := range ekranlar {
 				metin := ekranMetni(t, e)

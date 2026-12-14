@@ -61,7 +61,7 @@ show as much as fits on the screen ("↑ 3 more"). The colours come from the the
 | `enter` | Select |
 | `q`/`esc` | Quit |
 
-Options: **My groups**, **Create New Group**, **Invitations**, **Explore** (public repositories, see Public repositories and Explore), **Identity Details**, **Quit**.
+Options: **My groups**, **Create New Group**, **Invitations**, **Explore** (public repositories, see Public repositories and Explore), **Identity Details**, **Encrypted mirror** (hosting other groups' encrypted packets, see Encrypted mirror), **Quit**.
 On a wide terminal a summary sits on the right: the number of groups, your group mates who are
 online, pending invitations and the **latest commits** across all projects.
 
@@ -95,6 +95,23 @@ Press `x` in the group panel, then confirm with `y`:
 
 In both cases **your project files stay on disk** — no local work is deleted, only the group/roster
 itself is removed. `n` cancels.
+
+### Encrypted mirror
+
+A push needs both sides online: a member who is offline when you push gets the change only when you
+are both online again. An **encrypted mirror** fills that gap. It is an always-on DeltaX (your own
+server, a friend's computer) that keeps the group's encrypted packets and hands them to members who
+come online later. It never gets the group key, so it can't read anything it stores.
+
+- **Adding a mirror (founder or admin):** press `a` in the group panel (**Encrypted mirrors**), then `n`, and enter the Peer ID of the always-on node; AND nodes connected right now are suggested. On the desktop: **Add mirror** in the group view's Encrypted mirrors section. The node's owner sees the request under Main menu › **Encrypted mirror** (on the desktop, on the start view) and accepts it with `y` or declines it with `n`. Once accepted, the mirror is added to the group and reaches the members with the member list. A member can't be a mirror (members already have everything), and neither can you.
+- **Leaving changes on it:** pushing to everyone (`a` on the Push screen, **Push to everyone online** on the desktop) also leaves the change on the group's mirrors, even when no member is online. If a mirror can't be reached at that moment, the change is left as soon as it connects. New issue, pull request and release events are left on the mirrors automatically.
+- **Getting changes from it:** every 5 minutes, whenever AND's background scheduler wakes DeltaX, and on demand with `e` (**Sync**), each member asks the mirror for the packets it hasn't seen yet. A received branch tip appears on the **Remote Branches** screen like any member's push; issues, pull requests and releases arrive as usual.
+- **Status and space:** the Encrypted mirrors screen shows each mirror's state (synced, offline, full, not hosting the group), the space it uses and pushes still waiting for it. A mirror keeps at most 2 GB per group. `r` (**Reset**) asks it to delete everything it stores for the group, and members automatically leave what they have again; `x` (**Remove**) takes it out of the group and asks it to delete the group's packets.
+- **Running a mirror:** Main menu › **Encrypted mirror** lists incoming requests and the groups this node hosts, with the space each uses; `x` stops hosting a group, deletes what it stores and tells the group's admins. DeltaX asks for AND's `background` permission so that the desktop AND keeps it running and wakes it every 5 minutes even when its window is closed.
+
+What a mirror can see: the group's ID and name, the members' Peer IDs and names, and each packet's
+size, time and uploader. Project names, branches, commits, files, issues and everything else stay
+inside the encrypted packets.
 
 ### Project panel
 
@@ -701,6 +718,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Small control messages — invitation, member/admin list update, push notice, pull request, leaving a group, closing a group. They travel as base64 JSON prefixed with `AND-PROJEAG/1\|` (prefix: `protokol.DeltaXOnEki`); AND doesn't count messages with this prefix as unread, and Özel Chat doesn't show them. Messages that change the group state (invitation and its answer, member list, leaving, closing) go through the outbox; the push notice and the pull request go directly, because the file transfer needs both sides to be online. Incoming messages are read from AND's DM history (see Persistence). |
 | File transfer (`/and/file/2.0.0`) | The actual data — a gzipped tar archive of commit/tree/blob objects, issue, pull request and release events and the commits they point to, named `projeag-<groupID>-<projectID>-<time>.pack`. Before sending, the archive is encrypted with the group secret using AES-256-GCM. A packet that carries only issue events has no push notice; the receiver reports it when it arrives. A packet carries only what the receiver lacks: the files of the commits it already has (the ones the new commits build on) are left out, so a push after a small change carries that change, not the whole snapshot. To a member whose DeltaX said it can read them (the `yetenekler` field of its push notice or pull request, 2.7.0 and later), a changed file over 256 bytes goes as a binary delta against its previous version at the same path — copy ranges from the old version plus the new bytes — when that is less than half the file; files over 64 MiB always go whole. Older versions don't send the field and keep getting whole files. |
+| Encrypted mirror (2.13.0) | Control messages go directly (never broadcast) on the plugin P2P channel `katalog`, as types `sa_iste` (an admin asks a node to host the group: group ID and name, founder, admins, the members' Peer IDs and names), `sa_yanit` (accepted or declined, with the mirror's generation and quota), `sa_uyeler` (the current member list), `sa_birak` (stop hosting, or stopped hosting), `sa_sifirla` (delete what is stored and start a new generation), `sa_cek` (a member asks for the packets after its cursor) and `sa_durum` (nothing new, full, busy or not hosting); none of them carries the group key. Data goes over the file transfer: a member uploads `aynaya-<groupID>-<random>.pack`, the group-key AES-256-GCM encryption of a header (project ID and name, uploader, time) followed by the same gzipped tar as a group packet, without deltas. The mirror stores it as received and numbers it; to a member's `sa_cek` it sends `aynadan-<groupID>-<random>.pack`, a plain header listing the packets (sequence, size, uploader, time) followed by the encrypted packets, at most 500 packets or 64 MiB per bundle. A mirror serves at most 2 members at a time and each member once every 10 seconds. |
 | Plugin P2P channel (`katalog`) | The public catalog (2.8.0 and later). Every message is a gzipped JSON of signed listings, at most 46 KiB, signed by the sending AND identity; AND limits a plugin to 30 messages a minute and DeltaX sends one every 3 seconds at most. A listing is broadcast to everyone who is on the channel; a DeltaX that has just opened asks two peers directly (`iste`) for the listings they received after a point in time, page by page (200 listings a page, 25 pages a peer). A peer answers a request only when it comes directly from the requester, and at most once every 20 seconds per peer. Older DeltaX versions don't join the channel. Cloning (2.9.0 and later): a `klon` request goes directly to one peer (the owner or a mirror) with the repository, the sequence number of the listing the requester knows and the tips it already has (at most 64); the peer either answers with a `klon_yanit` (busy, doesn't serve it, outdated copy) or sends the repository over the file transfer as `projeacik-<repository>-<request ID>.pack`: the same gzipped tar of objects as a group packet, carrying only what the requester lacks, not encrypted (the repository is public), whose first entry is the owner's signed listing and the request ID. A peer serves at most 2 clones at a time, queues up to 8 and accepts one request per peer every 30 seconds. |
 
 ### Security model
@@ -710,6 +728,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 - **Signed commits:** every commit is signed with its author's AND identity (see Signed commits); you can see that a commit really came from that peer and was not changed afterwards, without trusting the "Author" name in it.
 - **Signed issues and pull requests:** their events are signed the same way; closing and reopening is applied only when validly signed by the author, the founder or an admin, approving and merging only when signed by a group member, updating a pull request only when signed by its author (see Issues, Pull requests).
 - **Checks run only with consent.** A pull request's checks never start by themselves: a checks.json runs on a computer only after its commands were shown there and approved, and the approval is bound to the file's SHA-256, so a changed file asks again. Checks run in a temporary copy of the request's tip without AND's plugin key, are stopped together with all their child processes on timeout or cancel, and only each check's name, result and duration are published — never its output. A result counts only when validly signed by a group member, on a pull request that isn't merged (see Checks).
+- **Encrypted mirrors see no content.** Packets are encrypted with the group key on the member's computer; the mirror gets neither the key nor anything derived from it. It hosts a group only after its owner accepts, accepts uploads only from the group's current members (by the Peer ID verified by AND's file transfer, within the group's quota) and serves only them. Its control messages count only when sent directly, and member lists, resets and stop requests only from the group's founder or admins. A member accepts a bundle without asking, but only from a mirror of its group, only while it is waiting for one (up to 10 minutes) and only up to 4 GiB. Every packet in it is checked with the group key: the uploader written inside the encrypted packet must match the uploader the mirror recorded and be a member of the group, and a packet can't write to another group's project. A mirror can't change packets; it could only withhold them or serve an old one again, and a tip of a member's branch older than the one you already have from the mirror is ignored.
 - **Automatic file consent only from group members:** AND's file-transfer consent flow is preserved. A file with the `projeag-` prefix is accepted automatically only if the sender's Peer ID as verified by libp2p (`FileConsentReq.SenderID` — it can't be spoofed) belongs to a member of a group known locally; otherwise manual consent is requested as usual.
 - **Target check on pull requests:** when a member's pull request is answered automatically, the Peer ID given in the request is compared with the group member list known locally at that moment — so nobody can redirect data outside the group by giving a fake target Peer ID.
 - **Founder and admin verification.** Invitation/roster/close messages are accepted only if the sender's peer ID matches the already known `KurucuPeer` (founder) or `Yoneticiler` (admins) list — someone who has never been a member of the group can't take over the roster with a fake message.
@@ -744,6 +763,9 @@ DeltaX/
   dm_imleci.json                       (how far AND's DM history has been processed)
   kimlik.json                          (your name and Peer ID — the command line uses them as commit author)
   katalog.json                         (the public catalog: signed listings as received, when each arrived, hidden authors)
+  sifreli_ayna/baglantilar.json        (your state with each group's encrypted mirrors: cursor, generation, last sync, pushes waiting for them)
+  sifreli_ayna/gelen_istekler.json     (requests to host a group that wait for your answer; dropped after 7 days)
+  sifreli_ayna/barindirilan/<groupID>/ (as a mirror: durum.json with the group's members, admins, generation and packet index, and the encrypted packets <n>.pack)
 ```
 
 DeltaX reads group messages from AND's DM history and writes how far it has processed them to
@@ -756,7 +778,8 @@ are received.
 
 ## Limitations
 
-- **File transfer needs both sides to be online.** Group messages (invitation, member list, leaving, closing) are delivered to an offline recipient when they connect, and those that arrive while DeltaX is closed aren't lost; but a push packet and a pull request only work while the other side is connected at that moment.
+- **File transfer needs both sides to be online.** Group messages (invitation, member list, leaving, closing) are delivered to an offline recipient when they connect, and those that arrive while DeltaX is closed aren't lost; but a push packet and a pull request only work while the other side is connected at that moment, unless the group has an encrypted mirror (see Encrypted mirror).
+- **An encrypted mirror stores whole packets.** Packets left on a mirror carry whole files (no deltas), and a mirror keeps at most 2 GB per group; when it is full, a reset makes the members upload what they have again. AND's background scheduler only runs in the desktop AND: a mirror or member running in a terminal syncs while DeltaX is open.
 - **AND's DM history is limited.** The history keeps at most 300 machine messages (separately from people's messages); if DeltaX stays closed for a very long time, the oldest group messages may drop out. The member list converges again with the next update.
 - **The founder can't be changed or handed over.** Only an "admin" (backup founder) can be appointed — see Usage/"Appoint an admin". The founder can't "leave" a group — they can only close the group entirely.
 - **Renames are not detected.** A moved or renamed file counts as a delete plus an add in a merge; if one side moved a file and the other changed it, the change stays at the old path. In binary files a conflict covers the whole file.
@@ -772,10 +795,11 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.12.0",
+  "version":     "2.13.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
-  "permissions": ["dm", "file", "sign", "p2p"],
+  "permissions": ["dm", "file", "sign", "p2p", "background"],
+  "schedule_seconds": 300,
   "category":    "development",
   "ui":          1,
   "web_ui":      "index.html",
@@ -783,8 +807,8 @@ are received.
 }
 ```
 
-It asks for the `dm` (group messages), `file` (project packets), `sign` (signing commits with your identity) and `p2p` (the public catalog) permissions the first time it is
-opened; AND asks again for `p2p` when an older DeltaX is updated. Without `p2p`, only Explore and public repositories are off, and Explore says why. (The description in the manifest is in Turkish; AND shows it translated in the other
+It asks for the `dm` (group messages), `file` (project packets), `sign` (signing commits with your identity), `p2p` (the public catalog and encrypted mirrors) and `background` (2.13.0: the desktop AND keeps DeltaX running and wakes it every `schedule_seconds` for the encrypted mirror) permissions the first time it is
+opened; AND asks again for a new permission when an older DeltaX is updated. Without `p2p`, only Explore and public repositories are off, and Explore says why. (The description in the manifest is in Turkish; AND shows it translated in the other
 interface languages.) `ui` lets AND's desktop open DeltaX with its components; `web_ui` is the rich
 project page (see Rich project page).
 
@@ -822,6 +846,9 @@ Source code: [this repository](.)
 | `istek_yontem_ekran.go` | Choosing the merge method: the terminal screen and the desktop dialog |
 | `kontrol.go` | DeltaX Checks: reading `.deltax/checks.json`, approval per content, running the checks in a temporary copy of a commit with timeouts, the signed result event and the badge |
 | `kontrol_surec_unix.go`, `kontrol_surec_windows.go`, `kontrol_surec_diger.go` | Starting a check through the system shell and stopping it with all its child processes (a process group on Unix, `taskkill /T` on Windows) |
+| `sifreli_ayna.go` | Encrypted mirror: control messages, the encrypted packet and bundle formats, the mirror's storage and quota, incoming requests, preparing an upload and applying a bundle with all its checks |
+| `sifreli_ayna_ag.go` | Encrypted mirror in the model: handling control messages, uploads and pulls, serving members, file consent, the periodic sync and the background scheduler |
+| `sifreli_ayna_ekran.go` | Encrypted mirror screens: the group's mirrors and adding one, hosting on the main menu, the desktop sections and dialog |
 | `kontrol_ekran.go` | Checks in the interface: `c` and the confirmation in the terminal, the card, button and dialog on the desktop, publishing the result |
 | `cli_kontrol.go` | `deltax kontrol` and `deltax istek kontrol` |
 | `bakim.go` | Object compression (gc), repository verification (fsck), status cache |
@@ -855,6 +882,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.13.0 | Encrypted mirror: an always-on DeltaX keeps a group's packets encrypted with the group key, without ever getting the key, and hands them to members who come online later. The founder or an admin adds one by Peer ID (`a` › `n` in the group panel), its owner accepts on Main menu › **Encrypted mirror**; pushing to everyone also leaves the change there, and members sync with it every 5 minutes, when AND's background scheduler wakes DeltaX (new `background` permission) or with `e` |
 | 2.12.0 | Required checks: a protected branch can require passing checks (`c` in the branch protection screen, **Checks must pass before merging** in the desktop dialog); such a request is merged only when the badge on its latest commit says passed. The pull request lists show ✓/✗, and a request that changes `.deltax/checks.json` warns its reviewers |
 | 2.11.0 | DeltaX Checks: a project lists its tests and linters in `.deltax/checks.json`; `c` on a pull request (**Run checks** on the desktop, `deltax istek kontrol`) runs them on your computer in a temporary copy of the request's tip and attaches a signed ✓/✗ result, shown as a badge on the request and in the rich page's list. A checks.json runs only after you approve its commands (again when they change), the output stays on your computer, and `deltax kontrol` runs the checks in the working folder for scripts and git hooks |
 | 2.10.0 | Stars and forks: `y` in Explore (**Star** on the desktop) stars a repository with a listing signed by your AND identity, or removes the star; `f` (the **Starred** filter, `deltax katalog --yildizli`) shows only the repositories you starred. Forks are marked in the list, a fork's details lead to its source (`u`, **Open source**) and a repository's details list its forks |

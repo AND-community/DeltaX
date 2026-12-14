@@ -54,7 +54,7 @@ seçili temadan gelir.
 | `enter` | Seç |
 | `q`/`esc` | Çık |
 
-Seçenekler: **Gruplarım**, **Yeni Grup Oluştur**, **Davetler**, **Keşfet** (herkese açık depolar, bkz. Açık depolar ve Keşfet), **Kimlik Bilgileri**, **Çıkış**.
+Seçenekler: **Gruplarım**, **Yeni Grup Oluştur**, **Davetler**, **Keşfet** (herkese açık depolar, bkz. Açık depolar ve Keşfet), **Kimlik Bilgileri**, **Şifreli ayna** (başka grupların şifreli paketlerini saklama, bkz. Şifreli ayna), **Çıkış**.
 Geniş bir terminalde sağda bir özet durur: grup sayısı, çevrimiçi grup arkadaşların, bekleyen
 davetler ve bütün projelerden **son kayıtlar**.
 
@@ -84,6 +84,23 @@ Grup panelinde `x` tuşuna bas, ardından `y` ile onayla:
 - **Kurucu ya da bir yöneticiysen** → *Grubu Kapat*: tüm üyelere grup dağıtıldı bildirimi gönderilir, alıcı tarafta grup otomatik olarak kendi listelerinden kalkar; grubun yerel kaydı herkeste silinir.
 
 Her iki durumda da **proje dosyaların diskte kalır** — hiçbir yerel çalışma silinmez, yalnızca grubun/roster'ın kendisi kaldırılır. `n` ile vazgeçebilirsin.
+
+### Şifreli ayna
+
+Gönderim iki tarafın da çevrimiçi olmasını ister: sen gönderirken çevrimdışı olan üye değişikliği
+ancak ikiniz yeniden aynı anda açıkken alır. **Şifreli ayna** bu boşluğu doldurur. Sürekli açık
+duran bir DeltaX'tir (kendi sunucun, bir arkadaşının bilgisayarı): grubun şifreli paketlerini saklar
+ve sonradan açılan üyelere iletir. Grup anahtarını hiç almaz; sakladığı hiçbir şeyi okuyamaz.
+
+- **Ayna ekleme (kurucu ya da yönetici):** grup panelinde `a` (**Şifreli aynalar**), ardından `n` ile sürekli açık duran düğümün Peer ID'sini yaz; o an bağlı AND düğümleri önerilir. Masaüstünde: grup görünümünün Şifreli aynalar bölümünde **Ayna ekle**. Düğümün sahibi isteği Ana menü › **Şifreli ayna**'da (masaüstünde giriş görünümünde) görür, `y` ile kabul eder ya da `n` ile reddeder. Kabul edilince ayna gruba eklenir ve üye listesiyle üyelere ulaşır. Bir üye ayna olamaz (üyeler zaten her şeyi bilir); sen de olamazsın.
+- **Değişiklikleri bırakma:** herkese gönderim (Gönder ekranında `a`, masaüstünde **Çevrimiçi herkese gönder**) değişikliği grubun aynalarına da bırakır; hiçbir üye çevrimiçi değilken de. Ayna o an erişilemiyorsa değişiklik o bağlanınca bırakılır. Yeni sorun, istek ve sürüm olayları aynalara kendiliğinden bırakılır.
+- **Değişiklikleri alma:** 5 dakikada bir, AND'ın arka plan zamanlayıcısı DeltaX'i her uyandırdığında ve istenince `e` (**Eşitle**) ile her üye aynadan henüz görmediği paketleri ister. Gelen dal ucu, bir üyenin gönderimi gibi **Uzak Dallar** ekranında görünür; sorunlar, istekler ve sürümler her zamanki gibi gelir.
+- **Durum ve yer:** Şifreli aynalar ekranı her aynanın durumunu (eşitlendi, çevrimdışı, dolu, grubu barındırmıyor), kullandığı yeri ve ona bırakılmayı bekleyen gönderimleri gösterir. Bir ayna grup başına en çok 2 GB saklar. `r` (**Sıfırla**) aynadan grup için sakladığı her şeyi silmesini ister, üyeler bildiklerini kendiliğinden yeniden bırakır; `x` (**Kaldır**) aynayı gruptan çıkarır ve grubun paketlerini silmesini ister.
+- **Ayna olmak:** Ana menü › **Şifreli ayna** gelen istekleri ve bu düğümün barındırdığı grupları, kullandıkları yerle listeler; `x` bir grubu barındırmayı bırakır, sakladıklarını siler ve grubun yetkililerine bildirir. DeltaX, masaüstündeki AND onu penceresi kapalıyken de çalışır tutsun ve 5 dakikada bir uyandırsın diye AND'ın `background` iznini ister.
+
+Aynanın görebildikleri: grubun kimliği ve adı, üyelerin Peer ID'leri ve adları, her paketin boyutu,
+zamanı ve yükleyeni. Proje adları, dallar, kayıtlar, dosyalar, sorunlar ve geri kalan her şey şifreli
+paketlerin içinde kalır.
 
 ### Proje paneli
 
@@ -600,6 +617,7 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 |-------|----------|
 | DM (`/and/dm/1.0.0`) | Küçük kontrol mesajları — davet, üye/yönetici listesi güncellemesi, push bildirimi, pull isteği, gruptan ayrılma, grup kapatma. `AND-PROJEAG/1\|`-önekli base64 JSON olarak taşınır (önek: `protokol.DeltaXOnEki`); AND bu önekli mesajları okunmamış sayısına katmaz, Özel Chat göstermez. Grup durumunu değiştirenler (davet ve yanıtı, üye listesi, ayrılma, kapatma) giden kutusuyla gönderilir; push bildirimi ve pull isteği doğrudan gider, çünkü dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir. Gelenler AND'ın DM geçmişinden okunur (bkz. Kalıcılık). |
 | Dosya aktarımı (`/and/file/2.0.0`) | Asıl veri — commit/ağaç/blob nesnelerinin, sorun, istek ve sürüm olaylarının ve bunların işaret ettiği kayıtların `projeag-<grupID>-<projeID>-<zaman>.pack` adlı gzip'li tar arşivi. Arşiv, göndermeden önce grup sırrıyla AES-256-GCM ile şifrelenir. Yalnızca sorun olayı taşıyan paket için gönderim bildirimi gitmez; alan taraf paket gelince kendisi bildirir. Paket yalnızca alıcıda olmayanı taşır: alıcının zaten sahip olduğu kayıtların (yeni kayıtların üstüne kurulduğu kayıtların) dosyaları pakete girmez; küçük bir değişiklikten sonraki gönderim bütün anlık görüntüyü değil o değişikliği taşır. DeltaX'i deltayı okuyabildiğini bildiren bir üyeye (gönderim bildiriminin ya da çekme isteğinin `yetenekler` alanı, 2.7.0 ve sonrası), 256 bayttan büyük değişen bir dosya, aynı yoldaki önceki sürümüne göre ikili delta olarak gider — eski sürümden kopyalanacak aralıklar ve yeni baytlar — yeter ki dosyanın yarısından küçük olsun; 64 MiB'tan büyük dosyalar her zaman bütün gider. Eski sürümler bu alanı göndermez ve bütün dosya almaya devam eder. |
+| Şifreli ayna (2.13.0) | Denetim iletileri eklenti P2P kanalı `katalog`da doğrudan (asla yayınla değil) gider; türleri `sa_iste` (bir yetkili bir düğümden grubu barındırmasını ister: grubun kimliği ve adı, kurucu, yöneticiler, üyelerin Peer ID'leri ve adları), `sa_yanit` (kabul ya da ret; aynanın nesli ve kotasıyla), `sa_uyeler` (güncel üye listesi), `sa_birak` (barındırmayı bırak ya da bıraktım), `sa_sifirla` (saklananları sil, yeni nesil başlat), `sa_cek` (bir üye imlecinden sonraki paketleri ister) ve `sa_durum`dur (yeni bir şey yok, dolu, meşgul ya da barındırmıyor); hiçbiri grup anahtarını taşımaz. Veri dosya aktarımıyla gider: üye `aynaya-<grupID>-<rastgele>.pack` yükler; bu, bir başlığın (proje kimliği ve adı, yükleyen, zaman) ve ardından grup paketiyle aynı gzip'li tar'ın (deltasız) grup anahtarıyla AES-256-GCM şifrelenmiş hâlidir. Ayna onu geldiği gibi saklar ve numaralar; bir üyenin `sa_cek`ine `aynadan-<grupID>-<rastgele>.pack` gönderir: paketleri (sıra, boyut, yükleyen, zaman) listeleyen açık bir başlık ve ardından şifreli paketlerin kendileri; demet başına en çok 500 paket ya da 64 MiB. Bir ayna aynı anda en çok 2 üyeye, her üyeye 10 saniyede bir sunar. |
 | Eklenti P2P kanalı (`katalog`) | Herkese açık katalog (2.8.0 ve sonrası). Her ileti, imzalı kayıtların gzip'lenmiş bir JSON'udur, en çok 46 KiB'tır ve gönderen AND kimliğince imzalanır; AND bir eklentiye dakikada 30 ileti izin verir, DeltaX en çok 3 saniyede bir gönderir. Bir kayıt kanaldaki herkese yayılır; yeni açılan bir DeltaX iki eşten, belli bir andan sonra aldıkları kayıtları doğrudan ister (`iste`), sayfa sayfa (sayfada 200 kayıt, bir eşten 25 sayfa). Eş, bir isteği yalnızca doğrudan isteyenden geldiyse ve her eşe en çok 20 saniyede bir yanıtlar. Eski DeltaX sürümleri kanala katılmaz. Klonlama (2.9.0 ve sonrası): `klon` isteği doğrudan tek bir eşe (sahibe ya da bir aynaya) gider; depoyu, isteyenin bildiği kaydın sıra numarasını ve isteyende zaten olan uçları (en çok 64) taşır. Eş ya `klon_yanit` ile yanıt verir (meşgul, bu depoyu sunmuyor, kopyası eski) ya da depoyu dosya aktarımıyla `projeacik-<depo>-<istek kimliği>.pack` olarak gönderir: grup paketiyle aynı gzip'li tar nesne arşivi; yalnızca isteyende olmayanı taşır, şifrelenmez (depo zaten herkese açıktır) ve ilk girdisi sahibin imzalı kaydıyla istek kimliğidir. Bir eş aynı anda en çok 2 klon sunar, en çok 8 isteği sıraya alır ve her eşten 30 saniyede bir istek kabul eder. |
 
 ### Güvenlik modeli
@@ -618,6 +636,7 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 - **Katalog sınırları.** Bir kayıt en çok 8 KiB'tır; adlar, açıklamalar ve konuların uzunluğu denetlenir ve denetim karakteri, satır ayırıcı ya da görünmez biçim karakteri (yön değiştiriciler, sıfır genişlikli boşluk, BOM) içeremezler: bir ad başkasını taklit edemez ya da ters görünemez. Katalog en çok 20.000 kayıt, yazar başına en çok 100 depo, 2.000 yıldız ve 200 ayna tutar; kendi kayıtların hiç düşmez. Gizlenen yazarların kayıtları ne saklanır ne aktarılır.
 - **Projeyi açmak kısıtlıdır.** Bir projeyi yalnızca grubun kurucusu ya da bir yönetici yayınlayabilir ya da gizleyebilir ve kaydı yalnızca onu yayınlayan kimlik güncelleyebilir ya da gizleyebilir; bu yalnızca arayüzde değil, kaydın imzalandığı yerde denetlenir.
 - **Doğrulanan klonlar.** Bir klon paketi yalnızca istendiği eşten, yalnızca o istek sürerken ve en çok 4 GiB'a kadar kabul edilir; başka her `projeacik-` dosyası sorulmadan reddedilir. İlk girdisi, istenen deponun sahibince imzalanmış kaydı ve istek kimliği olmalıdır; kaydın imzası, sahibi ve sıra numarası (bilinenden hiçbir zaman eski olamaz) tek bir nesne yazılmadan önce denetlenir. Her nesne hash'iyle doğrulanır, yalnızca kayıt, ağaç ve dosya nesneleri kabul edilir, açılmış boyut sınırlıdır ve kaydın dal ve etiket uçları bütün geçmişleriyle eksiksiz gelmelidir. Ağaçlardaki yollar `..`, `.git`, `:`, ters bölü, boş parça ya da denetim karakteri içeremez; böylece bir depo kendi klasörünün dışına yazamaz. Bir denetim tutmazsa yeni klon tümüyle silinir, güncelleme de hiçbir dalı değiştirmez.
+- **Şifreli ayna içerik görmez.** Paketler üyenin bilgisayarında grup anahtarıyla şifrelenir; aynaya ne anahtar ne de anahtardan türeyen bir şey gider. Ayna bir grubu ancak sahibi kabul edince barındırır, yalnızca grubun güncel üyelerinden (AND'ın dosya aktarımının doğruladığı Peer ID'ye göre, grubun kotası içinde) yükleme alır ve yalnızca onlara sunar. Denetim iletileri yalnızca doğrudan gönderildiyse sayılır; üye listesi, sıfırlama ve bırakma isteği yalnızca grubun kurucusundan ya da yöneticilerinden. Üye bir demeti sormadan alır, ama yalnızca grubunun aynasından, yalnızca bir demet beklerken (en çok 10 dakika) ve en çok 4 GiB. İçindeki her paket grup anahtarıyla denetlenir: şifreli paketin içinde yazan yükleyen, aynanın kaydettiği yükleyenle aynı ve grubun üyesi olmalıdır; bir paket başka bir grubun projesine yazamaz. Ayna paketleri değiştiremez; yalnızca saklamayabilir ya da eski bir paketi yeniden sunabilir; bir üyenin dalının aynadan aldığından daha eski bir ucu yok sayılır.
 - **Aynalar depoyu değiştiremez.** Ayna yalnızca sahibin imzalı kaydını ve onun gösterdiği nesneleri aktarır; kendi ayna kaydını kendisi imzalar ve bu kayıt yalnızca depoyu sunduğunu söyler.
 
 ### Kalıcılık
@@ -643,6 +662,9 @@ DeltaX/
   dm_imleci.json                     (AND'ın DM geçmişinde nereye kadar işlendiği)
   kimlik.json                        (adın ve Peer ID'n — komut satırı kayıtlarda yazar olarak kullanır)
   katalog.json                       (herkese açık katalog: alındığı gibi imzalı kayıtlar, her birinin geliş zamanı, gizlenen yazarlar)
+  sifreli_ayna/baglantilar.json      (grupların şifreli aynalarıyla durumun: imleç, nesil, son eşitleme, onlara bırakılmayı bekleyen gönderimler)
+  sifreli_ayna/gelen_istekler.json   (yanıtını bekleyen grup barındırma istekleri; 7 gün sonra düşer)
+  sifreli_ayna/barindirilan/<grupID>/ (ayna olarak: grubun üyeleri, yöneticileri, nesli ve paket dizinini tutan durum.json ile şifreli paketler <n>.pack)
 ```
 
 DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işlediğini `dm_imleci.json`'a yazar: kapalıyken gelen mesajlar bir sonraki açılışta sırayla işlenir, aynı mesaj iki kez işlenmez. İlk açılışta önceki mesajlar işlenmez. Geçmişi olmayan eski bir AND'da yalnızca açıkken gelen mesajlar alınır.
@@ -651,7 +673,8 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 
 ## Sınırlamalar
 
-- **Dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir.** Grup mesajları (davet, üye listesi, ayrılma, kapatma) çevrimdışı alıcıya bağlandığında iletilir ve DeltaX kapalıyken gelenler kaybolmaz; ama push paketi ve pull isteği ancak karşı taraf o an bağlıyken çalışır.
+- **Dosya aktarımı iki tarafın da çevrimiçi olmasını gerektirir.** Grup mesajları (davet, üye listesi, ayrılma, kapatma) çevrimdışı alıcıya bağlandığında iletilir ve DeltaX kapalıyken gelenler kaybolmaz; ama push paketi ve pull isteği ancak karşı taraf o an bağlıyken çalışır; grubun şifreli aynası varsa bu gerekmez (bkz. Şifreli ayna).
+- **Şifreli ayna bütün paket saklar.** Aynaya bırakılan paketler dosyaları bütün taşır (delta yok) ve bir ayna grup başına en çok 2 GB saklar; dolunca sıfırlama üyelerin bildiklerini yeniden yüklemesini sağlar. AND'ın arka plan zamanlayıcısı yalnızca masaüstündeki AND'da çalışır: terminalde çalışan bir ayna ya da üye, DeltaX açıkken eşitlenir.
 - **AND'ın DM geçmişi sınırlıdır.** Geçmiş en fazla 300 makine mesajı tutar (insanların mesajlarından ayrı); DeltaX çok uzun süre kapalı kalırsa en eski grup mesajları düşebilir. Üye listesi bir sonraki güncellemede yeniden yakınsar.
 - **Kurucu değişmez/devredilemez.** Yalnızca "yönetici" (yedek kurucu) ataması yapılabilir — bkz. Kullanım/"Yönetici ata". Kurucu gruptan "çıkamaz" — yalnızca grubu tamamen kapatabilir.
 - **Yeniden adlandırma algılanmaz.** Taşınan ya da adı değişen bir dosya, birleştirmede bir silme ve bir ekleme sayılır; bir taraf dosyayı taşıyıp öbürü değiştirdiyse değişiklik eski yolda kalır. İkili dosyalarda çakışma bütün dosyadır.
@@ -667,10 +690,11 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.12.0",
+  "version":     "2.13.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
-  "permissions": ["dm", "file", "sign", "p2p"],
+  "permissions": ["dm", "file", "sign", "p2p", "background"],
+  "schedule_seconds": 300,
   "category":    "development",
   "ui":          1,
   "web_ui":      "index.html",
@@ -678,7 +702,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 }
 ```
 
-İlk açılışta `dm` (grup mesajları), `file` (proje paketleri), `sign` (kayıtları kimliğinle imzalama) ve `p2p` (herkese açık katalog) izinlerini ister; eski bir DeltaX güncellenince AND `p2p` iznini ayrıca sorar. `p2p` olmadan yalnızca Keşfet ve açık depolar kapalıdır; Keşfet bunun nedenini yazar. `ui`, AND masaüstünün DeltaX'i bileşenleriyle açmasını sağlar; `web_ui` zengin proje sayfasıdır (bkz. Zengin proje sayfası).
+İlk açılışta `dm` (grup mesajları), `file` (proje paketleri), `sign` (kayıtları kimliğinle imzalama), `p2p` (herkese açık katalog ve şifreli aynalar) ve `background` (2.13.0: masaüstündeki AND, DeltaX'i çalışır tutar ve şifreli ayna için `schedule_seconds`'ta bir uyandırır) izinlerini ister; eski bir DeltaX güncellenince AND yeni izni ayrıca sorar. `p2p` olmadan yalnızca Keşfet ve açık depolar kapalıdır; Keşfet bunun nedenini yazar. `ui`, AND masaüstünün DeltaX'i bileşenleriyle açmasını sağlar; `web_ui` zengin proje sayfasıdır (bkz. Zengin proje sayfası).
 
 ---
 
@@ -714,6 +738,9 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `istek_yontem_ekran.go` | Birleştirme yönteminin seçimi: terminal ekranı ve masaüstü penceresi |
 | `kontrol.go` | DeltaX Kontrolleri: `.deltax/checks.json`'u okuma, içerik başına onay, kontrolleri bir kaydın geçici kopyasında süre sınırıyla çalıştırma, imzalı sonuç olayı ve rozet |
 | `kontrol_surec_unix.go`, `kontrol_surec_windows.go`, `kontrol_surec_diger.go` | Bir kontrolü sistem kabuğuyla başlatma ve bütün alt süreçleriyle durdurma (Unix'te süreç grubu, Windows'ta `taskkill /T`) |
+| `sifreli_ayna.go` | Şifreli ayna: denetim iletileri, şifreli paket ve demet biçimleri, aynanın deposu ve kotası, gelen istekler, yüklemenin hazırlanması ve demetin bütün denetimleriyle uygulanması |
+| `sifreli_ayna_ag.go` | Modelde şifreli ayna: denetim iletileri, bırakma ve alma, üyelere sunum, dosya onayları, dönemli eşitleme ve arka plan zamanlayıcısı |
+| `sifreli_ayna_ekran.go` | Şifreli ayna ekranları: grubun aynaları ve ayna ekleme, ana menüde barındırma, masaüstü bölümleri ve penceresi |
 | `kontrol_ekran.go` | Arayüzde kontroller: terminalde `c` ve onay, masaüstünde kart, düğme ve onay penceresi, sonucu yayınlama |
 | `cli_kontrol.go` | `deltax kontrol` ve `deltax istek kontrol` |
 | `bakim.go` | Nesne sıkıştırma (gc), depo doğrulama (fsck), durum önbelleği |
@@ -747,6 +774,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.13.0 | Şifreli ayna: sürekli açık duran bir DeltaX, grubun paketlerini grup anahtarıyla şifreli olarak, anahtarı hiç almadan saklar ve sonradan açılan üyelere iletir. Kurucu ya da bir yönetici onu Peer ID'siyle ekler (grup panelinde `a` › `n`), sahibi Ana menü › **Şifreli ayna**'da kabul eder; herkese gönderim değişikliği oraya da bırakır, üyeler aynayla 5 dakikada bir, AND'ın arka plan zamanlayıcısı DeltaX'i uyandırınca (yeni `background` izni) ya da `e` ile eşitlenir |
 | 2.12.0 | Zorunlu kontroller: korumalı bir dal kontrollerin geçmesini isteyebilir (dal koruması ekranında `c`, masaüstü penceresinde **Birleşmeden önce kontroller geçmeli**); böyle bir istek ancak son kaydındaki rozet geçti derse birleşir. İstek listeleri ✓/✗ gösterir; `.deltax/checks.json`'u değiştiren istek inceleyenlerini uyarır |
 | 2.11.0 | DeltaX Kontrolleri: proje testlerini ve denetimlerini `.deltax/checks.json`'da tanımlar; bir istekte `c` (masaüstünde **Kontrolleri çalıştır**, `deltax istek kontrol`) bunları bilgisayarında isteğin ucunun geçici bir kopyasında çalıştırır ve imzalı bir ✓/✗ sonucu ekler; sonuç istekte ve zengin sayfanın listesinde rozet olarak görünür. Bir checks.json ancak komutlarını onayladıktan sonra çalışır (değişince yeniden sorulur), çıktı bilgisayarında kalır; `deltax kontrol` kontrolleri betikler ve git kancaları için çalışma klasöründe çalıştırır |
 | 2.10.0 | Yıldızlar ve fork'lar: Keşfet'te `y` (masaüstünde **Yıldızla**) bir depoyu AND kimliğinle imzalanan bir kayıtla yıldızlar ya da yıldızı kaldırır; `f` (**Yıldızladıkların** süzgeci, `deltax katalog --yildizli`) yalnızca yıldızladığın depoları gösterir. Fork'lar listede işaretlenir, bir fork'un ayrıntısı kaynağına götürür (`u`, **Kaynağı aç**), bir deponun ayrıntısı da fork'larını listeler |

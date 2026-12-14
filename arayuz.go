@@ -39,8 +39,10 @@ func (m model) arkaPlanEkrani() ekran {
 	switch e {
 	case ekAnaMenu, ekKimlik, ekGrupListesi, ekDavetler, ekGrupOlustur:
 		return ekAnaMenu
-	case ekGrupPaneli, ekProjeOlustur, ekUyeDavet, ekYoneticiSecim:
+	case ekGrupPaneli, ekProjeOlustur, ekUyeDavet, ekYoneticiSecim, ekSifreliAynalar, ekAynaEkle:
 		return ekGrupPaneli
+	case ekAynaBarindir:
+		return ekAnaMenu
 	case ekKlon:
 		return ekKesfetDepo
 	}
@@ -166,7 +168,11 @@ func (m model) girisGorunumu() (sol, sag []arayuz.Oge) {
 		arayuz.Baslik(2, safe(m.identity.Name)),
 		arayuz.AnahtarDeger(arayuz.Cift{Anahtar: dil.T("Peer ID"), Deger: m.identity.PeerID, Kod: true, Kopyala: true}),
 		arayuz.Metin(dil.T("Seni bir gruba davet etmek isteyen kişi bu Peer ID'yi kullanır."), arayuz.Soluk),
+		arayuz.Metin(dil.T("Bir grubun şifreli aynası olmak için de bu Peer ID'yi grubun kurucusuna ver."), arayuz.Soluk),
 	))
+	if b := m.barindirmaBolumu(); b != nil {
+		sag = append(sag, *b)
+	}
 	sag = append(sag, arayuz.Kart(
 		arayuz.Baslik(3, dil.T("Keşfet")),
 		arayuz.Metin(dil.T("DeltaX kullananların herkese açtığı projeleri bul; kendi projeni de görünürlüğünden herkese açabilirsin."), arayuz.Soluk),
@@ -243,6 +249,7 @@ func (m model) grupGorunumu() (sol, sag []arayuz.Oge) {
 		araclar = append(araclar, arayuz.Dugme("imzaKurali", etiket, arayuz.Hayalet, arayuz.IleIkon("imza")))
 	}
 	sag = append(sag, bolum(dil.T("Üyeler"), araclar, arayuz.Liste("uyeler", uyeler)))
+	sag = append(sag, m.aynalarBolumu())
 	cik := dil.T("Gruptan çık")
 	if g.yetkiliMi(m.identity.PeerID) {
 		cik = dil.T("Grubu kapat")
@@ -343,6 +350,8 @@ func (m model) diyalogu() *arayuz.Diyalog {
 		return m.acikDepoDiyalogu()
 	case ekKlon:
 		return m.klonDiyalogu()
+	case ekAynaEkle:
+		return m.aynaEkleDiyalogu()
 	case ekYeniDal:
 		aciklama := ""
 		if m.dalKaynak != "" {

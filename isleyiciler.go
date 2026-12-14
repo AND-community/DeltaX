@@ -107,6 +107,12 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.klonZamanAsimi(msg)
 	case klonAlindiMsg:
 		return m.klonAlindi(msg)
+	case saSunulduMsg:
+		return m.saSunuldu(msg)
+	case saYuklendiMsg:
+		return m.saYuklendi(msg)
+	case saAlindiMsg:
+		return m.saAlindi(msg)
 	case aynaSonucu:
 		return m.aynaSonucuGeldi(msg)
 	case yildizSonucu:
@@ -234,6 +240,13 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 	}
 	var bildirimler []tea.Cmd
 	for _, fm := range msg.msgs {
+		if yeni, cmd, ok := m.saDosyaGeldi(fm); ok {
+			m = yeni
+			if cmd != nil {
+				bildirimler = append(bildirimler, cmd)
+			}
+			continue
+		}
 		if strings.HasPrefix(filepath.Base(fm.Filename), acikPaketOneki) {
 			var cmd tea.Cmd
 			if m, cmd = m.acikPaketiGeldi(fm); cmd != nil {
@@ -289,6 +302,10 @@ func (m model) dosyaOnayiIstendi(msg consentPollResultMsg) (tea.Model, tea.Cmd) 
 		return m, consentPollCmd(m.client)
 	}
 	req := msg.reqs[0]
+	if cmd, ok := m.saDosyaOnayi(req); ok {
+		// Şifreli ayna dosyaları sorulmaz: yalnızca beklenen gönderenden.
+		return m, tea.Batch(cmd, consentPollCmd(m.client))
+	}
 	if strings.HasPrefix(filepath.Base(req.Filename), acikPaketOneki) {
 		// Açık depo paketi yalnızca bekleyen bir klona gelir: sorulmaz,
 		// beklenmiyorsa reddedilir.
