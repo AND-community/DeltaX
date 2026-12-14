@@ -54,6 +54,9 @@ type webKonuOzeti struct {
 	Kaynak string `json:"kaynak,omitempty"`
 	Hedef  string `json:"hedef,omitempty"`
 	Onay   int    `json:"onay,omitempty"`
+	// Kontrol: isteğin güncel ucundaki kontrollerin rozeti (gecti ya da
+	// kaldi; bkz. kontrol.go), çalışmadıysa boş.
+	Kontrol string `json:"kontrol,omitempty"`
 }
 
 type webKonularCevabi struct {
@@ -81,6 +84,12 @@ func webKonuOzetiCikar(b webBaglam, k Konu) webKonuOzeti {
 	}
 	if k.Tur == olayIstek {
 		o.Kaynak, o.Hedef, o.Onay = safe(k.KaynakDal), safe(k.HedefDal), len(k.Onaylayanlar)
+		if _, gecti, varMi := k.kontrolDurumu(); varMi {
+			o.Kontrol = kontrolKaldi
+			if gecti {
+				o.Kontrol = kontrolGecti
+			}
+		}
 	}
 	return o
 }

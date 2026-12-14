@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -56,6 +57,7 @@ func TestGorunum_HerDilde(t *testing.T) {
 			}
 			ucsuzKlon := bas(t, kesfetDeposu(t, ucsuz, haritaC), "o")
 			yildizli := yildizliKesfet(t, boyut[0], boyut[1], false)
+			kontrol := ornekKontrolEkranlari(t, boyut[0], boyut[1])
 			ekranlar := map[string]model{
 				"proje":                m,
 				"degisiklikler":        bas(t, m, "d"),
@@ -142,6 +144,7 @@ func TestGorunum_HerDilde(t *testing.T) {
 				"klon-acik":            bas(t, klonProje, "y"),
 				"klon-acik-kapali":     bas(t, ucsuzKlon, "y"),
 			}
+			maps.Copy(ekranlar, kontrol)
 			dokum := os.Getenv("DELTAX_EKRAN_DOKUM")
 			for ad, e := range ekranlar {
 				metin := ekranMetni(t, e)

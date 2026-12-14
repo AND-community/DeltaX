@@ -246,6 +246,45 @@ bir kaynak ve bir hedef dal belirtir (varsayılan: etkin dal → `ana`) ve kayna
 - Sorunlarda olduğu gibi her adım imzalı bir olaydır: onay ve birleştirme yalnızca bir grup üyesinin,
   güncelleme yalnızca isteği açanın geçerli imzasıyla sayılır.
 
+### Kontroller
+
+DeltaX Kontrolleri, DeltaX'in kendi CI'ıdır: proje testlerini ve denetimlerini `.deltax/checks.json`
+dosyasında tanımlar, her üye bunları kendi bilgisayarında bir birleştirme isteğinin ucunda çalıştırır ve
+sonuç, GitHub'daki ✓/✗ durumu gibi isteğe imzalı bir olay olarak eklenir.
+
+```json
+{
+  "version": 1,
+  "checks": [
+    { "name": "test", "run": "go test ./...", "timeout": "15m" },
+    { "name": "lint", "run": ["go", "vet", "./..."], "dir": "tools" }
+  ]
+}
+```
+
+- `run`, sistem kabuğuyla (`sh -c`, Windows'ta `cmd /c`) çalışan bir komut satırı ya da doğrudan
+  çalışan bir programla argümanlarının listesidir. `timeout` `1s` ile `2h` arasındadır (varsayılan 10
+  dakika), `dir` depo içinde bir klasördür. En çok 20 kontrol olabilir; bilinmeyen alanlar yok sayılır,
+  yani daha yeni bir checks.json bu sürümde de açılır (`version` 1'den büyükse reddedilir).
+- Bir istekte `c`'ye bas (masaüstünde isteğin kartında **Kontrolleri çalıştır**, komut satırında
+  `deltax istek kontrol <no>`). İsteğin ucu geçici bir klasöre yazılır — çalışma klasörüne dokunulmaz —
+  ve kontroller orada sırayla çalışır; yeniden `c` (**Kontrolleri durdur**, Ctrl+C) onları başlattıkları
+  bütün süreçlerle birlikte durdurur ve hiçbir şey yayınlanmaz.
+- **Onayın olmadan hiçbir şey çalışmaz.** Bir checks.json bilgisayarında ilk kez ancak komutları
+  gösterilip onaylandıktan sonra çalışır (terminalde `y`, masaüstünde onay penceresi, komut satırında
+  `--guven`/`--trust`). Onay tam olarak o içeriği kapsar: istek checks.json'unu değiştirince yeniden
+  sorulur; isteği başkası açtıysa pencere uyarır, çünkü çalışacak kod onundur.
+- Komutlar senin adınla ama AND'ın eklenti anahtarı olmadan çalışır (`AND_*` değişkenleri kaldırılır);
+  `CI=true` ve `DELTAX_KONTROL=1` tanımlanır. Çıktı bilgisayarında kalır: istek, kalan bir kontrolün
+  son satırlarını **Bu bilgisayardaki son çalıştırma** altında gösterir; yayınlanan olay ise yalnızca
+  her kontrolün adını, sonucunu ve süresini, kaydı ve işletim sistemini taşır.
+- İsteğin rozeti — "✓ Kontroller geçti (2)" ya da "✗ Kontroller kaldı: lint", kimin ne zaman
+  çalıştırdığıyla — yalnızca isteğin güncel ucundaki sonuçları ve her üyenin orada son çalıştırmasını
+  sayar; birinin son çalıştırması kaldıysa kaldı yazar. Zengin sayfanın listesi de aynı rozeti gösterir.
+  İsteğe yeni bir kayıt gelince kontrollerin yeniden çalışması gerekir.
+- `deltax kontrol` kontrolleri çalışma klasöründe, hiçbir şey yayınlamadan çalıştırır ve biri kalırsa
+  sıfırdan farklı kodla çıkar; böylece betiklere ve git kancalarına uyar.
+
 ### Dal koruması
 
 Grubun kurucusu ya da bir yönetici, GitHub'daki dal koruma kuralları gibi bir projenin dalını koruyabilir:
@@ -475,7 +514,8 @@ Komutlar, kendi klasörüne bağlı projenin klasöründe (ya da alt klasörleri
 | `deltax uzaklar` | `remotes` | Üyelerden gelen uçlar ve her birinde kaç yeni kayıt olduğu |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Eski (sıkıştırılmamış) nesneleri sıkıştır; deponun bütünlüğünü denetle (bozuk ya da eksik nesneler) |
 | `deltax sorun [--hepsi] [--etiket e] [--bana]`, `sorun ac başlık [-m açıklama]`, `sorun etiket no etiketler`, `sorun ata no üyeler`, `sorun goster no`, `sorun yorum no -m metin`, `sorun kapat no [-m metin]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | Projenin sorunları: açık olanları listeler (`--hepsi`: hepsini), yenisini açar, yorumlarıyla gösterir, yorum yazar, kapatır, yeniden açar; `no`, listedeki numara (`#a1b2c3`) ya da başıdır |
-| `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya yol --satir n] -m metin`, `istek onayla no`, `istek birlestir no [--sikistir] [--ileri]`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge [--squash] [--ff-only]`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, etkin dala (isteğin hedef dalı olmalı; birleştirme kaydıyla, sıkıştırarak ya da ileri sararak, bkz. Birleştirme istekleri) birleştirir, kapatır, yeniden açar |
+| `deltax istek [--hepsi]`, `istek ac başlık [--kaynak dal] [--hedef dal] [-m açıklama]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya yol --satir n] -m metin`, `istek onayla no`, `istek kontrol no [--guven]`, `istek birlestir no [--sikistir] [--ileri]`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `check [--trust]`, `merge [--squash] [--ff-only]`, `close`, `reopen`) | Birleştirme istekleri: listeler, açar (varsayılan: etkin dal → `ana`), kayıtları ve değişen dosyalarıyla gösterir, farkını yazar, yorum yazar, onaylar, isteğin ucunda kontrolleri çalıştırıp imzalı sonucu ekler (bkz. Kontroller), etkin dala (isteğin hedef dalı olmalı; birleştirme kaydıyla, sıkıştırarak ya da ileri sararak, bkz. Birleştirme istekleri) birleştirir, kapatır, yeniden açar |
+| `deltax kontrol [--guven]` | `check [--trust]` | `.deltax/checks.json` kontrollerini çalışma klasöründe, hiçbir şey yayınlamadan çalıştırır; biri kalırsa sıfırdan farklı kodla çıkar (bkz. Kontroller) |
 | `deltax surum`, `surum yayinla etiket [kayıt] [-t başlık] [-m notlar]`, `surum goster etiket`, `surum arsiv etiket [-o klasör]`, `surum sil etiket` | `release` (`list`, `create`, `show`, `download`, `delete`) | Sürümler: listeler, yayınlar ya da düzenler (notlar boşsa önceki sürümden bu yana kayıtlardan), önceki sürümden bu yana kayıtlarla gösterir, kaynak kodunu .zip olarak yazar, siler (etiket kalır) |
 | `deltax arsiv [kayıt] [-o klasör]` | `archive` | Bir kaydın dosyalarını .zip arşivi olarak yazar |
 | `deltax etkinlik` | `activity` | Katkıda bulunanlar, haftalık kayıtlar ve son etkinlik |
@@ -559,6 +599,7 @@ Satır farkı Myers'ın O(ND) algoritmasıyla, doğrusal bellekle hesaplanır (g
 - **Bütünlük:** Paket içindeki her nesnenin adı kendi sha256 hash'idir; açılırken hash yeniden hesaplanıp doğrulanır, uyuşmayan girdiler sessizce atlanır. Delta girdisi önce tabanından kurulur (bozuk delta da aynı şekilde atlanır) ve sonuç adıyla doğrulanır; taban alan tarafta yoksa paketin uygulanması, kaydı eksik bırakmak yerine hatayla durur.
 - **İmzalı kayıtlar:** Her kayıt, yazarın AND kimliğiyle imzalanır (bkz. İmzalı kayıtlar); kaydın gerçekten o eşten çıktığı ve sonradan değiştirilmediği, yalnızca kayıttaki "Yazar" adına güvenmeden görülür.
 - **İmzalı sorunlar ve istekler:** Olayları da aynı biçimde imzalanır; kapatma ve yeniden açma yalnızca açanın, kurucunun ya da bir yöneticinin, onay ve birleştirme yalnızca bir grup üyesinin, isteği güncelleme yalnızca isteği açanın geçerli imzasını taşıyorsa uygulanır (bkz. Sorunlar, Birleştirme istekleri).
+- **Kontroller yalnızca onayla çalışır.** Bir isteğin kontrolleri kendiliğinden başlamaz: bir checks.json bir bilgisayarda ancak komutları orada gösterilip onaylandıktan sonra çalışır ve onay dosyanın SHA-256'sına bağlıdır, dosya değişince yeniden sorulur. Kontroller isteğin ucunun geçici bir kopyasında, AND'ın eklenti anahtarı olmadan çalışır; süre dolunca ya da durdurulunca bütün alt süreçleriyle sonlandırılır ve yalnızca her kontrolün adı, sonucu ve süresi yayınlanır — çıktısı asla. Bir sonuç yalnızca bir grup üyesinin geçerli imzasını taşıyorsa ve istek birleşmemişse sayılır (bkz. Kontroller).
 - **Otomatik dosya onayı yalnızca grup üyelerinden:** AND'ın dosya aktarım onay akışı korunur. `projeag-` önekli bir dosya yalnızca gönderenin libp2p tarafından doğrulanmış Peer ID'si (`FileConsentReq.SenderID` — sahtecilik yapılamaz) yerel olarak bilinen bir grubun üyesiyse otomatik kabul edilir; aksi halde her zamanki gibi elle onay istenir.
 - **Pull isteklerinde hedef doğrulama:** Bir üyenin pull isteğine otomatik yanıt verilirken istekte belirtilen Peer ID, o an yerelde bilinen grup üye listesiyle karşılaştırılır — böylece biri sahte bir hedef Peer ID vererek veriyi grup dışına yönlendiremez.
 - **Kurucu ve yönetici doğrulaması.** Davet/roster/kapatma mesajları yalnızca gönderenin peer ID'si zaten bilinen `KurucuPeer` ya da `Yoneticiler` listesiyle eşleşiyorsa kabul edilir — gruba hiç üye olmayan biri sahte bir mesajla rostere el koyamaz.
@@ -580,6 +621,7 @@ DeltaX/
   projeler/<projeID>/meta.json       (dallar, aktif dal, uzak dallar, etiketler, üyelere gönderilen uçlar, istek uçları ve sorun olayları, bağlı çalışma klasörünün yolu; bir klonda kaynağı ve aynalık durumu)
   projeler/<projeID>/GORULEN.json    (her sorun, istek ve sürümü en son ne zaman gördüğün; "yeni" işaretleri için)
   projeler/<projeID>/OLAYLAR.json    (sorun, istek ve sürüm olaylarının hash'leri, geliş sırasıyla; olayların kendisi nesne deposundadır)
+  projeler/<projeID>/kontrol_guveni.json (bu bilgisayarda çalışmasını onayladığın checks.json içeriklerinin SHA-256'ları)
   projeler/<projeID>/nesneler/…      (içerik-adresli commit/ağaç/blob deposu, zlib ile sıkıştırılmış)
   projeler/<projeID>/DURUM_ONBELLEK.json (dosya boyutu/zamanı → hash önbelleği; silinirse yeniden oluşur)
   projeler/<projeID>/calisma/…       (varsayılan çalışma klasörü — proje kendi klasörüne bağlı değilse)
@@ -616,7 +658,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.10.0",
+  "version":     "2.11.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p"],
@@ -661,6 +703,10 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 | `dal_koruma_ekran.go` | Terminaldeki dal koruma ekranı ve masaüstündeki penceresi |
 | `istek_yontem.go` | Birleştirme isteği yöntemleri: birleştirme kaydı, sıkıştırma (ve sıkıştırma kaydının sonradan tanınması), ileri sarma |
 | `istek_yontem_ekran.go` | Birleştirme yönteminin seçimi: terminal ekranı ve masaüstü penceresi |
+| `kontrol.go` | DeltaX Kontrolleri: `.deltax/checks.json`'u okuma, içerik başına onay, kontrolleri bir kaydın geçici kopyasında süre sınırıyla çalıştırma, imzalı sonuç olayı ve rozet |
+| `kontrol_surec_unix.go`, `kontrol_surec_windows.go`, `kontrol_surec_diger.go` | Bir kontrolü sistem kabuğuyla başlatma ve bütün alt süreçleriyle durdurma (Unix'te süreç grubu, Windows'ta `taskkill /T`) |
+| `kontrol_ekran.go` | Arayüzde kontroller: terminalde `c` ve onay, masaüstünde kart, düğme ve onay penceresi, sonucu yayınlama |
+| `cli_kontrol.go` | `deltax kontrol` ve `deltax istek kontrol` |
 | `bakim.go` | Nesne sıkıştırma (gc), depo doğrulama (fsck), durum önbelleği |
 | `depo.go` | Projeyi değiştiren işlemler (kayıt, dal, birleştirme): proje kilidi, diskten taze okuma |
 | `cli.go` | Komut satırı (`deltax durum`, `kaydet`, `gunluk` …), kayıt gösterimleri, birleşik fark biçimi |
@@ -692,6 +738,7 @@ Kaynak kod: [Eklentiler/DeltaX/](.)
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.11.0 | DeltaX Kontrolleri: proje testlerini ve denetimlerini `.deltax/checks.json`'da tanımlar; bir istekte `c` (masaüstünde **Kontrolleri çalıştır**, `deltax istek kontrol`) bunları bilgisayarında isteğin ucunun geçici bir kopyasında çalıştırır ve imzalı bir ✓/✗ sonucu ekler; sonuç istekte ve zengin sayfanın listesinde rozet olarak görünür. Bir checks.json ancak komutlarını onayladıktan sonra çalışır (değişince yeniden sorulur), çıktı bilgisayarında kalır; `deltax kontrol` kontrolleri betikler ve git kancaları için çalışma klasöründe çalıştırır |
 | 2.10.0 | Yıldızlar ve fork'lar: Keşfet'te `y` (masaüstünde **Yıldızla**) bir depoyu AND kimliğinle imzalanan bir kayıtla yıldızlar ya da yıldızı kaldırır; `f` (**Yıldızladıkların** süzgeci, `deltax katalog --yildizli`) yalnızca yıldızladığın depoları gösterir. Fork'lar listede işaretlenir, bir fork'un ayrıntısı kaynağına götürür (`u`, **Kaynağı aç**), bir deponun ayrıntısı da fork'larını listeler |
 | 2.9.0 | Açık depoları klonlama: Keşfet'te `k` (masaüstünde **Klonla**) bir depoyu bütün dalları ve etiketleriyle sahibinden ya da bir aynadan, gruplarından birinin yeni bir projesine alır; her şey yazılmadan önce sahibin imzalı kaydıyla karşılaştırılır, istenmeyen paket reddedilir. Klon kaynağını hatırlar (proje başlığında ve Görünürlük'te görünür) ve yenileri **Kaynaktan güncelle** ile (Keşfet'te `k`, Uzak Dallar'da `g`) Kaynak adlı uzak dallar olarak alır. Klonlayanlar ayna olabilir (varsayılan olarak açık) ve sahibi yokken depoyu sunar; yayınlanan bir klon çatal olarak listelenir |
 | 2.8.0 | Açık depolar ve Keşfet: grubun kurucusu ya da bir yönetici bir projeyi, her DeltaX'in AND'ın eklenti P2P kanalı üzerinden paylaştığı kataloğa yayınlar (proje panelinde `y`, masaüstünde Görünürlük). Kayıt sahibince imzalanır, dal ve etiket uçlarını taşır, onlar değişince kendini günceller ve yeniden gizlenebilir; Keşfet (ana menü, masaüstü giriş ekranında bir kart, `deltax katalog`) adda, açıklamada, dilde ve konuda arar, etkinliğe, yıldıza ya da ada göre sıralar ve bir yazarı gizleyebilir. AND'ın yeni `p2p` iznini ister |

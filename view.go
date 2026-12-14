@@ -1201,6 +1201,12 @@ func (m model) onayMetni() (baslik string, satirlar []string) {
 			dil.T("Kaydedilmemiş değişiklik kalıcı olarak kaybolur.")}
 	case onayYazarGizle, onayGizlemeleriKaldir, onayAcikYayinla, onayAcikGizle:
 		return m.kesfetOnayMetni()
+	case onayKontrol:
+		k, ok := m.acikSorun()
+		if !ok || m.kontrol == nil || m.kontrol.bekleyen == nil {
+			return "", nil
+		}
+		return m.kontrolOnayMetni(k, *m.kontrol.bekleyen)
 	case onayKorumaKaldir:
 		baslik = dil.T("Dalın korumasını kaldır")
 		satirlar = []string{dil.F("⎇ %s dalının koruması kalkar.", safe(m.koruma.kural.Dal)),

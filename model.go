@@ -103,6 +103,7 @@ const (
 	onayGizlemeleriKaldir // Keşfet'te gizlenen bütün yazarları göster
 	onayAcikYayinla       // projeyi herkese aç (m.acik.taslak)
 	onayAcikGizle         // projenin yayınını kaldır
+	onayKontrol           // isteğin checks.json komutlarını onayla ve çalıştır (m.kontrol.bekleyen)
 )
 
 // bekleyenDavet, kabul edilmemiş bir grup davetidir. store.go'daki
@@ -299,6 +300,9 @@ type model struct {
 	// katalog.go, katalog_ag.go). Testlerin kurduğu modellerde nil olabilir.
 	kat   *katalog
 	katAg *katalogAgi
+	// kontrol, isteklerin kontrollerinin (yerel CI) çalışma durumu (bkz.
+	// kontrol_ekran.go). Testlerin kurduğu modellerde nil olabilir.
+	kontrol *kontrolEkrani
 	// kesfet, Keşfet ekranının; acik, projenin görünürlük ekranının durumu
 	// (bkz. kesfet_ekran.go).
 	kesfet kesfetDurumu
@@ -562,6 +566,7 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		arama:              yeniAramaDurumu(),
 		kat:                katalogAc(dataDir, id.PeerID),
 		katAg:              yeniKatalogAgi(),
+		kontrol:            &kontrolEkrani{},
 		kesfet:             yeniKesfetDurumu(),
 		acik:               yeniAcikFormu(),
 	}
@@ -688,7 +693,7 @@ func (m model) kisayollarIcin(e ekran) []kisayol {
 	case ekIstekler:
 		return []kisayol{{"↑/↓", dil.T("istek seç")}, {"enter", dil.T("isteği aç")}, {"n", dil.T("yeni istek")}, {"e", dil.T("etikete göre süz")}, {"b", dil.T("yalnızca bana atananlar")}, {"r", dil.T("yenile")}, {"esc", dil.T("geri")}}
 	case ekIstek:
-		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"f, enter", dil.T("isteğin bütün farkı")}, {"y", dil.T("yorum yaz")}, {"o", dil.T("onayla")}, {"l", dil.T("bir dosyanın satırına yorum yaz")}, {"e", dil.T("etiketleri değiştir")}, {"a", dil.T("kendini ata ya da atamayı kaldır")}, {"b", dil.T("etkin dala birleştir")}, {"x", dil.T("isteği kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
+		return []kisayol{{"↑/↓", dil.T("kaydır")}, {"f, enter", dil.T("isteğin bütün farkı")}, {"y", dil.T("yorum yaz")}, {"o", dil.T("onayla")}, {"l", dil.T("bir dosyanın satırına yorum yaz")}, {"e", dil.T("etiketleri değiştir")}, {"a", dil.T("kendini ata ya da atamayı kaldır")}, {"b", dil.T("etkin dala birleştir")}, {"c", dil.T("kontrolleri çalıştır ya da durdur")}, {"x", dil.T("isteği kapat ya da yeniden aç")}, {"esc", dil.T("listeye dön")}}
 	case ekDallar:
 		return []kisayol{{"↑/↓", dil.T("dal seç")}, {"enter", dil.T("dala geç")}, {"n", dil.T("yeni dal")}, {"d", dil.T("dalı sil")}, {"p", dil.T("koruma")}, {"esc", dil.T("geri")}}
 	case ekCakisma:

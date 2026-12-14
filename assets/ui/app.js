@@ -1208,6 +1208,10 @@
     const meta = [k.no, " · ", tf("%s açtı", k.yazar), " · ", zaman(k.acilis)];
     if (k.tur === "istek") meta.push(" · ", el("span", { class: "kod-yazi" }, "⎇ " + k.kaynak + " → " + k.hedef));
     if (k.onay) meta.push(" · ", el("span", { class: "imza-iyi" }, tf("%d onay", k.onay)));
+    if (k.kontrol) {
+      const gecti = k.kontrol === "gecti";
+      meta.push(" · ", el("span", { class: gecti ? "imza-iyi" : "imza-kotu" }, gecti ? t("✓ kontroller geçti") : t("✗ kontroller kaldı")));
+    }
     if (k.atananlar.length) meta.push(" · ", simge("kisi", "satir-ici"), " ", k.atananlar.join(", "));
     return el("div", { class: "konu-satiri" },
       durumSimgesi(k),
@@ -1259,7 +1263,7 @@
       metin ? mdCiz(metin) : el("div", { class: "md soluk" }, el("em", null, t("Açıklama yok."))));
   }
 
-  const OLAY_SIMGELERI = { kapat: "kapat", yeniden_ac: "yenile", onay: "tamam", guncelle: "gecmis", birlesti: "istek", etiketle: "surum", ata: "kisi" };
+  const OLAY_SIMGELERI = { kapat: "kapat", yeniden_ac: "yenile", onay: "tamam", guncelle: "gecmis", birlesti: "istek", etiketle: "surum", ata: "kisi", kontrol: "tamam" };
 
   function zamanCizelgesi(k) {
     const ogeler = [yorumKarti(k.yazar, k.acilis, k.imza, k.metin, true)];

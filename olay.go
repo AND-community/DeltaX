@@ -37,6 +37,7 @@ const (
 	olayOnay      = "onay"       // isteği onaylar
 	olayGuncelle  = "guncelle"   // isteğin ucunu (kaynak dalın yeni ucu) değiştirir
 	olayBirlesti  = "birlesti"   // istek birleştirildi (Kayit: birleştirme kaydı)
+	olayKontrol   = "kontrol"    // isteğin bir kaydındaki kontrollerin sonucu (bkz. kontrol.go)
 )
 
 // Konu durumları.
@@ -67,12 +68,17 @@ type Olay struct {
 	Yol       string `json:"yol,omitempty"`    // satır yorumunun dosyası (bkz. satir_yorum.go)
 	Satir     int    `json:"satir,omitempty"`  // satır yorumunun satırı (Kayit'teki dosyada)
 	// Konunun yeni etiketleri ve atananları (bkz. konu_etiket.go).
-	KonuEtiketleri []string  `json:"konu_etiketleri,omitempty"`
-	Atananlar      []string  `json:"atananlar,omitempty"`
-	Yazar          string    `json:"yazar"`
-	TS             time.Time `json:"ts"`
-	YazarPeer      string    `json:"yazar_peer,omitempty"`
-	Imza           string    `json:"imza,omitempty"`
+	KonuEtiketleri []string `json:"konu_etiketleri,omitempty"`
+	Atananlar      []string `json:"atananlar,omitempty"`
+	// Kontrol olaylarında (bkz. kontrol.go): sonuçlar, checks.json'un
+	// SHA-256'sı ve kontrollerin çalıştığı ortam (işletim sistemi/mimari).
+	Kontroller     []kontrolSonucu `json:"kontroller,omitempty"`
+	KontrolDosyasi string          `json:"kontrol_dosyasi,omitempty"`
+	Ortam          string          `json:"ortam,omitempty"`
+	Yazar          string          `json:"yazar"`
+	TS             time.Time       `json:"ts"`
+	YazarPeer      string          `json:"yazar_peer,omitempty"`
+	Imza           string          `json:"imza,omitempty"`
 }
 
 func acanOlayMi(tur string) bool { return tur == olaySorun || tur == olayIstek }
@@ -82,7 +88,7 @@ func durumDegistirenMi(tur string) bool { return tur != olayYorum && !acanOlayMi
 
 func bilinenOlayMi(tur string) bool {
 	switch tur {
-	case olaySorun, olayIstek, olayYorum, olayKapat, olayYenidenAc, olayOnay, olayGuncelle, olayBirlesti, olaySurum, olaySurumSil, olayEtiketle, olayAta:
+	case olaySorun, olayIstek, olayYorum, olayKapat, olayYenidenAc, olayOnay, olayGuncelle, olayBirlesti, olaySurum, olaySurumSil, olayEtiketle, olayAta, olayKontrol:
 		return true
 	}
 	return false
@@ -166,6 +172,8 @@ func olayEkle(dataDir, projeID string, o Olay) (string, error) {
 		return "", errors.New(dil.T("geçersiz satır yorumu"))
 	case o.Tur == olayYorum && o.Metin == "":
 		return "", errors.New(dil.T("yorum boş olamaz"))
+	case o.Tur == olayKontrol && (!reHex64.MatchString(o.Kayit) || !kontrolSonuclariGecerli(o.Kontroller)):
+		return "", errors.New(dil.T("geçersiz kontrol sonucu"))
 	case len([]rune(o.Baslik)) > maxBaslik || len(o.Metin) > maxMetin:
 		return "", errors.New(dil.T("başlık ya da metin çok uzun"))
 	}
@@ -212,6 +220,8 @@ type KonuGirdisi struct {
 	Yol    string
 	Satir  int
 	Alinti string
+	// Kontrol olaylarında sonuçlar (bkz. kontrol.go).
+	Kontroller []kontrolSonucu
 }
 
 // Konu, bir sorunun ya da birleştirme isteğinin olaylarından çıkan hâlidir.
@@ -235,7 +245,9 @@ type Konu struct {
 	// Etiketler ve atananlar (Peer ID; bkz. konu_etiket.go).
 	Etiketler []string
 	Atananlar []string
-	Gecmis    []KonuGirdisi
+	// Kontrol sonuçları (yalnızca isteklerde; bkz. kontrol.go), geliş sırasıyla.
+	Kontroller []kontrolKaydi
+	Gecmis     []KonuGirdisi
 }
 
 // olayKaydi, katlamada kullanılan, imzası doğrulanmış bir olaydır.
@@ -294,6 +306,9 @@ func konulariOku(dataDir, projeID string, g Grup) []Konu {
 				if ok.o.Tur == olayYorum && ok.o.Yol != "" {
 					girdi.Yol, girdi.Satir = ok.o.Yol, ok.o.Satir
 					girdi.Alinti = satirAlintisi(dataDir, projeID, ok.o.Kayit, ok.o.Yol, ok.o.Satir)
+				}
+				if ok.o.Tur == olayKontrol {
+					girdi.Kontroller = ok.o.Kontroller
 				}
 				k.Gecmis = append(k.Gecmis, girdi)
 				if ok.o.TS.After(k.Son) {
@@ -391,6 +406,16 @@ func olayUygula(k *Konu, ok olayKaydi, g Grup) bool {
 		}
 		k.Atananlar = atananlar
 		return true
+	case olayKontrol:
+		// Sonucu isteğin bir kaydında kontrolleri çalıştıran üye imzalar;
+		// rozet yalnızca isteğin güncel ucundaki sonuçlardan çıkar.
+		if k.Tur != olayIstek || k.Durum == durumBirlesti || !imzali || !g.uyeMi(o.YazarPeer) ||
+			!reHex64.MatchString(o.Kayit) || !kontrolSonuclariGecerli(o.Kontroller) {
+			return false
+		}
+		k.Kontroller = append(k.Kontroller, kontrolKaydi{Peer: o.YazarPeer, Yazar: o.Yazar, Kayit: o.Kayit,
+			Ozet: o.KontrolDosyasi, Ortam: o.Ortam, TS: o.TS, Sonuclar: o.Kontroller})
+		return true
 	}
 	return false
 }
@@ -456,6 +481,8 @@ func konuOlayiDenetle(k Konu, g Grup, peer string, o Olay) error {
 		return errors.New(dil.T("bu isteği zaten onayladın"))
 	case o.Tur == olayGuncelle:
 		return errors.New(dil.T("isteği yalnızca açan güncelleyebilir"))
+	case o.Tur == olayKontrol && k.Tur != olayIstek:
+		return errors.New(dil.T("kontroller yalnızca birleştirme isteklerinde çalışır"))
 	case !g.uyeMi(peer):
 		return errors.New(dil.T("bunu yalnızca grup üyeleri yapabilir"))
 	}
@@ -502,6 +529,12 @@ func girdiAciklamasi(e KonuGirdisi) string {
 		return dil.F("%s etiketleri değiştirdi", e.Yazar)
 	case olayAta:
 		return dil.F("%s atananları değiştirdi", e.Yazar)
+	case olayKontrol:
+		c := kontrolKaydi{Sonuclar: e.Kontroller}
+		if c.gecti() {
+			return dil.F("%s kontrolleri çalıştırdı: hepsi geçti (%s)", e.Yazar, kisaHash(e.Kayit))
+		}
+		return dil.F("%s kontrolleri çalıştırdı: %s kaldı (%s)", e.Yazar, strings.Join(c.kalanlar(), ", "), kisaHash(e.Kayit))
 	}
 	if e.Yol != "" {
 		return dil.F("%s, %s satırına yorum yaptı", e.Yazar, fmt.Sprintf("%s:%d", e.Yol, e.Satir))

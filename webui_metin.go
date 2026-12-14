@@ -43,6 +43,8 @@ func webMetinleri() map[string]string {
 		"%d onay":                          webCogul(func(n int) string { return dil.N(n, "%d onay", webSayiYeri) }),
 		"%d yorum":                         webCogul(func(n int) string { return dil.N(n, "%d yorum", webSayiYeri) }),
 		"%s açtı":                          dil.T("%s açtı"),
+		"✓ kontroller geçti":               dil.T("✓ kontroller geçti"),
+		"✗ kontroller kaldı":               dil.T("✗ kontroller kaldı"),
 		"%s yayınladı":                     dil.T("%s yayınladı"),
 		"⎇ %s dalına geç":                  dil.T("⎇ %s dalına geç"),
 		"açık":                             dil.T("açık"),

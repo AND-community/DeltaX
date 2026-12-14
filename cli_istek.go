@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/lucian95511/and/dil"
 )
@@ -55,6 +56,9 @@ func cliIstek(o *cliOturum, args []string) error {
 		o.yaz(dil.F("Birleştirme isteği açıldı: %s %s (%s → %s)", o.boya(renkSari, konuNo(id)), safe(baslik), safe(kaynak), safe(hedef)))
 		o.olayNotlari(id)
 		return nil
+
+	case "kontrol", "check", "checks":
+		return o.cliIstekKontrol(args)
 
 	case "goster", "show", "view":
 		if len(args) != 1 {
@@ -208,6 +212,13 @@ func (o *cliOturum) istekYaz(k Konu) {
 			renk = renkSari
 		}
 		o.yaz(o.boya(renk, metin))
+	}
+	if son, gecti, varMi := k.kontrolDurumu(); varMi {
+		renk := renkYesil
+		if !gecti {
+			renk = renkKirmizi
+		}
+		o.yaz(o.boya(renk, kontrolRozetMetni(son, gecti, safe(uyeAdiBul(o.g, son.Peer)), time.Now())))
 	}
 	oz := istekOzetiCikar(o.dataDir, o.p.ID, o.p, k)
 	if oz.eksik {

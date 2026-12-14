@@ -176,6 +176,11 @@ func (m model) keyIstek(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.konuyaOlayYaz(k, Olay{Tur: tur})
 	case "b":
 		return m.istekYonteminiAc(k), nil
+	case "c":
+		if m.kontrolSuruyor(k.ID) {
+			return m.kontrolleriDurdur()
+		}
+		return m.kontrolleriBaslat(k)
 	}
 	return m, nil
 }
@@ -398,6 +403,7 @@ func (m model) istekSatirlari(k Konu, w int) []string {
 		}
 		satirlar = append(satirlar, stil.Render(metin))
 	}
+	satirlar = append(satirlar, m.kontrolSatirlari(k, w)...)
 	if metin := strings.TrimSpace(k.Metin); metin != "" {
 		satirlar = append(satirlar, "")
 		satirlar = append(satirlar, strings.Split(ui.Wrap(safe(metin), ui.Measure(w)-2), "\n")...)
@@ -453,7 +459,13 @@ func (m model) viewIstek(w int) (string, []ui.Hint) {
 		if m.onaylayabilirMi(k) {
 			ipuclari = append(ipuclari, ui.H("o", dil.T("onayla")))
 		}
-		ipuclari = append(ipuclari, ui.H("l", dil.T("satıra yorum")), ui.H("b", dil.T("birleştir")), ui.H("x", dil.T("kapat")))
+		ipuclari = append(ipuclari, ui.H("l", dil.T("satıra yorum")), ui.H("b", dil.T("birleştir")))
+		if m.kontrolSuruyor(k.ID) {
+			ipuclari = append(ipuclari, ui.H("c", dil.T("kontrolleri durdur")))
+		} else if m.sorun.ozet.kontrol.varMi {
+			ipuclari = append(ipuclari, ui.H("c", dil.T("kontroller")))
+		}
+		ipuclari = append(ipuclari, ui.H("x", dil.T("kapat")))
 	case durumKapali:
 		ipuclari = append(ipuclari, ui.H("x", dil.T("yeniden aç")))
 	}
@@ -538,6 +550,7 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 	if kapanacak := kapatacagiSorunlar(m.sorun.konular, oz.kayitlar); len(kapanacak) > 0 && k.Durum == durumAcik {
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(dil.F("Birleşince kapanacak sorunlar: %s", safe(konuListesiMetni(kapanacak))), arayuz.IleStil("iyi")))
 	}
+	kart.Cocuklar = append(kart.Cocuklar, m.kontrolOgeleri(k)...)
 	acik := k.Durum == durumAcik
 	hedefte := p.AktifDal == k.HedefDal
 	dugmeler := []arayuz.Oge{
@@ -794,5 +807,5 @@ func (m model) istekOlayi(o arayuz.Olay) (tea.Model, tea.Cmd, bool) {
 		m.sorun.dosya, m.diffSatirlar = o.Deger, satirlar
 		return m, nil, true
 	}
-	return m, nil, false
+	return m.kontrolMasaustuOlayi(o.ID)
 }

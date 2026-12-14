@@ -56,6 +56,16 @@ type istekOzeti struct {
 	// birleşmeden önceki ucu bu bilgisayarda bilinmiyor (bkz. istek_taban.go);
 	// kayıtlar ve dosyalar boştur ama istek dosya değiştirmemiş değildir.
 	tabanBilinmiyor bool
+	// kontrol: açık isteğin ucundaki .deltax/checks.json (bkz. kontrol.go).
+	kontrol kontrolBilgisi
+}
+
+// kontrolBilgisi, bir kayıttaki checks.json'dur: varMi false ise dosya yok;
+// hata dosya var ama okunamadı ya da geçersiz.
+type kontrolBilgisi struct {
+	varMi bool
+	d     kontrolDosyasi
+	hata  error
 }
 
 // tabanBilinmiyorMetni, özeti çıkarılamayan (ileri sarılarak birleşmiş)
@@ -76,6 +86,9 @@ func istekOzetiCikar(dataDir, projeID string, p Proje, k Konu) istekOzeti {
 	if k.Uc == "" || !nesneVarMi(dataDir, projeID, k.Uc) {
 		o.eksik = true
 		return o
+	}
+	if k.Durum == durumAcik {
+		o.kontrol.d, o.kontrol.varMi, o.kontrol.hata = kayittakiKontrolDosyasi(dataDir, projeID, k.Uc)
 	}
 	hedefUc := p.Dallar[k.HedefDal]
 	if k.Durum == durumBirlesti && k.BirlesenKayit != "" {

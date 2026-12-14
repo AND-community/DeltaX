@@ -270,6 +270,46 @@ branch's tip.
 - Like issues, every step is a signed event: approving and merging count only when validly signed by
   a group member, updating only when signed by the author.
 
+### Checks
+
+DeltaX Checks are DeltaX's own CI: a project lists its tests and linters in `.deltax/checks.json`,
+any member runs them on their own computer against a pull request's tip, and the result is attached to
+the request as a signed event, like GitHub's ✓/✗ status.
+
+```json
+{
+  "version": 1,
+  "checks": [
+    { "name": "test", "run": "go test ./...", "timeout": "15m" },
+    { "name": "lint", "run": ["go", "vet", "./..."], "dir": "tools" }
+  ]
+}
+```
+
+- `run` is a command line run through the system shell (`sh -c`, on Windows `cmd /c`) or a list of
+  a program and its arguments run directly. `timeout` is between `1s` and `2h` (10 minutes by
+  default) and `dir` is a folder inside the repository. At most 20 checks; unknown fields are ignored,
+  so a newer checks.json still opens in this version (a `version` above 1 is refused).
+- Press `c` on a pull request (**Run checks** on its desktop card, `deltax istek kontrol <no>` on the
+  command line). The request's tip is written into a temporary folder — your working folder isn't
+  touched — and the checks run there one after another; `c` again (**Stop checks**, Ctrl+C) stops them
+  together with every process they started, and nothing is published.
+- **Nothing runs without your approval.** A checks.json runs on your computer for the first time only
+  after its commands are shown and you approve them (`y` in the terminal, the dialog on the desktop,
+  `--guven`/`--trust` on the command line). The approval covers exactly that content, so you are asked
+  again when a request changes its checks.json, and the dialog warns when someone else opened the
+  request: the code that runs is theirs.
+- The commands run as you, but without AND's plugin key (`AND_*` variables are removed); `CI=true` and
+  `DELTAX_KONTROL=1` are set. Output stays on your computer: the request shows the last lines of a
+  failed check under **Last run on this computer**, while the published event carries only each
+  check's name, result and duration, the commit and your operating system.
+- The request's badge — "✓ Checks passed (2)" or "✗ Checks failed: lint", with who ran them and when —
+  counts only results for the request's current tip and each member's latest run there; if anyone's
+  latest run failed, it says failed. The list on the rich page shows the same badge. After a new commit
+  on the request the checks need to run again.
+- `deltax kontrol` runs the checks in the working folder without publishing anything and exits with a
+  non-zero code when one fails, so it fits scripts and git hooks.
+
 ### Branch protection
 
 The group's founder or an admin can protect a project's branch, like GitHub's branch protection rules:
@@ -554,7 +594,8 @@ folder. Every command has a Turkish name and its git counterpart:
 | `deltax uzaklar` | `remotes` | Tips received from members and how many new commits each has |
 | `deltax sikistir`, `deltax dogrula` | `gc`, `fsck` | Compress old (uncompressed) objects; check the repository's integrity (corrupt or missing objects) |
 | `deltax sorun [--hepsi] [--etiket l] [--bana]`, `sorun ac title [-m description]`, `sorun etiket no labels`, `sorun ata no members`, `sorun goster no`, `sorun yorum no -m text`, `sorun kapat no [-m text]`, `sorun yeniden-ac no` | `issue` (`list --all`, `new`, `show`, `comment`, `close`, `reopen`) | The project's issues: list the open ones (`--hepsi`: all), open one, show it with its comments, comment, close, reopen; `no` is the number in the list (`#a1b2c3`) or its start |
-| `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya path --satir n] -m text`, `istek onayla no`, `istek birlestir no [--sikistir] [--ileri]`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `merge [--squash] [--ff-only]`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, merge into the active branch (which must be the target branch; with a merge commit, squashed or fast-forwarded, see Pull requests), close, reopen |
+| `deltax istek [--hepsi]`, `istek ac title [--kaynak branch] [--hedef branch] [-m description]`, `istek goster no`, `istek fark no`, `istek yorum no [--dosya path --satir n] -m text`, `istek onayla no`, `istek kontrol no [--guven]`, `istek birlestir no [--sikistir] [--ileri]`, `istek kapat no`, `istek yeniden-ac no` | `pr` (`list --all`, `new --head --base`, `show`, `diff`, `comment`, `approve`, `check [--trust]`, `merge [--squash] [--ff-only]`, `close`, `reopen`) | Pull requests: list, open (by default the active branch into `ana`), show with commits and changed files, diff, comment, approve, run the checks on the request's tip and attach the signed result (see Checks), merge into the active branch (which must be the target branch; with a merge commit, squashed or fast-forwarded, see Pull requests), close, reopen |
+| `deltax kontrol [--guven]` | `check [--trust]` | Run the `.deltax/checks.json` checks in the working folder without publishing anything; exits with a non-zero code when one fails (see Checks) |
 | `deltax surum`, `surum yayinla tag [commit] [-t title] [-m notes]`, `surum goster tag`, `surum arsiv tag [-o folder]`, `surum sil tag` | `release` (`list`, `create`, `show`, `download`, `delete`) | Releases: list, publish or edit (notes from the commits since the previous release when empty), show with the commits since the previous release, write the source code as a .zip, delete (the tag stays) |
 | `deltax arsiv [commit] [-o folder]` | `archive` | Write a commit's files as a .zip archive |
 | `deltax etkinlik` | `activity` | Contributors, commits per week and recent activity |
@@ -660,6 +701,7 @@ Line diffs use Myers's O(ND) algorithm in linear space (git's default is Myers t
 - **Integrity:** the name of every object in a packet is its own sha256 hash; when unpacking, the hash is recomputed and checked, and entries that don't match are silently skipped. A delta entry is first rebuilt from its base (a broken delta is skipped the same way) and the result is checked against its name; if the base is missing on the receiving side, applying the packet stops with an error instead of leaving the commit incomplete.
 - **Signed commits:** every commit is signed with its author's AND identity (see Signed commits); you can see that a commit really came from that peer and was not changed afterwards, without trusting the "Author" name in it.
 - **Signed issues and pull requests:** their events are signed the same way; closing and reopening is applied only when validly signed by the author, the founder or an admin, approving and merging only when signed by a group member, updating a pull request only when signed by its author (see Issues, Pull requests).
+- **Checks run only with consent.** A pull request's checks never start by themselves: a checks.json runs on a computer only after its commands were shown there and approved, and the approval is bound to the file's SHA-256, so a changed file asks again. Checks run in a temporary copy of the request's tip without AND's plugin key, are stopped together with all their child processes on timeout or cancel, and only each check's name, result and duration are published — never its output. A result counts only when validly signed by a group member, on a pull request that isn't merged (see Checks).
 - **Automatic file consent only from group members:** AND's file-transfer consent flow is preserved. A file with the `projeag-` prefix is accepted automatically only if the sender's Peer ID as verified by libp2p (`FileConsentReq.SenderID` — it can't be spoofed) belongs to a member of a group known locally; otherwise manual consent is requested as usual.
 - **Target check on pull requests:** when a member's pull request is answered automatically, the Peer ID given in the request is compared with the group member list known locally at that moment — so nobody can redirect data outside the group by giving a fake target Peer ID.
 - **Founder and admin verification.** Invitation/roster/close messages are accepted only if the sender's peer ID matches the already known `KurucuPeer` (founder) or `Yoneticiler` (admins) list — someone who has never been a member of the group can't take over the roster with a fake message.
@@ -681,6 +723,7 @@ DeltaX/
   projeler/<projectID>/meta.json       (branches, active branch, remote branches, tags, tips, pull request tips and issue events pushed to members, path of the linked working folder; for a clone, its source and mirror state)
   projeler/<projectID>/GORULEN.json    (when you last saw each issue, pull request and release; for the "new" marks)
   projeler/<projectID>/OLAYLAR.json    (hashes of the issue, pull request and release events, in the order they arrived; the events themselves are in the object store)
+  projeler/<projectID>/kontrol_guveni.json (SHA-256 of the checks.json contents you approved to run on this computer)
   projeler/<projectID>/nesneler/…      (content-addressed commit/tree/blob store, zlib-compressed)
   projeler/<projectID>/DURUM_ONBELLEK.json (file size/time → hash cache; rebuilt if deleted)
   projeler/<projectID>/calisma/…       (default working folder — when the project isn't linked to a folder of your own)
@@ -721,7 +764,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.10.0",
+  "version":     "2.11.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p"],
@@ -769,6 +812,10 @@ Source code: [this repository](.)
 | `dal_koruma_ekran.go` | The branch protection screen in the terminal and its dialog on the desktop |
 | `istek_yontem.go` | Pull request merge methods: merge commit, squash (and recognizing a squash commit later), fast-forward |
 | `istek_yontem_ekran.go` | Choosing the merge method: the terminal screen and the desktop dialog |
+| `kontrol.go` | DeltaX Checks: reading `.deltax/checks.json`, approval per content, running the checks in a temporary copy of a commit with timeouts, the signed result event and the badge |
+| `kontrol_surec_unix.go`, `kontrol_surec_windows.go`, `kontrol_surec_diger.go` | Starting a check through the system shell and stopping it with all its child processes (a process group on Unix, `taskkill /T` on Windows) |
+| `kontrol_ekran.go` | Checks in the interface: `c` and the confirmation in the terminal, the card, button and dialog on the desktop, publishing the result |
+| `cli_kontrol.go` | `deltax kontrol` and `deltax istek kontrol` |
 | `bakim.go` | Object compression (gc), repository verification (fsck), status cache |
 | `depo.go` | Operations that change a project (commit, branch, merge): project lock, fresh reads from disk |
 | `cli.go` | Command line (`deltax status`, `commit`, `log` …), commit references, unified diff format |
@@ -800,6 +847,7 @@ Source code: [this repository](.)
 
 | Version | Change |
 |-------|------------|
+| 2.11.0 | DeltaX Checks: a project lists its tests and linters in `.deltax/checks.json`; `c` on a pull request (**Run checks** on the desktop, `deltax istek kontrol`) runs them on your computer in a temporary copy of the request's tip and attaches a signed ✓/✗ result, shown as a badge on the request and in the rich page's list. A checks.json runs only after you approve its commands (again when they change), the output stays on your computer, and `deltax kontrol` runs the checks in the working folder for scripts and git hooks |
 | 2.10.0 | Stars and forks: `y` in Explore (**Star** on the desktop) stars a repository with a listing signed by your AND identity, or removes the star; `f` (the **Starred** filter, `deltax katalog --yildizli`) shows only the repositories you starred. Forks are marked in the list, a fork's details lead to its source (`u`, **Open source**) and a repository's details list its forks |
 | 2.9.0 | Cloning public repositories: `k` in Explore (**Clone** on the desktop) fetches a repository with all its branches and tags from its owner or a mirror into a new project of one of your groups; everything is checked against the owner's signed listing before it is written, and a packet nobody asked for is rejected. A clone remembers its source (shown in the project header and in Visibility) and gets what is new with **Update from source** (`k` in Explore, `g` in Remote Branches) as remote branches named Source. Cloners can be mirrors (on by default) and serve the repository while its owner is away; a published clone is listed as a fork |
 | 2.8.0 | Public repositories and Explore: the group's founder or an admin publishes a project to a catalog that every DeltaX shares over AND's plugin P2P channel (`y` in the project panel, Visibility on the desktop). The listing is signed by its owner, carries the branch and tag tips, updates itself when they change and can be hidden again; Explore (main menu, a card on the desktop home screen, `deltax katalog`) searches it by name, description, language and topic, sorts by activity, stars or name, and can hide an author. Needs AND's new `p2p` permission |

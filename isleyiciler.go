@@ -111,6 +111,10 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.aynaSonucuGeldi(msg)
 	case yildizSonucu:
 		return m.yildizSonucuGeldi(msg)
+	case kontrolIlerlemesi:
+		return m.kontrolIlerledi(msg)
+	case kontrolBitti:
+		return m.kontrolSonucuGeldi(msg)
 	case basitSonuc:
 		return m.basitSonucGeldi(msg)
 	case grupOlusturSonucu:

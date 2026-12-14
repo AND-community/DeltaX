@@ -1326,6 +1326,10 @@ func (m model) keyOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case onayYazarGizle, onayGizlemeleriKaldir, onayAcikYayinla, onayAcikGizle:
 			m.pending = false
 			return m.kesfetOnaylandi()
+		case onayKontrol:
+			m.pending = false
+			m.ekran = ekIstek
+			return m.kontrolOnaylandi()
 		case onayBirlesmeIptal:
 			m.ekran = ekDurum
 			return m, pendingCmd(m, birlesmeIptalCmd(m.dataDir, m.aktifProje.ID))
