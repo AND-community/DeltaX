@@ -474,6 +474,9 @@ type webProje struct {
 	Bildirim   string         `json:"bildirim,omitempty"`
 	Hata       bool           `json:"hata,omitempty"`
 	ImzaKurali bool           `json:"imzaKurali,omitempty"`
+	// Telefon: DeltaX AND'ın kendi sürecinde (telefonda) çalışıyor; sayfa
+	// orada olmayan işlemleri (kaynak kodu arşivi) göstermez (bkz. gomulu.go).
+	Telefon bool `json:"telefon,omitempty"`
 	// Korumalar, korunan dallardır; KorumaYetkisi, kullanıcının onları
 	// değiştirebildiğidir (bkz. dal_koruma.go).
 	Korumalar     []webDalKorumasi `json:"korumalar"`
@@ -500,7 +503,7 @@ func (m model) webProjeOzeti() webProje {
 	if p == nil {
 		return webProje{}
 	}
-	o := webProje{ID: p.ID, Ad: safe(p.Ad), Dal: safe(p.AktifDal), Mesgul: m.pending,
+	o := webProje{ID: p.ID, Ad: safe(p.Ad), Dal: safe(p.AktifDal), Mesgul: m.pending, Telefon: m.gomulu,
 		Dallar: []webRef{}, Etiketler: []webRef{}, Korumalar: []webDalKorumasi{}}
 	if g := m.aktifGrup; g != nil {
 		o.Grup = safe(g.Ad)

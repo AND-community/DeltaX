@@ -1525,7 +1525,9 @@
         el("button", { class: "dugme", on: { click: () => silKap.replaceChildren(silDugmesi()) } }, t("Vazgeç")))) } }, simge("sil"), t("Sürümü sil"));
     if (s.duzenleyebilir) silKap.append(silDugmesi());
     const dugmeler = el("div", { class: "dugme-satiri" },
-      el("button", { class: "dugme eylem", on: { click: () => islem("surumArsiv", { etiket: s.etiket }) } }, simge("indir"), t("Kaynak kodu (.zip)")),
+      // Telefonda yazılacak bir dışa aktarma klasörü yok.
+      D.proje && D.proje.telefon ? null
+        : el("button", { class: "dugme eylem", on: { click: () => islem("surumArsiv", { etiket: s.etiket }) } }, simge("indir"), t("Kaynak kodu (.zip)")),
       el("button", { class: "dugme", on: { click: () => kodaGit(s.etiket) } }, simge("kod"), t("Bu sürümde gözat")),
       s.duzenleyebilir ? el("button", { class: "dugme eylem", on: { click: () => islem("surumDuzenle", { etiket: s.etiket }) } }, simge("ayarlar"), t("Düzenle")) : null,
       silKap);

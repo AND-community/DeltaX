@@ -209,7 +209,7 @@ the desktop, and records are signed with the same identity. What's different:
   chat's stays "Send").
 
 If AND's identity isn't available yet when DeltaX starts, DeltaX doesn't open without one: it shows the
-reason and a **Try again** button.
+reason and a **Try again** button; once it has one, the rich page opens too.
 
 ### Signed commits
 

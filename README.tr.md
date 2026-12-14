@@ -196,7 +196,7 @@ masaüstündeki gibidir; kayıtlar aynı kimlikle imzalanır. Farklar:
   eklentilerin metinlerini değiştirmez (DeltaX'te "Gönder" "Push" olur, sohbette "Send" kalır).
 
 DeltaX açılırken AND kimliği henüz alınamıyorsa kimliksiz açılmaz: nedenini ve **Yeniden dene**
-düğmesini gösterir.
+düğmesini gösterir; kimlik gelince zengin sayfa da açılır.
 
 ### İmzalı kayıtlar
 

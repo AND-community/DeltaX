@@ -67,10 +67,18 @@ func gomuluWebKoku(dataDir string) string {
 // çalışmada; exe'de AND sayfayı manifest'teki web_ui'den bulur). Sayfa
 // DeltaX'in damgasıyla çıkarılmadıysa yok sayılır.
 func (m model) WebUIDizini() (dizin, giris string, ok bool) {
-	if !m.gomulu || m.web.kok == "" {
+	if !m.gomulu {
 		return "", "", false
 	}
-	dizin = filepath.Join(m.web.kok, "assets", "ui")
+	return gomuluWebUIDizini(m.web.kok)
+}
+
+// gomuluWebUIDizini, kok'e DeltaX'in damgasıyla çıkarılmış sayfadır.
+func gomuluWebUIDizini(kok string) (dizin, giris string, ok bool) {
+	if kok == "" {
+		return "", "", false
+	}
+	dizin = filepath.Join(kok, "assets", "ui")
 	if _, err := os.Stat(filepath.Join(dizin, webUIDamgaAdi)); err != nil {
 		return "", "", false
 	}
@@ -162,9 +170,20 @@ func (k kimlikBekleyen) View() string {
 	return "DeltaX: " + k.hata + "\n"
 }
 
+// WebUIDizini, asıl modelinkiyle aynı yerdir: AND oturumun sayfasını bu
+// ekranla açılan oturumda da (kimlik gelip asıl model sayfayı çıkarınca)
+// bulabilsin. Sayfa bu ekranda gösterilmez (bkz. Arayuz, WebGizle).
+func (k kimlikBekleyen) WebUIDizini() (dizin, giris string, ok bool) {
+	if k.client == nil {
+		return "", "", false
+	}
+	return gomuluWebUIDizini(gomuluWebKoku(k.dataDir))
+}
+
 func (k kimlikBekleyen) Arayuz() arayuz.Ekran {
 	govde := arayuz.Bos("uyari", dil.T("DeltaX açılamadı"), strings.TrimSpace(k.hata))
-	ekran := arayuz.Ekran{Baslik: "DeltaX", Ikon: "kod", Govde: &govde, Mesgul: k.deneniyor}
+	// Önceki açılıştan kalan sayfa bağlansa bile bu ekranın üstüne çıkmasın.
+	ekran := arayuz.Ekran{Baslik: "DeltaX", Ikon: "kod", Govde: &govde, Mesgul: k.deneniyor, WebGizle: true}
 	if k.client != nil {
 		ekran.Araclar = []arayuz.Oge{arayuz.Dugme("kimlikYeniden", dil.T("Yeniden dene"),
 			arayuz.Birincil, arayuz.IleIkon("yenile"), arayuz.DevreDisiIse(k.deneniyor))}

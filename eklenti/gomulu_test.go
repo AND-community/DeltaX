@@ -1,6 +1,7 @@
 package eklenti
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -217,5 +218,63 @@ func TestGomulu_WebUIDizini(t *testing.T) {
 	m.gomulu = false
 	if _, _, ok := m.WebUIDizini(); ok {
 		t.Error("exe'de sayfayı AND manifest'ten bulur; WebUIDizini boş dönmeli")
+	}
+}
+
+// Kimlik beklenirken açılan oturumda da AND sayfayı bulabilmeli (yoksa kimlik
+// gelince zengin sayfa o oturumda hiç bağlanmaz), ama bekleme ekranının
+// üstüne çıkmamalı: önceki açılıştan kalan sayfa eski veriyi gösterirdi.
+func TestGomulu_KimlikBeklerkenSayfa(t *testing.T) {
+	imzalayiciyiKoru(t)
+	dataDir := t.TempDir()
+	if err := webUIKur(gomuluWebKoku(dataDir)); err != nil {
+		t.Fatal(err)
+	}
+	sahte := pluginapitest.Yeni()
+	sahte.KimlikAyarla(pluginapitest.Kimlik{Ad: "deneme"})
+	k, ok := New(sahte.Test(t), dataDir).(kimlikBekleyen)
+	if !ok {
+		t.Fatalf("kimliksiz açılış bekleme ekranı olmalıydı: %T", New(sahte.Test(t), dataDir))
+	}
+	dizin, giris, ok := k.WebUIDizini()
+	if !ok || giris != "index.html" || dizin != filepath.Join(dataDir, "DeltaX", "arayuz", "assets", "ui") {
+		t.Errorf("WebUIDizini = %q, %q, %v", dizin, giris, ok)
+	}
+	if !k.Arayuz().WebGizle {
+		t.Error("bekleme ekranında sayfa gizlenmeli")
+	}
+	if _, _, ok := (kimlikBekleyen{dataDir: dataDir, hata: "x"}).WebUIDizini(); ok {
+		t.Error("istemci yokken sayfa bağlanmamalı")
+	}
+}
+
+// Telefonda sayfa da yazılamayan kaynak kodu arşivini önermez.
+func TestGomulu_SayfaTelefonuBilir(t *testing.T) {
+	s := gomuluSurucu(t)
+	projeKur(t, s)
+	o := modeli(s).webProjeOzeti()
+	if !o.Telefon {
+		t.Error("telefonda sayfa özeti telefon demeli")
+	}
+	if b, err := json.Marshal(o); err != nil || !strings.Contains(string(b), `"telefon":true`) {
+		t.Errorf("özet JSON'u: %s %v", b, err)
+	}
+	m := modeli(s)
+	m.gomulu = false
+	if m.webProjeOzeti().Telefon {
+		t.Error("exe'de telefon bayrağı olmamalı")
+	}
+
+	b, err := gomuluUI.ReadFile(gomuluUIKoku + "/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kaynak := string(b)
+	i := strings.Index(kaynak, `islem("surumArsiv"`)
+	if i < 0 || strings.Count(kaynak, `islem("surumArsiv"`) != 1 {
+		t.Fatal("app.js'te tek bir kaynak kodu arşivi düğmesi beklenirdi")
+	}
+	if onu := kaynak[max(0, i-300):i]; !strings.Contains(onu, "D.proje.telefon") {
+		t.Error("kaynak kodu arşivi düğmesi telefonda gizlenmiyor")
 	}
 }
