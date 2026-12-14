@@ -132,6 +132,13 @@
     // mesajı); sayfa yeniden çizilince alanlara geri konur.
     taslak: {},
   };
+  // darEkran: telefon genişliği. Orada yan yana fark okunmaz (her sütun birkaç
+  // harf kalır): fark hep birleşik gösterilir, seçim gizlenir (bkz. app.css);
+  // ekran genişleyince (telefon yan çevrilince) sayfa seçilen görünümle
+  // yeniden çizilir.
+  const darEkran = window.matchMedia("(max-width: 700px)");
+  const farkGorunumu = () => darEkran.matches ? "birlesik" : D.farkGorunum;
+  darEkran.addEventListener("change", () => { if (D.hazir) ciz(); });
   // Verisi DeltaX'te değişebilen sekmeler: proje özetinin veri damgası
   // değişince sessizce yeniden çizilir.
   const VERI_SEKMELERI = new Set(["degisiklikler", "sorunlar", "istekler", "surumler"]);
@@ -253,6 +260,8 @@
     }));
     const kok = document.getElementById("uygulama");
     if (kok) kok.classList.toggle("mesgul", !!p.mesgul);
+    const eskiSekmeler = ustKap.querySelector(".sekmeler");
+    const kaydirma = eskiSekmeler ? eskiSekmeler.scrollLeft : 0;
     ustKap.replaceChildren(
       el("div", { class: "ust-satir" },
         el("div", { class: "baslik" }, simge("klasor", "klasor"), el("span", { class: "grup" }, p.grup || ""), el("span", { class: "ayrac" }, "/"),
@@ -260,8 +269,22 @@
         el("div", { class: "bosluk" }),
         p.adres ? adresKutusu(p.adres) : null),
       sekmeler);
+    // Dar ekranda sekmeler yana kayar: yeniden çizim kaydırmayı korur, seçili
+    // sekme görünmüyorsa görünür yapılır.
+    sekmeler.scrollLeft = kaydirma;
+    seciliGorunsun(sekmeler);
     mesgulKap.replaceChildren(p.mesgul ? el("div", { class: "cizgi-ust", role: "progressbar" }) : el("div", { style: "height:2px" }));
     bildirimCiz();
+  }
+
+  // seciliGorunsun: yana kayan bir sekme şeridinde seçili sekme görünür alanda
+  // değilse şeridi ona kaydırır.
+  function seciliGorunsun(serit) {
+    const s = serit.querySelector(".secili");
+    if (!s || serit.scrollWidth <= serit.clientWidth) return;
+    const a = s.getBoundingClientRect(), b = serit.getBoundingClientRect();
+    if (a.left < b.left) serit.scrollLeft -= b.left - a.left + 16;
+    else if (a.right > b.right) serit.scrollLeft += a.right - b.right + 16;
   }
 
   function bildirimCiz() {
@@ -677,7 +700,8 @@
     kap.replaceChildren(yukleniyor());
     const k = await iste("kayit", { kayit: hash });
     if (!guncel() || G.secili !== hash) return;
-    const imza = k.imza === "gecerli" ? el("span", { class: "imza-iyi" }, "✓ ", k.imzaAciklama) : k.imza === "gecersiz" ? el("span", { class: "imza-kotu" }, "✗ ", k.imzaAciklama) : el("span", { class: "soluk" }, k.imzaAciklama);
+    // Açıklama ✓/✗ işaretini kendisi taşır (bkz. imzaDurumAciklamasi).
+    const imza = el("span", { class: k.imza === "gecerli" ? "imza-iyi" : k.imza === "gecersiz" ? "imza-kotu" : "soluk" }, k.imzaAciklama);
     const ebeveynler = (k.ebeveynler || []).map((e, i) => [i ? " " : null, el("button", { class: "hash", on: { click: () => { G.secili = e; G.dosya = ""; govdeCiz(); } } }, kisa(e))]);
     const farkKap = el("div");
     const dosyaDugmeleri = k.dosyalar.map((d) => {
@@ -729,8 +753,8 @@
     const tablo = el("div", { class: "kod-kap" });
     const ciz = () => tablo.replaceChildren(f.ikili ? el("div", { class: "bos" }, t("İkili dosya: içeriği gösterilmez."))
       : !f.satirlar.length ? el("div", { class: "bos" }, t("Değişiklik yok."))
-      : D.farkGorunum === "yan" ? yanYanaFark(f.satirlar, yol, ek) : birlesikFark(f.satirlar, yol, ek));
-    const secim = el("div", { class: "dugme-grubu" },
+      : farkGorunumu() === "yan" ? yanYanaFark(f.satirlar, yol, ek) : birlesikFark(f.satirlar, yol, ek));
+    const secim = el("div", { class: "dugme-grubu fark-secimi" },
       ["yan", "birlesik"].map((g) => el("button", { class: "dugme" + (D.farkGorunum === g ? " secili" : ""), "data-g": g,
         on: { click: () => { D.farkGorunum = g; for (const b of secim.children) b.classList.toggle("secili", b.dataset.g === g); ciz(); } } },
       g === "yan" ? t("Yan yana") : t("Birleşik"))));
@@ -1236,14 +1260,15 @@
         el("span", { class: "soluk" }, tf("%s açtı", k.yazar), " · ", zaman(k.acilis), k.yorum ? [" · ", tf("%d yorum", k.yorum)] : null),
         k.istek ? el("span", { class: "dallar" }, el("span", { class: "rozet dal" }, "⎇ " + k.kaynak), " → ", el("span", { class: "rozet dal" }, "⎇ " + k.hedef)) : null));
     const parcalar = [geri, ust];
-    let icerik;
+    let icerik, icSekmeler = null;
     if (k.istek) {
       const ia = k.istek;
       if (!["konusma", "kayitlar", "dosyalar"].includes(S.bolum)) S.bolum = "konusma";
       const bolum = (b, ad, n) => el("button", { class: "ic-sekme" + (S.bolum === b ? " secili" : ""), role: "tab", "aria-selected": String(S.bolum === b),
         on: { click: () => { if (S.bolum !== b) { S.bolum = b; govdeCiz(true); } } } }, ad, el("span", { class: "sayac" }, sayi(n)));
-      parcalar.push(el("nav", { class: "ic-sekmeler", role: "tablist" },
-        bolum("konusma", t("Konuşma"), k.yorum), bolum("kayitlar", t("Kayıtlar"), ia.kayitlar.length), bolum("dosyalar", t("Değişen dosyalar"), ia.dosyalar.length)));
+      icSekmeler = el("nav", { class: "ic-sekmeler", role: "tablist" },
+        bolum("konusma", t("Konuşma"), k.yorum), bolum("kayitlar", t("Kayıtlar"), ia.kayitlar.length), bolum("dosyalar", t("Değişen dosyalar"), ia.dosyalar.length));
+      parcalar.push(icSekmeler);
       if (S.bolum === "kayitlar") {
         icerik = ia.eksik ? bosKutu(t("Bu isteğin kayıtları henüz bu bilgisayara gelmedi; isteği açan üyeden çek iste."))
           : ia.tabanBilinmiyor ? bosKutu(t("Bu istek ileri sarılarak birleşti; hedef dalın birleşmeden önceki hâli bu bilgisayarda bilinmediği için değişiklikleri gösterilemiyor."))
@@ -1255,6 +1280,7 @@
     }
     if (!icerik) icerik = el("div", { class: "iki-sutun" }, zamanCizelgesi(k), yanPanel(k));
     kap.replaceChildren(...parcalar, icerik);
+    if (icSekmeler) seciliGorunsun(icSekmeler);
   }
 
   function yorumKarti(yazar, ts, imza, metin, ilk) {

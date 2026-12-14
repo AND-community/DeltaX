@@ -198,6 +198,11 @@ masaüstündeki gibidir; kayıtlar aynı kimlikle imzalanır. Farklar:
 DeltaX açılırken AND kimliği henüz alınamıyorsa kimliksiz açılmaz: nedenini ve **Yeniden dene**
 düğmesini gösterir; kimlik gelince zengin sayfa da açılır.
 
+Zengin sayfa telefona uyar: dar ekranda üst kısım küçülür (proje adresi bir kopyalama düğmesidir,
+tamamı Ayarlar'dadır), farklar hep birleşik gösterilir, kod satırları kaydırılır, dosya listesinde
+kayıt mesajı sütunu yerine yalnızca adlar görünür, düğmeler ve satırlar parmakla basılacak
+büyüklüktedir. Yazı alanları 16 px olduğundan iOS yazmaya başlayınca sayfayı yakınlaştırmaz.
+
 ### İmzalı kayıtlar
 
 Her kayıt, yazarının AND kimliğiyle imzalanır: kayıt, yazarın Peer ID'sini ve kaydın içeriğinin imzasını taşır. İmzayı AND atar (`sign` izni); AND veriyi bir alan ayırıcıyla sardığı için bu imza AND'ın kendi mesajlarının (forum, sohbet, moderasyon) yerine geçemez. Doğrulamak için anahtar dağıtmak gerekmez: Peer ID, yazarın açık anahtarını içerir. Günlük'te ve kaydın ayrıntısında imza durumu görünür:
@@ -714,7 +719,7 @@ DeltaX grup mesajlarını AND'ın DM geçmişinden okur ve nereye kadar işledi�
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.14.0",
+  "version":     "2.15.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p", "background"],
@@ -796,6 +801,7 @@ içindedir, `/` ile başlayanlar deponun kökündedir. Kökteki `main.go` yalnı
 | `webui_konu.go` | Sayfanın Değişiklikler, Sorunlar, Çekme İstekleri ve Sürümler sekmeleri: listeler, ayrıntılar, satır yorumlu istek farkı ve sayfadaki eylemlerin klasik işleyicilerle yürütülmesi |
 | `webui_metin.go` | Sayfanın AND'ın dilindeki metinleri (çoğul biçimleriyle) |
 | `assets/ui/` | Sayfanın kendisi: `index.html`, `app.js` (sekmeler), `vurgu.js` (sözdizimi renklendirme), `md.js` (Markdown), `app.css` |
+| `onizleme_test.go` | Sayfanın önizleme sunucusu (`onizleme` derleme etiketi): tarayıcıda gerçek modele bağlı örnek bir proje — `DELTAX_ONIZLEME=127.0.0.1:8765 go test -tags onizleme -run TestOnizleme ./Eklentiler/DeltaX/eklenti` |
 
 ---
 
@@ -803,6 +809,7 @@ içindedir, `/` ile başlayanlar deponun kökündedir. Kökteki `main.go` yalnı
 
 | Sürüm | Değişiklik |
 |-------|------------|
+| 2.15.0 | Zengin sayfa telefonda: küçük üst kısım, hep birleşik fark, kaydırılan kod satırları, parmağa göre düğme ve satırlar, hep görünen seçili sekme, 16 px yazı alanları (iOS yakınlaştırmaz). Bir kaydın imza satırındaki çift ✓ düzeltildi. Sayfa için önizleme sunucusu (`onizleme_test.go`) |
 | 2.14.0 | Telefonda: AND'ın Android ve iOS uygulamaları DeltaX'i kendi süreçlerinde çalıştırır (kod `eklenti` paketine taşındı; `eklenti.New`). Orada projeler DeltaX'in kendi klasöründe durur, klasör işlemleri, dışa aktarma ve kontroller kapalıdır, zengin sayfa AND'ın veri klasörüne yazılır. DeltaX'in çevirileri artık AND'ın ortak kataloğuna girmez (kendi sözlüğü, `internal/dil`) |
 | 2.13.0 | Şifreli ayna: sürekli açık duran bir DeltaX, grubun paketlerini grup anahtarıyla şifreli olarak, anahtarı hiç almadan saklar ve sonradan açılan üyelere iletir. Kurucu ya da bir yönetici onu Peer ID'siyle ekler (grup panelinde `a` › `n`), sahibi Ana menü › **Şifreli ayna**'da kabul eder; herkese gönderim değişikliği oraya da bırakır, üyeler aynayla 5 dakikada bir, AND'ın arka plan zamanlayıcısı DeltaX'i uyandırınca (yeni `background` izni) ya da `e` ile eşitlenir |
 | 2.12.0 | Zorunlu kontroller: korumalı bir dal kontrollerin geçmesini isteyebilir (dal koruması ekranında `c`, masaüstü penceresinde **Birleşmeden önce kontroller geçmeli**); böyle bir istek ancak son kaydındaki rozet geçti derse birleşir. İstek listeleri ✓/✗ gösterir; `.deltax/checks.json`'u değiştiren istek inceleyenlerini uyarır |

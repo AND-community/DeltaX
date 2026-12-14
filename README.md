@@ -211,6 +211,11 @@ the desktop, and records are signed with the same identity. What's different:
 If AND's identity isn't available yet when DeltaX starts, DeltaX doesn't open without one: it shows the
 reason and a **Try again** button; once it has one, the rich page opens too.
 
+The rich page fits the phone: a narrow screen gets a compact header (the project address is a copy
+button; the full address is under Settings), diffs are always unified, code lines wrap, the file list
+shows names without the commit message column, and buttons and rows are sized for fingers. Text fields
+use a 16 px font, so iOS doesn't zoom in when you start typing.
+
 ### Signed commits
 
 Every commit is signed with its author's AND identity: it carries the author's Peer ID and a signature
@@ -819,7 +824,7 @@ are received.
 {
   "name":        "DeltaX",
   "label":       "DeltaX",
-  "version":     "2.14.0",
+  "version":     "2.15.0",
   "description": "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
   "author":      "AND",
   "permissions": ["dm", "file", "sign", "p2p", "background"],
@@ -905,6 +910,7 @@ calls `eklenti.Main()`, so AND's mobile app can build the same package into its 
 | `webui_konu.go` | The page's Changes, Issues, Pull requests and Releases tabs: lists, details, a pull request's diff with line comments, and running the page's actions through the classic handlers |
 | `webui_metin.go` | The page's texts in AND's language (with plural forms) |
 | `assets/ui/` | The page itself: `index.html`, `app.js` (tabs), `vurgu.js` (syntax highlighting), `md.js` (Markdown), `app.css` |
+| `onizleme_test.go` | Preview server for the page (build tag `onizleme`): a sample project in the browser, wired to the real model — `DELTAX_ONIZLEME=127.0.0.1:8765 go test -tags onizleme -run TestOnizleme ./Eklentiler/DeltaX/eklenti` |
 
 ---
 
@@ -912,6 +918,7 @@ calls `eklenti.Main()`, so AND's mobile app can build the same package into its 
 
 | Version | Change |
 |-------|------------|
+| 2.15.0 | The rich page on the phone: compact header, always-unified diffs, wrapped code lines, finger-sized buttons and rows, the selected tab always in view, 16 px text fields (no iOS zoom). Fixed a doubled ✓ in a commit's signature line. A preview server for the page (`onizleme_test.go`) |
 | 2.14.0 | On the phone: AND's Android and iOS apps run DeltaX in their own process (the code moved to the `eklenti` package; `eklenti.New`). There, projects live in DeltaX's own folder, folder actions, exporting and checks are off, and the rich page is written to AND's data folder. DeltaX's translations no longer go into AND's shared catalog (own dictionary, `internal/dil`) |
 | 2.13.0 | Encrypted mirror: an always-on DeltaX keeps a group's packets encrypted with the group key, without ever getting the key, and hands them to members who come online later. The founder or an admin adds one by Peer ID (`a` › `n` in the group panel), its owner accepts on Main menu › **Encrypted mirror**; pushing to everyone also leaves the change there, and members sync with it every 5 minutes, when AND's background scheduler wakes DeltaX (new `background` permission) or with `e` |
 | 2.12.0 | Required checks: a protected branch can require passing checks (`c` in the branch protection screen, **Checks must pass before merging** in the desktop dialog); such a request is merged only when the badge on its latest commit says passed. The pull request lists show ✓/✗, and a request that changes `.deltax/checks.json` warns its reviewers |

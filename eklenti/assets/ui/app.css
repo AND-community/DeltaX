@@ -467,3 +467,70 @@ label.secenek input { accent-color: var(--vurgu); margin: 0; }
 .cakisma-taraf.secili { border-left-color: var(--iyi); background: color-mix(in srgb, var(--iyi) 9%, transparent); }
 .cakisma-taraf-ust { display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 13px; }
 .cakisma-satirlar { padding: 4px 10px 8px; white-space: pre; overflow-x: auto; }
+
+/* ── Telefon ───────────────────────────────────────────────── */
+/* Dar ekran (telefon, ya da AND'ın dar bir penceresi): üst kısım küçülür,
+   kenar boşlukları daralır, kod satırları kaydırılır, iki sütunlu yerler alt
+   alta gelir. Fark burada hep birleşik çizilir (bkz. app.js, darEkran). */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 700px) {
+  .fark-secimi { display: none; }
+  .fark-tablo td.no { width: 38px; }
+  .fark-tablo td.isaret { width: 14px; }
+  .fark-tablo td { padding: 0 6px; }
+}
+/* Üst kısım dar ya da kısa ekranda (telefon yan çevrilince) küçülür. */
+@media (max-width: 600px), (max-height: 500px) {
+  .ust { padding: 8px 12px 0; }
+  .baslik { font-size: 16px; }
+  .sekmeler { margin-top: 4px; }
+}
+@media (max-width: 600px) {
+  /* Adres yalnızca kopyalama düğmesi olarak kalır (tamamı Ayarlar'da). */
+  .adres { border: 0; background: none; }
+  .adres input { display: none; }
+  .adres button { border: 1px solid var(--cizgi-2); border-radius: 6px; min-height: 32px; }
+  .govde { padding: 12px 12px 32px; }
+  .md { padding: 14px; }
+  .yorum-karti .md { padding: 10px 12px; }
+  .konu-ust h1, .surum-baslik-satiri h1 { font-size: 20px; }
+  table.dosyalar td { padding-left: 12px; padding-right: 12px; }
+  table.dosyalar td.ileti { display: none; }
+  table.dosyalar td.ad { width: auto; }
+  .kod-tablo td.no { min-width: 36px; padding-right: 8px; }
+  .kod-tablo td { padding: 0 8px; }
+  .kod-tablo td.satir { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .surum-yan { border-right: 0; border-bottom: 1px solid var(--cizgi); }
+  .surum-govde { padding: 12px 14px; }
+  .ayar-satiri .ad { width: 100%; }
+  .degisiklik-listesi { max-height: none; }
+  .kutu-ust { padding: 8px 12px; }
+}
+/* Dokunmatik ekran: düğmeler ve satırlar parmakla rahat basılır; 16 px'ten
+   küçük yazılı alanlarda iOS sayfayı yakınlaştırırdı. */
+@media (pointer: coarse) {
+  .dugme { padding: 8px 14px; }
+  .dugme.kucuk { padding: 6px 11px; }
+  .simge-dugme { width: 40px; height: 40px; }
+  .adres button { min-width: 44px; }
+  .sekme { padding: 10px 12px; }
+  .ic-sekme { padding: 10px 12px; }
+  .geri-baglanti { padding: 8px 0; margin-bottom: 6px; }
+  .baglanti-dugme.kucuk { padding: 6px 0; }
+  .durum-sec { padding: 8px 6px; }
+  .hash { padding: 5px 8px; }
+  table.dosyalar td { padding-top: 11px; padding-bottom: 11px; }
+  /* Dosya adının düğmesi satırın tamamı kadar basılır (düzen değişmez). */
+  table.dosyalar td.ad button { padding: 11px 0; margin: -11px 0; }
+  .konu-basligi .baglanti-dugme { padding: 6px 0; }
+  .dosya-listesi button { padding-top: 11px; padding-bottom: 11px; }
+  .yol-izi button { padding: 6px 2px; }
+  input, select, textarea { font-size: 16px; }
+  input.arama, input.girdi, .kayit-formu input { padding: 8px 10px; }
+  select.secim { padding: 8px 10px; }
+  label.secenek { padding: 8px 0; }
+  .fark-tablo, .kod-tablo { line-height: 24px; }
+}
+@media (hover: none) {
+  .degisiklik-satiri .satir-dugmeleri { opacity: 1; }
+}
