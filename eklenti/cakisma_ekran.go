@@ -147,6 +147,7 @@ func (m model) cakismaYazildi(msg cakismaSonucu) (tea.Model, tea.Cmd) {
 	if m.ekran == ekCakisma {
 		m.ekran = ekDurum
 	}
+	m.webVeriRev++
 	p := m.aktifProje
 	return m, durumCmd(m.dataDir, p.ID, m.calismaDir(), p.Dallar[p.AktifDal])
 }
@@ -376,9 +377,9 @@ func (m model) sayfadanCakismaCoz(d map[string]string) (tea.Model, tea.Cmd) {
 // yerel ve uzak hâlleriyle bir çakışma bölgesi.
 type webCakismaParcasi struct {
 	Cakisma bool     `json:"cakisma,omitempty"`
-	Metin   []string `json:"metin,omitempty"`
-	Yerel   []string `json:"yerel,omitempty"`
-	Uzak    []string `json:"uzak,omitempty"`
+	Metin   []string `json:"metin"`
+	Yerel   []string `json:"yerel"`
+	Uzak    []string `json:"uzak"`
 	YerelAd string   `json:"yerelAd,omitempty"`
 	UzakAd  string   `json:"uzakAd,omitempty"`
 }

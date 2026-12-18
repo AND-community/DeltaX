@@ -2,6 +2,8 @@ package eklenti
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -344,5 +346,32 @@ func TestWebUI_Degisiklikler(t *testing.T) {
 	var agac webAgacCevabi
 	if h := webIste(t, s, "agac", nil, &agac); h != "" || agac.Kayit == nil || agac.Kayit.Mesaj != "web kaydı" {
 		t.Errorf("son kayıt = %+v (%s)", agac.Kayit, h)
+	}
+}
+
+func TestWebUI_IstekKontrolMetadati(t *testing.T) {
+	s, _ := webImzaliSurucu(t)
+	m := modeli(s)
+	if err := os.MkdirAll(filepath.Join(m.calismaDir(), ".deltax"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dosyaYaz(t, m.calismaDir(), ".deltax/checks.json", `{"version":1,"checks":[{"name":"birim","run":"echo ok"}]}`)
+	arayuzdenKaydet(t, s, "checks")
+
+	s.Yurut(s.Web(map[string]any{"tur": "sekme", "sekme": "istekler"}), 4)
+	s.Yurut(s.Web(map[string]any{"tur": "olay", "olay": arayuz.OlayTikla, "oge": "yeniIstek"}), 2)
+	s.Yurut(s.FormGonder("istekFormu", map[string]string{"baslik": "CI", "metin": "Kontrollü istek", "kaynak": "ozellik", "hedef": "ana"}), 4)
+
+	var liste webKonularCevabi
+	if h := webIste(t, s, "konular", map[string]any{"konuTuru": "istek"}, &liste); h != "" || len(liste.Konular) != 1 {
+		t.Fatalf("konular = %+v (%s)", liste, h)
+	}
+	var ay webKonuCevabi
+	if h := webIste(t, s, "konu", map[string]any{"konu": liste.Konular[0].ID}, &ay); h != "" || ay.Istek == nil || ay.Istek.Kontrol == nil {
+		t.Fatalf("istek kontrolü nil geldi: %+v (%s)", ay.Istek, h)
+	}
+	ctl := ay.Istek.Kontrol
+	if !ctl.VarMi || ctl.Ozet == "" || ctl.Guvenli || !ctl.Degisiyor || ctl.OnayBaslik == "" {
+		t.Fatalf("istek kontrol metadati eksik: %+v", ctl)
 	}
 }

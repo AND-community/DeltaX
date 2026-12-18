@@ -1,12 +1,14 @@
 package eklenti
 
 import (
+	"bufio"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func gitCalisiyorMu(t *testing.T) string {
@@ -451,5 +453,60 @@ func TestAndKopru_IceAktarYenidenCalisinca(t *testing.T) {
 	c, err := commitOku(dataDir, p.ID, projeUcu(t, dataDir, p.ID, "main"))
 	if err != nil || c.Mesaj != "iki" || len(c.Ebeveynler) != 1 || c.Ebeveynler[0] != ilk {
 		t.Fatalf("dal yeni kayda ileri taşınmadı: %+v err=%v", c, err)
+	}
+}
+
+func TestAndKopru_SinirKayittaYenidenAdlandirmaVeKopyalama(t *testing.T) {
+	dataDir, _, p := cliKur(t)
+	calisma := p.calismaDizini(dataDir)
+	dosyaYaz(t, calisma, "eski.txt", "merhaba\n")
+	dosyaYaz(t, calisma, "kaynak.txt", "kopya\n")
+	c1, err := kayitOlustur(dataDir, p.ID, "Ali", "temel")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	akis := strings.Join([]string{
+		"commit refs/heads/ana",
+		"mark :1",
+		"author Ali <ali@example.com> 1700000100 +0000",
+		"committer Ali <ali@example.com> 1700000100 +0000",
+		"data 9",
+		"sinir-rc\n",
+		"R eski.txt yeni.txt",
+		"C kaynak.txt kopya.txt",
+		"",
+		"done",
+		"",
+	}, "\n")
+
+	res, err := gitFastExportOku(dataDir, p.ID, bufio.NewReader(strings.NewReader(akis)), nil, fastExportAyar{
+		push: true,
+		sinirCoz: func(time.Time, string) []string {
+			return []string{c1.hash}
+		},
+	})
+	if err != nil {
+		t.Fatalf("gitFastExportOku hata: %v (red=%+v)", err, res.reddedilen)
+	}
+	guncel, err := projeOku(dataDir, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, err := commitOku(dataDir, p.ID, guncel.Dallar["ana"])
+	if err != nil || len(c2.Ebeveynler) != 1 || c2.Ebeveynler[0] != c1.hash {
+		t.Fatalf("yeni kayıt ebeveyni c1 olmalıydı: %+v err=%v", c2, err)
+	}
+	agac, err := kayitAgacHaritasi(dataDir, p.ID, guncel.Dallar["ana"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, eskiVar := agac["eski.txt"]; eskiVar {
+		t.Fatalf("yeniden adlandırılan eski.txt ağaçtan silinmeliydi: %+v", agac)
+	}
+	for _, beklenen := range []string{"yeni.txt", "kaynak.txt", "kopya.txt"} {
+		if _, ok := agac[beklenen]; !ok {
+			t.Fatalf("%s ağaçta bulunamadı: %+v", beklenen, agac)
+		}
 	}
 }

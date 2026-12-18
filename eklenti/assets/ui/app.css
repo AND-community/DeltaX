@@ -173,9 +173,21 @@ table.dosyalar td.zaman { color: var(--yazi-2); text-align: right; width: 1%; }
 .v-f { color: #ffcb6b; }
 .v-o { color: #89ddff; }
 .v-e { color: #f07178; }
+[data-tema="acik"] .v-k { color: #7b3fbf; }
+[data-tema="acik"] .v-s { color: #2e7d32; }
+[data-tema="acik"] .v-n { color: #c0482a; }
+[data-tema="acik"] .v-t { color: #1f5fbf; }
+[data-tema="acik"] .v-f { color: #8a5a00; }
+[data-tema="acik"] .v-o { color: #0b7ea3; }
+[data-tema="acik"] .v-e { color: #b3261e; }
 @media (prefers-color-scheme: light) {
-  .v-k { color: #7b3fbf; } .v-s { color: #2e7d32; } .v-n { color: #c0482a; }
-  .v-t { color: #1f5fbf; } .v-f { color: #8a5a00; } .v-o { color: #0b7ea3; } .v-e { color: #b3261e; }
+  :root:not([data-tema="koyu"]) .v-k { color: #7b3fbf; }
+  :root:not([data-tema="koyu"]) .v-s { color: #2e7d32; }
+  :root:not([data-tema="koyu"]) .v-n { color: #c0482a; }
+  :root:not([data-tema="koyu"]) .v-t { color: #1f5fbf; }
+  :root:not([data-tema="koyu"]) .v-f { color: #8a5a00; }
+  :root:not([data-tema="koyu"]) .v-o { color: #0b7ea3; }
+  :root:not([data-tema="koyu"]) .v-e { color: #b3261e; }
 }
 
 /* README / Markdown */
@@ -461,12 +473,19 @@ label.secenek input { accent-color: var(--vurgu); margin: 0; }
 .cakisma-bolge.cozuldu { border-color: color-mix(in srgb, var(--iyi) 55%, transparent); }
 .cakisma-bolge-ust { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--cizgi); }
 .cakisma-yanyana { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-@media (max-width: 700px) { .cakisma-yanyana { grid-template-columns: minmax(0, 1fr); } }
 .cakisma-taraf { min-width: 0; border-left: 3px solid transparent; }
 .cakisma-taraf + .cakisma-taraf { border-left-color: var(--cizgi); }
+@media (max-width: 700px) {
+  .cakisma-yanyana { grid-template-columns: minmax(0, 1fr); }
+  .cakisma-taraf + .cakisma-taraf { border-left-color: transparent; border-top: 1px solid var(--cizgi); }
+}
 .cakisma-taraf.secili { border-left-color: var(--iyi); background: color-mix(in srgb, var(--iyi) 9%, transparent); }
 .cakisma-taraf-ust { display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 13px; }
 .cakisma-satirlar { padding: 4px 10px 8px; white-space: pre; overflow-x: auto; }
+.olay-kontrol.kontrol-kaldi .olay-simge { color: var(--hata); }
+.kontrol-ilerleme { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.kontrol-rapor { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cizgi); display: flex; flex-direction: column; gap: 4px; }
+.kontrol-adim { font-size: 13px; }
 
 /* ── Telefon ───────────────────────────────────────────────── */
 /* Dar ekran (telefon, ya da AND'ın dar bir penceresi): üst kısım küçülür,
@@ -504,6 +523,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .surum-govde { padding: 12px 14px; }
   .ayar-satiri .ad { width: 100%; }
   .degisiklik-listesi { max-height: none; }
+  .degisiklik-satiri { flex-wrap: wrap; padding-left: 6px; }
+  .degisiklik-satiri .dosya-adi { flex: 1 1 100%; }
   .kutu-ust { padding: 8px 12px; }
 }
 /* Dokunmatik ekran: düğmeler ve satırlar parmakla rahat basılır; 16 px'ten
@@ -530,6 +551,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   select.secim { padding: 8px 10px; }
   label.secenek { padding: 8px 0; }
   .fark-tablo, .kod-tablo { line-height: 24px; }
+  .fark-tablo td.no { width: 44px; min-height: 36px; }
+  .fark-tablo td.no.yorumlanir button { min-height: 32px; min-width: 38px; padding: 4px 6px; }
 }
 @media (hover: none) {
   .degisiklik-satiri .satir-dugmeleri { opacity: 1; }

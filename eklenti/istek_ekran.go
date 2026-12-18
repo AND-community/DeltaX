@@ -548,7 +548,9 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 		}
 		kart.Cocuklar = append(kart.Cocuklar, arayuz.Metin(dil.F("Onaylayanlar: %s", safe(strings.Join(adlar, ", "))), arayuz.IleStil("iyi")))
 	}
+	onayYeterli := true
 	if metin, yeterli := istekOnayDurumu(g, p.ID, k); metin != "" && k.Durum == durumAcik {
+		onayYeterli = yeterli
 		stil := "iyi"
 		if !yeterli {
 			stil = "uyari"
@@ -563,7 +565,7 @@ func (m model) istekAyrintisi(k Konu) arayuz.Oge {
 	hedefte := p.AktifDal == k.HedefDal
 	dugmeler := []arayuz.Oge{
 		arayuz.Dugme("istekBirlestir", dil.T("Birleştir"), arayuz.Birincil, arayuz.IleIkon("tamam"),
-			arayuz.DevreDisiIse(!acik || oz.eksik || !hedefte || m.pending)),
+			arayuz.DevreDisiIse(!acik || oz.eksik || !hedefte || !onayYeterli || m.pending)),
 		arayuz.Dugme("istekOnayla", dil.T("Onayla"), arayuz.Hayalet, arayuz.IleIkon("imza"), arayuz.DevreDisiIse(!m.onaylayabilirMi(k))),
 	}
 	switch k.Durum {

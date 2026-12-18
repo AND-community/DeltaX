@@ -1,6 +1,15 @@
 package eklenti
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/lucian95511/and/pluginapi"
+)
 
 func TestPaketGonderenGuvenilirMiBelirliGrubaGoreKontrolEder(t *testing.T) {
 	dataDir := t.TempDir()
@@ -43,3 +52,98 @@ func mustSir(t *testing.T) string {
 	}
 	return s
 }
+
+func TestDavetProjeliVePushPaketProjeAdi(t *testing.T) {
+	kurucuDir := t.TempDir()
+	davetliDir := t.TempDir()
+	kurucu := Uye{Ad: "kurucu", PeerID: "peerKurucu"}
+	davetli := Uye{Ad: "davetli", PeerID: "peerDavetli"}
+	sir := mustSir(t)
+	g := Grup{ID: "0123456789abcdef", Ad: "Ekip", Sir: sir, KurucuAd: kurucu.Ad, KurucuPeer: kurucu.PeerID,
+		Uyeler: []Uye{kurucu, davetli}}
+	if err := grupKaydet(kurucuDir, g); err != nil {
+		t.Fatal(err)
+	}
+	if err := grupKaydet(davetliDir, g); err != nil {
+		t.Fatal(err)
+	}
+	p, err := projeOlustur(kurucuDir, g.ID, "Canlı Depo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. davetPayloadProjeli gruptaki projeyi taşır; projeOzetlerindenUygula iskelet kurar.
+	dp := davetPayloadProjeli(kurucuDir, g, kurucu)
+	if len(dp.Projeler) != 1 || dp.Projeler[0].ID != p.ID || dp.Projeler[0].Ad != "Canlı Depo" {
+		t.Fatalf("davet payload projeleri = %+v", dp.Projeler)
+	}
+	if degisen := projeOzetlerindenUygula(davetliDir, g.ID, dp.Projeler); degisen != 1 {
+		t.Fatalf("degisen = %d, beklenen 1", degisen)
+	}
+	okunan, err := projeOku(davetliDir, p.ID)
+	if err != nil || okunan.Ad != "Canlı Depo" {
+		t.Fatalf("iskeket proje = %+v err=%v", okunan, err)
+	}
+
+	// 2. Yeni proje mProjeDuyuru ile alıcıya gider ve yer tutucu adı varsa yükseltilir.
+	p2, err := projeOlustur(kurucuDir, g.ID, "İkinci Proje", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = projeIskeletiSagla(davetliDir, g.ID, p2.ID, "", "ana", time.Now().UTC())
+	cKurucu := &sahteIstemci{}
+	if errs := projeDuyuruGonder(cKurucu, g, p2, kurucu); len(errs) != 0 || len(cKurucu.sirali) != 1 {
+		t.Fatalf("proje duyurusu gönderilemedi: errs=%v sent=%d", errs, len(cKurucu.sirali))
+	}
+	_, metin, _ := strings.Cut(cKurucu.sirali[0], "|")
+	z, ok := zarfCoz(metin)
+	if !ok || z.Tip != mProjeDuyuru {
+		t.Fatalf("zarf çözülemedi: ok=%v tip=%v", ok, z.Tip)
+	}
+	mDavetli := newModel(&sahteIstemci{}, pluginapi.IdentityInfo{Name: davetli.Ad, PeerID: davetli.PeerID}, davetliDir)
+	mDavetli.gruplar = gruplariListele(davetliDir)
+	mDavetli, _ = mDavetli.zarfIsle(z, kurucu.PeerID, time.Now().UTC())
+	okunan2, err := projeOku(davetliDir, p2.ID)
+	if err != nil || okunan2.Ad != "İkinci Proje" {
+		t.Fatalf("proje duyurusu adı güncellemedi: %+v err=%v", okunan2, err)
+	}
+
+	// 3. Hiç özet almadan doğrudan pushPaketiIsle ile gelen ilk pakette ProjeAd kullanılır.
+	p3, err := projeOlustur(kurucuDir, g.ID, "Üçüncü Depo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dosyaYaz(t, p3.calismaDizini(kurucuDir), "oku.txt", "selam\n")
+	head, err := kayitOlustur(kurucuDir, p3.ID, kurucu.Ad, "ilk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p3, err = projeOku(kurucuDir, p3.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = head
+	paket, _, err := paketOlustur(kurucuDir, p3.ID, paketManifest{ProjeAd: p3.Ad, Dal: "ana", HeadHash: head.hash}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sifreli, err := sirliSifrele(g.Sir, paket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paketYol := filepath.Join(t.TempDir(), paketDosyaAdi(g.ID, p3.ID))
+	if err := os.WriteFile(paketYol, sifreli, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, projeID, alinanMan, _, err := pushPaketiIsle(davetliDir, paketYol, kurucu.PeerID)
+	if err != nil || projeID != p3.ID || alinanMan.ProjeAd != "Üçüncü Depo" {
+		t.Fatalf("pushPaketiIsle = id:%q man:%+v err:%v", projeID, alinanMan, err)
+	}
+	okunan3, err := projeOku(davetliDir, p3.ID)
+	if err != nil || okunan3.Ad != "Üçüncü Depo" {
+		t.Fatalf("pushPaketiIsle proje adını yazmadı: %+v err=%v", okunan3, err)
+	}
+}
+
+// zarfCoz yardımcısı yoksa raw json dönüşü engellemek için kontrol.
+var _ = json.Marshal

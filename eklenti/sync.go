@@ -66,7 +66,20 @@ const (
 	mPullIstek   mesajTipi = "pull_istek"
 	mAyril       mesajTipi = "ayril"
 	mGrupKapat   mesajTipi = "grup_kapat"
+	mProjeDuyuru mesajTipi = "proje_duyuru"
 )
+
+type projeOzetPayload struct {
+	ID          string    `json:"id"`
+	Ad          string    `json:"ad"`
+	AktifDal    string    `json:"aktif_dal,omitempty"`
+	OlusturmaTS time.Time `json:"olusturma_ts,omitzero"`
+}
+
+type projeDuyuruPayload struct {
+	Projeler []projeOzetPayload `json:"projeler"`
+	Gonderen Uye                `json:"gonderen"`
+}
 
 type kontrolZarfi struct {
 	Tip     mesajTipi       `json:"tip"`
@@ -94,6 +107,9 @@ type davetPayload struct {
 	// Aynalar, grubun şifreli aynalarıdır; eski sürümler göndermez (nil:
 	// alıcı bildiğini korur). Ayna yoksa boş liste gider.
 	Aynalar *[]Uye `json:"aynalar,omitempty"`
+	// Projeler, gruptaki projelerin kimlik/ad özetidir (eski sürümler
+	// göndermez ve yok sayar).
+	Projeler []projeOzetPayload `json:"projeler,omitempty"`
 }
 
 type davetYanitPayload struct {
@@ -170,6 +186,75 @@ func davetPayloadOlustur(g Grup, gonderen Uye) davetPayload {
 	}
 }
 
+func davetPayloadProjeli(dataDir string, g Grup, gonderen Uye) davetPayload {
+	dp := davetPayloadOlustur(g, gonderen)
+	if dataDir != "" {
+		dp.Projeler = grupProjeOzetleri(dataDir, g.ID)
+	}
+	return dp
+}
+
+func grupProjeOzetleri(dataDir, grupID string) []projeOzetPayload {
+	liste := projeleriListele(dataDir, grupID)
+	if len(liste) == 0 {
+		return nil
+	}
+	out := make([]projeOzetPayload, 0, len(liste))
+	for _, p := range liste {
+		out = append(out, projeOzetPayload{
+			ID:          p.ID,
+			Ad:          p.Ad,
+			AktifDal:    p.AktifDal,
+			OlusturmaTS: p.OlusturmaTS,
+		})
+	}
+	return out
+}
+
+func projeDuyuruGonder(c istemci, g Grup, p Proje, kendi Uye) []error {
+	payload, err := json.Marshal(projeDuyuruPayload{
+		Projeler: []projeOzetPayload{{
+			ID:          p.ID,
+			Ad:          p.Ad,
+			AktifDal:    p.AktifDal,
+			OlusturmaTS: p.OlusturmaTS,
+		}},
+		Gonderen: kendi,
+	})
+	if err != nil {
+		return []error{err}
+	}
+	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, ProjeID: p.ID, Payload: payload}
+	metin, err := zarfKodla(z)
+	if err != nil {
+		return []error{err}
+	}
+	return herkeseGonder(c, g.Uyeler, kendi.PeerID, metin)
+}
+
+// projeDuyuruGrupGonder, gruptaki tüm projelerin özetlerini grubun diğer
+// üyelerine gönderir; böylece yeni katılan veya önceden proje listesini
+// almamış üyeler boş projeleri bile anında görür.
+func projeDuyuruGrupGonder(c istemci, dataDir string, g Grup, kendi Uye) []error {
+	projeler := grupProjeOzetleri(dataDir, g.ID)
+	if len(projeler) == 0 {
+		return nil
+	}
+	payload, err := json.Marshal(projeDuyuruPayload{
+		Projeler: projeler,
+		Gonderen: kendi,
+	})
+	if err != nil {
+		return []error{err}
+	}
+	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, Payload: payload}
+	metin, err := zarfKodla(z)
+	if err != nil {
+		return []error{err}
+	}
+	return herkeseGonder(c, g.Uyeler, kendi.PeerID, metin)
+}
+
 // aynalarYukunu, grubun aynalarını üye listesi iletisine koyar: liste boş
 // olsa da gider, böylece son aynanın kaldırılması da yayılır.
 func aynalarYukunu(g Grup) *[]Uye {
@@ -183,11 +268,20 @@ func aynalarYukunu(g Grup) *[]Uye {
 // davetGonder, kendi (kurucu ya da bir yönetici) adına hedefPeer'a davet
 // gönderir.
 func davetGonder(c istemci, hedefPeer string, g Grup, kendi Uye) error {
-	payload, err := json.Marshal(davetPayloadOlustur(g, kendi))
+	return davetGonderYuku(c, hedefPeer, g.ID, davetPayloadOlustur(g, kendi))
+}
+
+// davetGonderProjeli, gruptaki mevcut projelerin özetlerini de davete ekler.
+func davetGonderProjeli(c istemci, dataDir, hedefPeer string, g Grup, kendi Uye) error {
+	return davetGonderYuku(c, hedefPeer, g.ID, davetPayloadProjeli(dataDir, g, kendi))
+}
+
+func davetGonderYuku(c istemci, hedefPeer, grupID string, dp davetPayload) error {
+	payload, err := json.Marshal(dp)
 	if err != nil {
 		return err
 	}
-	z := kontrolZarfi{Tip: mDavet, GrupID: g.ID, Payload: payload}
+	z := kontrolZarfi{Tip: mDavet, GrupID: grupID, Payload: payload}
 	metin, err := zarfKodla(z)
 	if err != nil {
 		return err
@@ -212,7 +306,16 @@ func davetYanitGonder(c istemci, hedefPeer, grupID string, kabul bool, kendi Uye
 // (kendisi hariç) yeniden gönderir — böylece üyelik değişiklikleri tüm
 // üyelerde yakınsar. Kurucu ya da bir yönetici çağırabilir.
 func uyeGuncellemesiYayinla(c istemci, g Grup, kendi Uye) []error {
-	payload, err := json.Marshal(davetPayloadOlustur(g, kendi))
+	return uyeGuncellemesiYukuYayinla(c, g, kendi, davetPayloadOlustur(g, kendi))
+}
+
+// uyeGuncellemesiYayinlaProjeli, üye güncellemesine grubun proje listesini de ekler.
+func uyeGuncellemesiYayinlaProjeli(c istemci, dataDir string, g Grup, kendi Uye) []error {
+	return uyeGuncellemesiYukuYayinla(c, g, kendi, davetPayloadProjeli(dataDir, g, kendi))
+}
+
+func uyeGuncellemesiYukuYayinla(c istemci, g Grup, kendi Uye, dp davetPayload) []error {
+	payload, err := json.Marshal(dp)
 	if err != nil {
 		return []error{err}
 	}
@@ -289,6 +392,7 @@ func herkeseGonder(c istemci, hedefler []Uye, kendiPeer, metin string) []error {
 type paketManifest struct {
 	Dal      string `json:"dal"`
 	HeadHash string `json:"head"`
+	ProjeAd  string `json:"proje_ad,omitempty"`
 	// Etiketler, gönderilen geçmişteki etiketlerdir (eski sürümler yok sayar).
 	Etiketler map[string]Etiket `json:"etiketler,omitempty"`
 	// AlinanOlay, alan tarafta paketten çıkan olay sayısıdır; AlinanOlaylar
@@ -587,7 +691,7 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 			yeniKokler = append(yeniKokler, k)
 		}
 	}
-	manifest := paketManifest{Dal: p.AktifDal, HeadHash: head}
+	manifest := paketManifest{Dal: p.AktifDal, HeadHash: head, ProjeAd: p.Ad}
 	if head != "" {
 		manifest.Etiketler = gonderilecekEtiketler(dataDir, p, head)
 	}
@@ -603,7 +707,7 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 		return 0, err
 	}
 
-	gecici := gecicilerDizini()
+	gecici := gecicilerDizini(dataDir)
 	if err := os.MkdirAll(gecici, 0o700); err != nil {
 		return 0, err
 	}
@@ -718,19 +822,20 @@ func pushPaketiIsle(dataDir, dosyaYolu, gonderenPeerID string) (grupID, projeID 
 	if err != nil {
 		return grupID, projeID, manifest, 0, fmt.Errorf(dil.T("paket çözülemedi (yanlış grup anahtarı olabilir): %w"), err)
 	}
-	if _, err := os.Stat(projeKokDizini(dataDir, projeID)); os.IsNotExist(err) {
-		// Bu düğümde proje hiç yoksa iskeletini oluştur — çalışma dizini
-		// dahil, aksi halde Durum/Kaydet/Klasörü Aç bu proje için hiç
-		// var olmayan bir dizinle karşılaşıp hata verir.
-		if err := os.MkdirAll(projeCalismaDizini(dataDir, projeID), 0o700); err != nil {
-			return grupID, projeID, manifest, 0, err
-		}
-		p := Proje{ID: projeID, GrupID: grupID, Ad: "(alınan proje)", OlusturmaTS: time.Now().UTC(), Dallar: map[string]string{}, AktifDal: "ana"}
-		if err := projeKaydet(dataDir, p); err != nil {
-			return grupID, projeID, manifest, 0, err
-		}
+	if err := projeIskeletiSagla(dataDir, grupID, projeID, "", "ana", time.Now().UTC()); err != nil {
+		return grupID, projeID, manifest, 0, err
 	}
 	manifest, nesneSayisi, err = paketUygula(dataDir, projeID, acik)
+	if err == nil && strings.TrimSpace(manifest.ProjeAd) != "" {
+		if temizAd := projeAdiTemizle(manifest.ProjeAd); temizAd != "" {
+			_, _ = projeyiDegistir(dataDir, projeID, func(p *Proje) error {
+				if p.Ad == "" || p.Ad == "(alınan proje)" {
+					p.Ad = temizAd
+				}
+				return nil
+			})
+		}
+	}
 	return grupID, projeID, manifest, nesneSayisi, err
 }
 

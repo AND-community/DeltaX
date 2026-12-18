@@ -74,9 +74,36 @@ func (m model) dmGecmisiGeldi(msg dmGecmisMsg) (tea.Model, tea.Cmd) {
 		return m, gecmisCekCmdAfter(m.client, m.imlec.ID)
 	}
 	if m.imlec.bos() {
+		yeniKullanici := len(m.gruplar) == 0 && len(m.bekleyenDavetler) == 0
+		var cmds []tea.Cmd
+		for _, r := range msg.kayitlar {
+			if r.Outgoing {
+				continue
+			}
+			z, ok := zarfCoz(r.Text)
+			if !ok {
+				continue
+			}
+			switch z.Tip {
+			case mProjeDuyuru:
+				var c tea.Cmd
+				m, c = m.zarfIsle(z, r.PeerID, r.At)
+				if c != nil {
+					cmds = append(cmds, c)
+				}
+			case mDavet:
+				if yeniKullanici {
+					var c tea.Cmd
+					m, c = m.zarfIsle(z, r.PeerID, r.At)
+					if c != nil {
+						cmds = append(cmds, c)
+					}
+				}
+			}
+		}
 		m.imlec = dmImleci{Zaman: msg.istendi}.ilerle(msg.kayitlar)
 		m.imlec.kaydet(m.dataDir)
-		return m, gecmisCekCmdAfter(m.client, m.imlec.ID)
+		return m, tea.Batch(append(cmds, gecmisCekCmdAfter(m.client, m.imlec.ID))...)
 	}
 	yeniler := m.imlec.yeniler(msg.kayitlar)
 	var cmds []tea.Cmd

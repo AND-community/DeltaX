@@ -131,6 +131,7 @@ type webKonuGirdisi struct {
 	Yol      string    `json:"yol,omitempty"`
 	Satir    int       `json:"satir,omitempty"`
 	Alinti   string    `json:"alinti,omitempty"`
+	Gecti    *bool     `json:"gecti,omitempty"`
 }
 
 type webUye struct {
@@ -183,6 +184,45 @@ type webIstekAyrintisi struct {
 	// Yontemler, açık isteğin kullanılabilen birleştirme yöntemleridir
 	// (bkz. istek_yontem.go).
 	Yontemler []webIstekYontemi `json:"yontemler,omitempty"`
+	// Kontrol, isteğin DeltaX Kontrolleri (checks.json + çalışma durumu + son rapor) bilgisidir.
+	Kontrol *webIstekKontrolu `json:"kontrol,omitempty"`
+}
+
+type webKontrolAdimi struct {
+	Ad      string `json:"ad"`
+	Komut   string `json:"komut"`
+	Sonuc   string `json:"sonuc"`
+	SonucAd string `json:"sonucAd"`
+	Sure    string `json:"sure,omitempty"`
+	Cikti   string `json:"cikti,omitempty"`
+}
+
+type webKontrolRaporu struct {
+	Baslik  string            `json:"baslik"`
+	Kayit   string            `json:"kayit"`
+	Adimlar []webKontrolAdimi `json:"adimlar"`
+}
+
+type webIstekKontrolu struct {
+	Suruyor        bool              `json:"suruyor,omitempty"`
+	Calisiyor      bool              `json:"calisiyor,omitempty"`
+	Ad             string            `json:"ad,omitempty"`
+	Simdiki        int               `json:"simdiki,omitempty"`
+	Toplam         int               `json:"toplam,omitempty"`
+	IlerlemeMetin  string            `json:"ilerlemeMetin,omitempty"`
+	Durum          string            `json:"durum,omitempty"`
+	Metin          string            `json:"metin,omitempty"`
+	VarMi          bool              `json:"varMi,omitempty"`
+	Hata           string            `json:"hata,omitempty"`
+	Degisiyor      bool              `json:"degisiyor,omitempty"`
+	DegisiyorMetin string            `json:"degisiyorMetin,omitempty"`
+	Ozet           string            `json:"ozet,omitempty"`
+	Guvenli        bool              `json:"guvenli,omitempty"`
+	Gomulu         bool              `json:"gomulu,omitempty"`
+	GomuluUyari    string            `json:"gomuluUyari,omitempty"`
+	OnayBaslik     string            `json:"onayBaslik,omitempty"`
+	OnayMetin      string            `json:"onayMetin,omitempty"`
+	Rapor          *webKontrolRaporu `json:"rapor,omitempty"`
 }
 
 // webIstekYontemi, sayfanın birleştirme yöntemi seçimindeki bir seçenektir.
@@ -218,9 +258,14 @@ func webKonu(b webBaglam, id string) (webKonuCevabi, error) {
 		Gecmis: []webKonuGirdisi{}, Uyeler: []webUye{}, AtananPeer: append([]string{}, k.Atananlar...),
 		Kullanilan: safeListe(kullanilanEtiketler(konular, k.Tur))}
 	for _, e := range k.Gecmis {
-		out.Gecmis = append(out.Gecmis, webKonuGirdisi{Tur: e.Tur, Yazar: safe(e.Yazar), TS: e.TS, Imza: imzaKodu(e.Imza),
+		girdi := webKonuGirdisi{Tur: e.Tur, Yazar: safe(e.Yazar), TS: e.TS, Imza: imzaKodu(e.Imza),
 			Aciklama: safe(girdiAciklamasi(e)), Metin: safe(strings.TrimSpace(e.Metin)), Kayit: e.Kayit,
-			Yol: safe(e.Yol), Satir: e.Satir, Alinti: safe(e.Alinti)})
+			Yol: safe(e.Yol), Satir: e.Satir, Alinti: safe(e.Alinti)}
+		if e.Tur == olayKontrol {
+			ok := len(kontrolKaydi{Sonuclar: e.Kontroller}.kalanlar()) == 0
+			girdi.Gecti = &ok
+		}
+		out.Gecmis = append(out.Gecmis, girdi)
 	}
 	for _, u := range b.g.Uyeler {
 		out.Uyeler = append(out.Uyeler, webUye{Peer: u.PeerID, Ad: safe(uyeAdiBul(b.g, u.PeerID))})
@@ -269,7 +314,85 @@ func webKonu(b webBaglam, id string) (webKonuCevabi, error) {
 		}
 	}
 	out.Yetki.Birlestir = k.Durum == durumAcik && !oz.eksik && ia.Hedefte && !ia.OnayEksik
+	ia.Kontrol = webIstekKontroluOlustur(b, k, oz)
 	return out, nil
+}
+
+func webIstekKontroluOlustur(b webBaglam, k Konu, oz istekOzeti) *webIstekKontrolu {
+	simdiZaman := b.simdi
+	if simdiZaman.IsZero() {
+		simdiZaman = simdi()
+	}
+	wk := &webIstekKontrolu{
+		Calisiyor: b.kontrolCalisiyor,
+		Suruyor:   b.kontrolCalisiyor && b.kontrolIstek == k.ID,
+		VarMi:     oz.kontrol.varMi,
+		Degisiyor: k.Durum == durumAcik && oz.kontrolDegisiyor(),
+		Gomulu:    b.gomulu,
+	}
+	if wk.Suruyor {
+		wk.Ad = safe(b.kontrolAd)
+		wk.Simdiki = b.kontrolSimdiki
+		wk.Toplam = b.kontrolToplam
+		wk.IlerlemeMetin = dil.F("⟳ Kontroller çalışıyor: %s (%d/%d)", wk.Ad, b.kontrolSimdiki+1, b.kontrolToplam)
+	}
+	if son, gecti, varMi := k.kontrolDurumu(); varMi {
+		wk.Durum = kontrolKaldi
+		if gecti {
+			wk.Durum = kontrolGecti
+		}
+		wk.Metin = safe(kontrolRozetMetni(son, gecti, safe(uyeAdiBul(b.g, son.Peer)), simdiZaman))
+	} else if oz.kontrol.hata != nil && k.Durum == durumAcik {
+		wk.Hata = describeErr(oz.kontrol.hata)
+	}
+	if wk.Degisiyor {
+		wk.DegisiyorMetin = kontrolDegisiyorMetni()
+	}
+	if wk.Gomulu && oz.kontrol.varMi && k.Durum == durumAcik {
+		wk.GomuluUyari = gomuluKontrolUyarisi()
+	}
+	if oz.kontrol.varMi && oz.kontrol.hata == nil && k.Durum == durumAcik && oz.kontrol.d.Ozet != "" {
+		kisa := oz.kontrol.d.Ozet
+		if len(kisa) > 16 {
+			kisa = kisa[:16]
+		}
+		wk.Ozet = kisa
+		wk.Guvenli = kontrolGuveniliMi(b.dataDir, b.p.ID, oz.kontrol.d.Ozet)
+		if !wk.Guvenli {
+			baslik, satirlar := kontrolOnaySatirlari(b.ben.PeerID, k, oz.kontrol.d)
+			wk.OnayBaslik = baslik
+			wk.OnayMetin = strings.Join(satirlar, "\n")
+		}
+	}
+	if b.kontrolRapor != nil && b.kontrolRaporIstek == k.ID {
+		rapor := &webKontrolRaporu{
+			Baslik:  dil.F("Bu bilgisayardaki son çalıştırma (%s)", kisa7(b.kontrolRapor.kayit)),
+			Kayit:   kisa7(b.kontrolRapor.kayit),
+			Adimlar: make([]webKontrolAdimi, 0, len(b.kontrolRapor.calismalar)),
+		}
+		for _, c := range b.kontrolRapor.calismalar {
+			adim := webKontrolAdimi{
+				Ad:      safe(c.Ad),
+				Komut:   safe(c.komut),
+				Sonuc:   c.Sonuc,
+				SonucAd: kontrolSonucAdi(c.Sonuc),
+			}
+			if c.Sonuc != kontrolIptal {
+				adim.Sure = kontrolSuresi(c.SureMs)
+			}
+			if c.Sonuc == kontrolKaldi || c.Sonuc == kontrolZamanAsimi {
+				if cikti := ciktiSonu(c.cikti, 40); len(cikti) > 0 {
+					adim.Cikti = safe(strings.Join(cikti, "\n"))
+				}
+			}
+			rapor.Adimlar = append(rapor.Adimlar, adim)
+		}
+		wk.Rapor = rapor
+	}
+	if !wk.Suruyor && wk.Durum == "" && !wk.VarMi && !wk.Degisiyor && wk.Rapor == nil && wk.Hata == "" {
+		return nil
+	}
+	return wk
 }
 
 // webSatirYorumu, isteğin bir dosyasının satırına yazılmış yorumdur. Guncel:
@@ -562,6 +685,13 @@ func (m model) webVeriDamgasi() string {
 		hazir = append(hazir, y)
 	}
 	sort.Strings(hazir)
-	fmt.Fprintf(h, "h%q|b%v|%q|%q|%d\n", hazir, m.birlesme.var_, m.birlesme.catismalar, m.birlesme.isaretli, m.saklanan)
+	fmt.Fprintf(h, "h%q|b%v|%q|%q|%d|r%d\n", hazir, m.birlesme.var_, m.birlesme.catismalar, m.birlesme.isaretli, m.saklanan, m.webVeriRev)
+	if m.kontrol != nil {
+		raporBilgi := ""
+		if m.kontrol.rapor != nil {
+			raporBilgi = fmt.Sprintf("%s:%d", m.kontrol.rapor.kayit, len(m.kontrol.rapor.calismalar))
+		}
+		fmt.Fprintf(h, "ctl%v|%s|%d|%d|%s|%s\n", m.kontrol.calisiyor, m.kontrol.istek, m.kontrol.simdiki, m.kontrol.toplam, m.kontrol.raporIstek, raporBilgi)
+	}
 	return fmt.Sprintf("%016x", h.Sum64())
 }

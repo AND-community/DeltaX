@@ -276,7 +276,7 @@ func acikPaketiHazirla(dataDir, ben, ad string, kat *katalog, ist klonIstegi) (y
 	if err != nil {
 		return "", yeni, klonYok, err
 	}
-	gecici := gecicilerDizini()
+	gecici := gecicilerDizini(dataDir)
 	if err := os.MkdirAll(gecici, 0o700); err != nil {
 		return "", yeni, "", err
 	}
@@ -698,13 +698,13 @@ func (m model) klonAlindi(msg klonAlindiMsg) (tea.Model, tea.Cmd) {
 	default:
 		m.notice = dil.F("Kaynaktan %d yeni nesne alındı: kaynağın dallarını Uzak Dallar'dan birleştirebilirsin.", s.nesne)
 	}
+	etkinID := ""
 	if m.aktifProje != nil && m.aktifProje.ID == s.proje.ID {
-		m = m.projeyiTazele()
-		if m.ekran == ekUzakDallar {
-			m.uzakAnahtarlari = uzakAnahtarlariSirali(m.aktifProje.Uzaklar)
-		}
+		etkinID = s.proje.ID
 	}
-	return m, m.katalogKuyrukCmd()
+	var yansitCmd tea.Cmd
+	m, yansitCmd = m.gelenVeriyiYansit(s.proje.GrupID, etkinID)
+	return m, tea.Batch(yansitCmd, m.katalogKuyrukCmd())
 }
 
 // projeyeGec, bir projenin panelini açar (grubu da etkin olur).

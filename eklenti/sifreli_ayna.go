@@ -509,10 +509,11 @@ func aynaDemetiYaz(dataDir string, b barindirilanGrup, sonra uint64) (yol string
 	if err != nil {
 		return "", 0, err
 	}
-	if err := os.MkdirAll(gecicilerDizini(), 0o700); err != nil {
+	gecici := gecicilerDizini(dataDir)
+	if err := os.MkdirAll(gecici, 0o700); err != nil {
 		return "", 0, err
 	}
-	yol = filepath.Join(gecicilerDizini(), saDosyaAdi(saDemetOneki, b.Grup))
+	yol = filepath.Join(gecici, saDosyaAdi(saDemetOneki, b.Grup))
 	f, err := os.OpenFile(yol, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return "", 0, err
@@ -768,10 +769,11 @@ func aynayaYukle(c istemci, dataDir string, g Grup, projeID, ayna, dal, ben stri
 	if err != nil {
 		return 0, err
 	}
-	if err := os.MkdirAll(gecicilerDizini(), 0o700); err != nil {
+	gecici := gecicilerDizini(dataDir)
+	if err := os.MkdirAll(gecici, 0o700); err != nil {
 		return 0, err
 	}
-	yol := filepath.Join(gecicilerDizini(), saDosyaAdi(saYuklemeOneki, g.ID))
+	yol := filepath.Join(gecici, saDosyaAdi(saYuklemeOneki, g.ID))
 	if err := os.WriteFile(yol, sifreli, 0o600); err != nil {
 		return 0, err
 	}

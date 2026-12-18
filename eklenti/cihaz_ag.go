@@ -271,6 +271,7 @@ func cihazPollCmd(c istemci, dataDir, yazar string, imlec uint64, bekle time.Dur
 func cihazIletileriniIsle(c istemci, dataDir, yazar string, msgs []pluginapi.OwnDeviceMessage, baslangic time.Time) cihazIslemSonucu {
 	s := cihazIslemSonucu{kaynak: map[string]string{}}
 	esitlenen := map[string]bool{}
+	istenenGruplar := map[string]map[string]bool{}
 	bayat := baslangic.Add(-cihazEskiIleti)
 	hata := func(err error) {
 		if err != nil && len(s.hatalar) < 5 {
@@ -319,7 +320,13 @@ func cihazIletileriniIsle(c istemci, dataDir, yazar string, msgs []pluginapi.Own
 			if msg.At.Before(bayat) {
 				continue
 			}
-			r := cihazOzetiIsle(dataDir, msg.Device, ad, yazar, cm)
+			ozetAnahtar := msg.Device + "\x00" + cm.Iz
+			istenen := istenenGruplar[ozetAnahtar]
+			if istenen == nil {
+				istenen = map[string]bool{}
+				istenenGruplar[ozetAnahtar] = istenen
+			}
+			r := cihazOzetiIsleGruplu(dataDir, msg.Device, ad, yazar, cm, istenen)
 			iz := cm.Iz
 			for _, sayfa := range r.iste {
 				if err := c.OwnDeviceSend(msg.Device, cihazKanali, sayfa); err != nil {
@@ -506,6 +513,18 @@ func (m model) cihazPollGeldi(msg cihazPollMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	m = m.cihazSonuclariniYansit(msg.islem)
+	if m.aktifProje != nil {
+		for _, u := range msg.islem.projeler {
+			if u.projeID == m.aktifProje.ID {
+				p := *m.aktifProje
+				cmds = append(cmds,
+					projeOzetiCmd(m.dataDir, p, m.calismaDir()),
+					durumCmd(m.dataDir, p.ID, m.calismaDir(), p.Dallar[p.AktifDal]),
+				)
+				break
+			}
+		}
+	}
 	if yanitla || len(msg.islem.projeler) > 0 || msg.islem.gruplar || len(msg.islem.silinen) > 0 {
 		cmds = append(cmds, m.cihazHemenEsitle(false))
 	}
@@ -539,6 +558,9 @@ func (m model) cihazSonuclariniYansit(s cihazIslemSonucu) model {
 			if u.grupID == m.aktifGrup.ID {
 				m.projeler = projeleriListele(m.dataDir, m.aktifGrup.ID)
 				m.projeSonKayit = sonKayitlari(m.dataDir, m.projeler)
+				if m.ekran == ekGrupPaneli {
+					m = m.projeYenileriHesapla()
+				}
 				break
 			}
 		}
@@ -549,7 +571,13 @@ func (m model) cihazSonuclariniYansit(s cihazIslemSonucu) model {
 			if len(u.olaylar) > 0 {
 				m = m.konulariYukle().surumleriYukle()
 			}
+			if m.ekran == ekUzakDallar {
+				m.uzakAnahtarlari = uzakAnahtarlariSirali(m.aktifProje.Uzaklar)
+			}
 		}
+	}
+	if s.gruplar || len(s.silinen) > 0 || len(s.projeler) > 0 {
+		m.webVeriRev++
 	}
 	if bildirim, hata := cihazBildirimi(s); bildirim != "" {
 		m = m.bildirGuncelle(bildirim, hata)

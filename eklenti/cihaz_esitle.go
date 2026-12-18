@@ -260,6 +260,15 @@ type cihazOzetSonucu struct {
 // siler, eksik ya da eski grupları ve nesnesi eksik projeleri ister; nesnesi
 // burada olan projelerin dallarını hemen uygular.
 func cihazOzetiIsle(dataDir, cihazID, cihazAdi, yazar string, o cihazMesaji) cihazOzetSonucu {
+	return cihazOzetiIsleGruplu(dataDir, cihazID, cihazAdi, yazar, o, map[string]bool{})
+}
+
+// cihazOzetiIsleGruplu, birden çok sayfaya bölünmüş cihaz özetleri arasında
+// istenenGruplar kümesini paylaşarak grup ve proje isteklerini eşgüdümler.
+func cihazOzetiIsleGruplu(dataDir, cihazID, cihazAdi, yazar string, o cihazMesaji, istenenGrup map[string]bool) cihazOzetSonucu {
+	if istenenGrup == nil {
+		istenenGrup = map[string]bool{}
+	}
 	var s cihazOzetSonucu
 	for id, an := range o.Silinen {
 		if !reRastgeleID.MatchString(id) {
@@ -277,7 +286,6 @@ func cihazOzetiIsle(dataDir, cihazID, cihazAdi, yazar string, o cihazMesaji) cih
 	sort.Strings(s.silinen)
 
 	yerelSilinen := silinenGruplar(dataDir)
-	istenenGrup := map[string]bool{}
 	var isteGrup []string
 	for _, r := range o.Gruplar {
 		if !reRastgeleID.MatchString(r.ID) || istenenGrup[r.ID] {
@@ -722,7 +730,7 @@ func cihazGrubuUygula(dataDir string, g Grup) (bool, error) {
 
 // cihazGrubuGonder, grubun tam kaydını (anahtarıyla) öbür cihaza gönderir;
 // iletiye sığmazsa dosyayla.
-func cihazGrubuGonder(c istemci, cihazID string, g Grup) error {
+func cihazGrubuGonder(c istemci, dataDir, cihazID string, g Grup) error {
 	veri, err := json.Marshal(cihazMesaji{V: cihazSurumu, Tur: cihazGrup, Grup: &g})
 	if err != nil {
 		return err
@@ -730,15 +738,16 @@ func cihazGrubuGonder(c istemci, cihazID string, g Grup) error {
 	if len(veri) <= cihazAzamiIleti {
 		return c.OwnDeviceSend(cihazID, cihazKanali, veri)
 	}
-	return cihazDosyasiGonder(c, cihazID, cihazGrupOneki+g.ID+".json", veri)
+	return cihazDosyasiGonder(c, dataDir, cihazID, cihazGrupOneki+g.ID+".json", veri)
 }
 
 // cihazDosyasiGonder, veriyi geçici bir dosyadan öbür cihaza gönderir.
-func cihazDosyasiGonder(c istemci, cihazID, ad string, veri []byte) error {
-	if err := os.MkdirAll(gecicilerDizini(), 0o700); err != nil {
+func cihazDosyasiGonder(c istemci, dataDir, cihazID, ad string, veri []byte) error {
+	gecici := gecicilerDizini(dataDir)
+	if err := os.MkdirAll(gecici, 0o700); err != nil {
 		return err
 	}
-	dizin, err := os.MkdirTemp(gecicilerDizini(), "cihaz-")
+	dizin, err := os.MkdirTemp(gecici, "cihaz-")
 	if err != nil {
 		return err
 	}
@@ -764,7 +773,7 @@ func cihazIstegiIsle(c istemci, dataDir, cihazID string, o cihazMesaji) error {
 		if err != nil {
 			continue
 		}
-		if err := cihazGrubuGonder(c, cihazID, g); err != nil {
+		if err := cihazGrubuGonder(c, dataDir, cihazID, g); err != nil {
 			hatalar = append(hatalar, err)
 		}
 	}
@@ -791,7 +800,7 @@ func cihazIstegiIsle(c istemci, dataDir, cihazID string, o cihazMesaji) error {
 			continue
 		}
 		ad := fmt.Sprintf("%s%s-%s-%d.pack", cihazPaketOneki, g.ID, p.ID, time.Now().UnixNano())
-		if err := cihazDosyasiGonder(c, cihazID, ad, sifreli); err != nil {
+		if err := cihazDosyasiGonder(c, dataDir, cihazID, ad, sifreli); err != nil {
 			hatalar = append(hatalar, err)
 		}
 	}

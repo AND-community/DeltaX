@@ -450,7 +450,7 @@ func (m model) keyUyeDavet(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// defterde kalır; zararsız.
 		m.gonderilenDavetler.ekle(m.aktifGrup.ID, peerID, time.Now())
 		m.gonderilenDavetler.kaydet(m.dataDir)
-		return m, pendingCmd(m, davetGonderCmd(m.client, peerID, *m.aktifGrup, m.kendiUye()))
+		return m, pendingCmd(m, davetGonderCmd(m.client, m.dataDir, peerID, *m.aktifGrup, m.kendiUye()))
 	}
 	var cmd tea.Cmd
 	m.uyeDavetIn, cmd = m.uyeDavetIn.Update(msg)
@@ -1233,11 +1233,6 @@ func (m model) keyUzakDallar(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "enter":
 		if len(m.uzakAnahtarlari) == 0 || m.pending {
-			return m, nil
-		}
-		yerelHead := m.aktifProje.Dallar[m.aktifProje.AktifDal]
-		if yerelHead == "" {
-			m.notice, m.isErr = dil.T("Önce en az bir kayıt oluşturmalısın."), true
 			return m, nil
 		}
 		m.onayTip = onayBirlestir

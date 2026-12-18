@@ -26,10 +26,10 @@ import (
 
 const pluginDirName = "DeltaX"
 
-func kokDizin(dataDir string) string       { return filepath.Join(dataDir, pluginDirName) }
-func gruplarDizini(dataDir string) string  { return filepath.Join(kokDizin(dataDir), "gruplar") }
-func projelerDizini(dataDir string) string { return filepath.Join(kokDizin(dataDir), "projeler") }
-func gecicilerDizini() string              { return filepath.Join(os.TempDir(), "and-deltax") }
+func kokDizin(dataDir string) string        { return filepath.Join(dataDir, pluginDirName) }
+func gruplarDizini(dataDir string) string   { return filepath.Join(kokDizin(dataDir), "gruplar") }
+func projelerDizini(dataDir string) string  { return filepath.Join(kokDizin(dataDir), "projeler") }
+func gecicilerDizini(dataDir string) string { return filepath.Join(kokDizin(dataDir), "gecici") }
 
 func rastgeleID() string {
 	b := make([]byte, 8)
@@ -451,6 +451,79 @@ func projeOlustur(dataDir, grupID, ad, klasor string) (Proje, error) {
 		return p, err
 	}
 	return p, projeKaydet(dataDir, p)
+}
+
+// projeIskeletiSagla, uzak üyeden proje özeti veya push paketi alındığında
+// yerelde henüz meta.json yoksa boş bir Proje iskeleti oluşturur. Var olan
+// projeye dokunmaz; yalnızca önceki yer tutucu ada anlamlı ad gelirse günceller.
+func projeIskeletiSagla(dataDir, grupID, projeID, ad, aktifDal string, ts time.Time) error {
+	if !reRastgeleID.MatchString(grupID) || !reRastgeleID.MatchString(projeID) {
+		return errors.New("geçersiz grup veya proje kimliği")
+	}
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
+	if dalAdiDenetle(aktifDal) != nil {
+		aktifDal = "ana"
+	}
+	temizAd := projeAdiTemizle(ad)
+	if mevcut, err := projeOku(dataDir, projeID); err == nil {
+		if mevcut.GrupID != grupID {
+			return errors.New("proje farklı bir gruba ait")
+		}
+		if temizAd != "" && (mevcut.Ad == "" || mevcut.Ad == "(alınan proje)" || strings.HasPrefix(mevcut.Ad, "proje-")) {
+			mevcut.Ad = temizAd
+			return projeKaydet(dataDir, mevcut)
+		}
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if temizAd == "" {
+		temizAd = "(alınan proje)"
+	}
+	for _, d := range []string{
+		projeNesneDizini(dataDir, projeID),
+		projeCalismaDizini(dataDir, projeID),
+	} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return err
+		}
+	}
+	p := Proje{
+		ID:          projeID,
+		GrupID:      grupID,
+		Ad:          temizAd,
+		OlusturmaTS: ts,
+		Dallar:      map[string]string{aktifDal: ""},
+		AktifDal:    aktifDal,
+		Uzaklar:     map[string]string{},
+	}
+	return projeKaydet(dataDir, p)
+}
+
+// projeOzetlerindenUygula, davet veya proje_duyuru içindeki proje özetlerini
+// yerel depoya yazar ve yeni eklenen veya adı güncellenen proje sayısını döner.
+func projeOzetlerindenUygula(dataDir, grupID string, ozetler []projeOzetPayload) int {
+	degisen := 0
+	for _, oz := range ozetler {
+		if !reRastgeleID.MatchString(oz.ID) {
+			continue
+		}
+		onceki, onceVarErr := projeOku(dataDir, oz.ID)
+		ts := oz.OlusturmaTS
+		if ts.IsZero() {
+			ts = time.Now().UTC()
+		}
+		if err := projeIskeletiSagla(dataDir, grupID, oz.ID, oz.Ad, oz.AktifDal, ts); err == nil {
+			if onceVarErr != nil {
+				degisen++
+			} else if son, err2 := projeOku(dataDir, oz.ID); err2 == nil && son.Ad != onceki.Ad {
+				degisen++
+			}
+		}
+	}
+	return degisen
 }
 
 func projeKaydet(dataDir string, p Proje) error {

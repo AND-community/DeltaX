@@ -37,10 +37,12 @@ const (
 	katalogSayfaSiniri    = 25 // bir eşten bir oturumda en çok sayfa
 	katalogKuyrukSiniri   = 200
 	katalogIstekAraligi   = 20 * time.Second
-	katalogYenidenYayin   = 6 * time.Hour
+	katalogYenidenYayin   = 30 * time.Minute
+	katalogBaslangicYayin = 30 * time.Second
 	katalogEsTazeleme     = 30 * time.Minute
+	katalogBosTazeleme    = 2 * time.Minute
 	katalogEsSiniri       = 500
-	katalogIlkIstekSayisi = 2
+	katalogIlkIstekSayisi = 4
 )
 
 // Değişkendir: testler kısaltır.
@@ -191,10 +193,12 @@ type katalogAgi struct {
 	imlecler map[string]time.Time
 	ilkIstek bool
 	// denetleniyor, açık projelerin kendiliğinden güncellenmesi sürüyor mu.
-	denetleniyor bool
-	sonYayin     time.Time
-	sonTazele    time.Time
-	yenilendi    int
+	denetleniyor   bool
+	katildiZaman   time.Time
+	ilkTekrarYayin bool
+	sonYayin       time.Time
+	sonTazele      time.Time
+	yenilendi      int
 
 	// klonlar, bu kullanıcının süren klonlarıdır (istek kimliği →; bkz.
 	// acik_klon.go). sunumKuyrugu başkalarının sıradaki klon istekleri,
@@ -303,6 +307,7 @@ func (m model) katalogKatildi(msg katalogKatildiMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.katAg.durum, m.katAg.hata = katalogAcik, ""
+	m.katAg.katildiZaman = simdi()
 	return m, tea.Batch(katalogPollCmd(m.client, m.katAg.imlec, 0), katalogTikCmd(5*time.Second))
 }
 
@@ -459,10 +464,19 @@ func (m model) katalogTik(katalogTikMsg) (tea.Model, tea.Cmd) {
 	}
 	simdi := simdi()
 	cmds := []tea.Cmd{katalogTikCmd(katalogTikAraligi), katalogKaydetCmd(m.kat)}
-	if !a.ilkIstek || simdi.Sub(a.sonTazele) > katalogEsTazeleme {
+	tazelemeAraligi := katalogEsTazeleme
+	if len(m.kat.depolar("", "")) == 0 {
+		tazelemeAraligi = katalogBosTazeleme
+	}
+	if !a.ilkIstek || simdi.Sub(a.sonTazele) > tazelemeAraligi {
 		m.katalogIste(simdi, false)
 	}
-	if simdi.Sub(a.sonYayin) > katalogYenidenYayin {
+	yayinGerekli := simdi.Sub(a.sonYayin) > katalogYenidenYayin
+	if !yayinGerekli && !a.ilkTekrarYayin && !a.katildiZaman.IsZero() && simdi.Sub(a.katildiZaman) >= katalogBaslangicYayin {
+		a.ilkTekrarYayin = true
+		yayinGerekli = true
+	}
+	if yayinGerekli {
 		a.sonYayin = simdi
 		if kendi := m.kat.kendiKayitlari(); len(kendi) > 0 {
 			a.kuyrugaEkle("", katalogIletileri(kendi, time.Time{}, false)...)
@@ -542,14 +556,19 @@ func (m model) katalogIstekHedefleri() []string {
 			ekle(u.PeerID)
 		}
 	}
-	if len(adaylar) == 0 {
+	if len(adaylar) < katalogIlkIstekSayisi {
 		var rastgele []string
 		for _, p := range m.esler {
-			rastgele = append(rastgele, p.PeerID)
+			if p.AND {
+				rastgele = append(rastgele, p.PeerID)
+			}
 		}
 		rand.Shuffle(len(rastgele), func(i, j int) { rastgele[i], rastgele[j] = rastgele[j], rastgele[i] })
 		for _, p := range rastgele {
 			ekle(p)
+			if len(adaylar) >= katalogIlkIstekSayisi {
+				break
+			}
 		}
 	}
 	return adaylar[:min(len(adaylar), katalogIlkIstekSayisi)]

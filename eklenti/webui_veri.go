@@ -59,17 +59,46 @@ type webCevap struct {
 // komut arka planda çalışırken model değişse de bağlam değişmez (gorulen
 // hiçbir zaman yerinde değiştirilmez, bkz. gorulduIsaretle).
 type webBaglam struct {
-	dataDir string
-	p       Proje
-	g       Grup
-	ben     Uye
-	gorulen gorulenKayit
-	simdi   time.Time
+	dataDir           string
+	p                 Proje
+	g                 Grup
+	ben               Uye
+	gorulen           gorulenKayit
+	simdi             time.Time
+	gomulu            bool
+	kontrolCalisiyor  bool
+	kontrolIstek      string
+	kontrolAd         string
+	kontrolSimdiki    int
+	kontrolToplam     int
+	kontrolRaporIstek string
+	kontrolRapor      *kontrolRaporu
 }
 
 // webBaglami, etkin projenin veri isteği bağlamıdır.
 func (m model) webBaglami() webBaglam {
-	return webBaglam{dataDir: m.dataDir, p: *m.aktifProje, g: *m.aktifGrup, ben: m.kendiUye(), gorulen: m.gorulen}
+	b := webBaglam{
+		dataDir: m.dataDir,
+		p:       *m.aktifProje,
+		g:       *m.aktifGrup,
+		ben:     m.kendiUye(),
+		gorulen: m.gorulen,
+		gomulu:  m.gomulu,
+	}
+	if k := m.kontrol; k != nil {
+		b.kontrolCalisiyor = k.calisiyor
+		b.kontrolIstek = k.istek
+		b.kontrolAd = k.ad
+		b.kontrolSimdiki = k.simdiki
+		b.kontrolToplam = k.toplam
+		b.kontrolRaporIstek = k.raporIstek
+		if k.rapor != nil {
+			r := *k.rapor
+			r.calismalar = append([]kontrolCalismasi(nil), k.rapor.calismalar...)
+			b.kontrolRapor = &r
+		}
+	}
+	return b
 }
 
 // webIstekCmd, isteği arka planda yanıtlar ve yanıtı sayfaya yazar.

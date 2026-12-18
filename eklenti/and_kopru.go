@@ -877,6 +877,7 @@ func gitFastExportOku(dataDir, projeID string, r *bufio.Reader, durum *kopruMark
 	}
 
 	itildiSay := 0
+	silmeReddedilen := map[string]string{}
 	var bekleyenSatir string
 	var bekleyenVar bool
 	sonrakiSatir := func() (string, error) {
@@ -1085,6 +1086,25 @@ func gitFastExportOku(dataDir, projeID string, r *bufio.Reader, durum *kopruMark
 					commitTamam = true
 				}
 			}
+			yazar := authorAd
+			if yazar == "" {
+				yazar = committerAd
+			}
+			if yazar == "" {
+				yazar = "git"
+			}
+			ts := authorTS
+			if ts.IsZero() {
+				ts = committerTS
+			}
+			if ts.IsZero() {
+				ts = time.Now().UTC()
+			}
+			if len(ebeveynler) == 0 && sinirCoz != nil {
+				if bulunan := sinirCoz(ts, mesaj); len(bulunan) > 0 {
+					ebeveynler = bulunan
+				}
+			}
 			agacHarita := map[string]AgacGirdi{}
 			if !deleteAll && len(ebeveynler) > 0 {
 				var gErr error
@@ -1125,50 +1145,6 @@ func gitFastExportOku(dataDir, projeID string, r *bufio.Reader, durum *kopruMark
 			if nerr != nil {
 				return fastExportSonuc{}, nerr
 			}
-
-			yazar := authorAd
-			if yazar == "" {
-				yazar = committerAd
-			}
-			if yazar == "" {
-				yazar = "git"
-			}
-			ts := authorTS
-			if ts.IsZero() {
-				ts = committerTS
-			}
-			if ts.IsZero() {
-				ts = time.Now().UTC()
-			}
-			if len(ebeveynler) == 0 && sinirCoz != nil {
-				if bulunan := sinirCoz(ts, mesaj); len(bulunan) > 0 {
-					ebeveynler = bulunan
-					if !deleteAll {
-						if ebAgac, gErr := kayitAgaciGetir(ebeveynler[0]); gErr == nil {
-							for k, v := range ebAgac {
-								if _, varMi := agacHarita[k]; !varMi {
-									agacHarita[k] = v
-								}
-							}
-							for _, deg := range degisimler {
-								if deg.tur == 'D' {
-									delete(agacHarita, deg.yol1)
-								}
-							}
-							var altGirdiler []AgacGirdi
-							for _, g := range agacHarita {
-								altGirdiler = append(altGirdiler, g)
-							}
-							sort.Slice(altGirdiler, func(i, j int) bool { return altGirdiler[i].Yol < altGirdiler[j].Yol })
-							if yeniPayload, merr2 := json.Marshal(Agac{Girdiler: altGirdiler}); merr2 == nil {
-								if yeniAgac, nerr2 := nesneYaz(dataDir, projeID, 'T', yeniPayload); nerr2 == nil {
-									agacHash = yeniAgac
-								}
-							}
-						}
-					}
-				}
-			}
 			c := Commit{
 				Agac:       agacHash,
 				Ebeveynler: ebeveynler,
@@ -1206,7 +1182,15 @@ func gitFastExportOku(dataDir, projeID string, r *bufio.Reader, durum *kopruMark
 				continue
 			}
 			if strings.HasPrefix(sub, "from ") {
-				h, herr := hedefCoz(strings.TrimPrefix(sub, "from "))
+				fromSpec := strings.TrimSpace(strings.TrimPrefix(sub, "from "))
+				if fromSpec == strings.Repeat("0", 40) {
+					if ayar.push {
+						silmeReddedilen[rawRef] = "deletion unsupported"
+						continue
+					}
+					return fastExportSonuc{}, fmt.Errorf(dil.T("uzak dal silinemez: %s"), rawRef)
+				}
+				h, herr := hedefCoz(fromSpec)
 				if herr != nil {
 					return fastExportSonuc{}, herr
 				}
@@ -1291,7 +1275,7 @@ func gitFastExportOku(dataDir, projeID string, r *bufio.Reader, durum *kopruMark
 
 	// Mevcut bir dal, yeni uç eski ucu içermiyorsa (ileri sarılamıyorsa) yalnızca
 	// zorla güncellenir; yoksa DeltaX'teki kayıtlar daldan sessizce düşerdi.
-	reddedilen := map[string]string{}
+	reddedilen := silmeReddedilen
 	var gitinBildikleri map[string]bool
 	var cakisanDallar []string
 	for d, h := range guncelDallar {

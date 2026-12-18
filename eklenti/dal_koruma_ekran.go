@@ -18,8 +18,9 @@ import (
 
 // korumaTaslagi, düzenlenen dal korumasıdır.
 type korumaTaslagi struct {
-	kural DalKurali
-	vardi bool // dal zaten korumalıydı
+	kural     DalKurali
+	vardi     bool // dal zaten korumalıydı
+	geriEkran ekran
 }
 
 // dalKorumasiniAc, dalın koruma ekranını açar. Korumasız dal için öneri:
@@ -30,9 +31,32 @@ func (m model) dalKorumasiniAc(dal string) model {
 	if !ok {
 		k = DalKurali{Proje: m.aktifProje.ID, Dal: dal, Istek: true}
 	}
-	m.koruma = korumaTaslagi{kural: k, vardi: ok}
+	geri := m.ekran
+	if geri == 0 || geri == ekDalKoruma {
+		geri = ekDallar
+	}
+	m.koruma = korumaTaslagi{kural: k, vardi: ok, geriEkran: geri}
 	m.notice = ""
 	m.ekran = ekDalKoruma
+	return m
+}
+
+func (m model) dalKorumaGeri() model {
+	geri := m.koruma.geriEkran
+	if geri == 0 || geri == ekDalKoruma {
+		geri = ekDallar
+	}
+	m.ekran = geri
+	if geri == ekDallar && m.aktifProje != nil && len(m.dallar) == 0 {
+		m.dallar = dalAnahtarlari(m.aktifProje.Dallar)
+		m.dalIdx = max0(indexOf(m.dallar, m.aktifProje.AktifDal))
+		m.dalSon = map[string]LogGirdisi{}
+		for _, d := range m.dallar {
+			if k := gunlukAl(m.dataDir, m.aktifProje.ID, m.aktifProje.Dallar[d], 1); len(k) > 0 {
+				m.dalSon[d] = k[0]
+			}
+		}
+	}
 	return m
 }
 
@@ -49,7 +73,8 @@ func (m model) keyDalKoruma(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "ctrl+c":
 		return m, tea.Quit
 	case "esc", "q":
-		m.notice, m.ekran = "", ekDallar
+		m.notice = ""
+		m = m.dalKorumaGeri()
 		return m, nil
 	}
 	if !yetkili {
@@ -99,10 +124,12 @@ func (m model) dalKorumasiniKaydet() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	*m.aktifGrup = g
+	m.gruplar = gruplariListele(m.dataDir)
+	m.webVeriRev++
 	k, _ := g.dalKurali(m.aktifProje.ID, m.koruma.kural.Dal)
 	m.notice, m.isErr = dil.F("⎇ %s dalı korumalı: %s", safe(k.Dal), dalKuraliMetni(k)), false
-	m.ekran = ekDallar
-	return m, rosterYayinCmd(m.client, g, m.kendiUye())
+	m = m.dalKorumaGeri()
+	return m, tea.Batch(rosterYayinCmd(m.client, g, m.kendiUye()), m.cihazHemenEsitle(false))
 }
 
 // dalKorumasiniKaldir, dalın korumasını kaldırır ve üyelere yayar.
@@ -112,14 +139,16 @@ func (m model) dalKorumasiniKaldir() (tea.Model, tea.Cmd) {
 	}
 	dal := m.koruma.kural.Dal
 	g, err := dalKuraliKaldir(m.dataDir, *m.aktifGrup, m.kendiUye(), m.aktifProje.ID, dal)
-	m.ekran = ekDallar
+	m = m.dalKorumaGeri()
 	if err != nil {
 		m.notice, m.isErr = describeErr(err), true
 		return m, nil
 	}
 	*m.aktifGrup = g
+	m.gruplar = gruplariListele(m.dataDir)
+	m.webVeriRev++
 	m.notice, m.isErr = dil.F("⎇ %s dalının koruması kaldırıldı.", safe(dal)), false
-	return m, rosterYayinCmd(m.client, g, m.kendiUye())
+	return m, tea.Batch(rosterYayinCmd(m.client, g, m.kendiUye()), m.cihazHemenEsitle(false))
 }
 
 // korumaAciklamasi, koruma ekranının ve diyaloğunun açıklamasıdır.

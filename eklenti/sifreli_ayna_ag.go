@@ -620,21 +620,11 @@ func (m model) saAlindi(msg saAlindiMsg) (tea.Model, tea.Cmd) {
 
 // aynadanGelenleriGoster, alınan paketleri ekrana yansıtır ve bildirir.
 func (m model) aynadanGelenleriGoster(grupID string, a saAlim) model {
-	if m.aktifGrup != nil && m.aktifGrup.ID == grupID {
-		m.projeler = projeleriListele(m.dataDir, grupID)
-		if m.ekran == ekGrupPaneli {
-			m = m.projeYenileriHesapla()
-		}
-	}
+	etkinID := ""
 	if m.aktifProje != nil && slices.Contains(a.projeler, m.aktifProje.ID) {
-		m = m.projeyiTazele()
-		if len(a.olaylar[m.aktifProje.ID]) > 0 || istekEkraniMi(m.ekran) {
-			m = m.konulariYukle()
-		}
-		if len(a.olaylar[m.aktifProje.ID]) > 0 {
-			m = m.surumleriYukle().acikOgeyiGorulduSay()
-		}
+		etkinID = m.aktifProje.ID
 	}
+	m, _ = m.gelenVeriyiYansit(grupID, etkinID)
 	switch {
 	case a.hatali > 0 && a.paket == 0:
 		return m.bildirGuncelle(dil.F("Şifreli aynadan gelen %d paket doğrulanamadı ve atlandı.", a.hatali), true)

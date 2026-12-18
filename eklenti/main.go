@@ -78,6 +78,7 @@ var Manifest = pluginapi.Manifest{
 	Version:     "2.16.0",
 	Description: "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
 	Author:      "AND",
+	Category:    pluginapi.KategoriGelistirme,
 	// p2p: herkese açık depoların kataloğu (bkz. katalog_ag.go); izin
 	// verilmezse yalnızca Keşfet ve açık depolar kapanır.
 	// background: AND'ın arka plan zamanlayıcısı DeltaX'i ScheduleSeconds'ta
@@ -85,9 +86,8 @@ var Manifest = pluginapi.Manifest{
 	// eşitleme ve aynanın sunumu sürer (bkz. sifreli_ayna_ag.go).
 	Permissions:     []string{pluginapi.IzinDM, pluginapi.IzinDosya, pluginapi.IzinImza, pluginapi.IzinP2PKanal, pluginapi.IzinArkaPlan},
 	ScheduleSeconds: 300,
-	// UI: AND masaüstünde terminal yerine AND'ın bileşenleriyle açılır (bkz.
-	// arayuz.go).
-	UI: arayuz.Surum,
+	// UI: minimum gerekli AND arayüz protokolü sürümü (zengin WebUI sürüm 4+ gerektirir).
+	UI: 1,
 	// WebUI: proje görünümünün zengin sayfası (bkz. webui.go).
 	WebUI: "index.html",
 }

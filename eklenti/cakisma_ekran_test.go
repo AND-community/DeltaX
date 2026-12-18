@@ -1,6 +1,7 @@
 package eklenti
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -196,4 +197,57 @@ func ornekCakisma(t *testing.T, w, h int, arayuz bool) model {
 	}
 	m = m.projeyiTazele()
 	return bas(t, m, "d")
+}
+
+func TestWebCakisma_BosTarafBosDiziOlarakSerilenir(t *testing.T) {
+	s := arayuzSurucusu(t)
+	dir := projeKur(t, s)
+	m := modeli(s)
+	dataDir, id := m.dataDir, m.aktifProje.ID
+	dosyaYaz(t, dir, "a.txt", "bir\niki\nüç\n")
+	temel, err := kayitOlustur(dataDir, id, "kurucu", "temel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dalOlusturIslemi(dataDir, id, "yan", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dalaGecIslemi(dataDir, id, "yan"); err != nil {
+		t.Fatal(err)
+	}
+	// yan dalda 2. satır tamamen siliniyor (boş taraf oluşur).
+	dosyaYaz(t, dir, "a.txt", "bir\nüç\n")
+	yan, err := kayitOlustur(dataDir, id, "kurucu", "sil")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dalaGecIslemi(dataDir, id, "ana"); err != nil {
+		t.Fatal(err)
+	}
+	dosyaYaz(t, dir, "a.txt", "bir\nyeni iki\nüç\n")
+	ana, err := kayitOlustur(dataDir, id, "kurucu", "degistir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = temel
+	_, _ = projeyiDegistir(dataDir, id, func(p *Proje) error {
+		p.Dallar["ana"] = ana.hash
+		return nil
+	})
+	if b, err := birlestirIslemi(dataDir, id, yan.hash, "kurucu", "yan"); err != nil || len(b.catismalar) != 1 {
+		t.Fatalf("çakışma kurulamadı: %+v err=%v", b, err)
+	}
+	m = modeli(s).projeyiTazele()
+	c, err := webCakisma(webBaglam{dataDir: m.dataDir, p: *m.aktifProje}, "a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ham, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metin := string(ham)
+	if !strings.Contains(metin, `"uzak":[]`) || !strings.Contains(metin, `"metin":[]`) {
+		t.Fatalf("boş dilimler JSON'da [] olarak korunmalıydı: %s", metin)
+	}
 }

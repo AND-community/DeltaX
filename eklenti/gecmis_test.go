@@ -202,9 +202,10 @@ func testGrubu(t *testing.T, dataDir string, uyeler ...Uye) Grup {
 
 func TestGecmis_IlkCalistirmadaEskiMesajlarIslenmez(t *testing.T) {
 	dataDir := t.TempDir()
+	testGrubu(t, dataDir)
 	c := &sahteIstemci{}
 	kurucu := Uye{Ad: "kurucu", PeerID: pKurucu}
-	c.gelsin("k1", pKurucu, zarfMetni(t, mDavet, "grup1", davetPayload{GrupAd: "Eski", Sir: mustSir(t), Kurucu: kurucu, Uyeler: []Uye{kurucu}, Gonderen: kurucu}),
+	c.gelsin("k1", pKurucu, zarfMetni(t, mDavet, "grup2", davetPayload{GrupAd: "Eski", Sir: mustSir(t), Kurucu: kurucu, Uyeler: []Uye{kurucu}, Gonderen: kurucu}),
 		time.Now().UTC().Add(-time.Minute))
 
 	m, _ := gecmisIsle(t, newModel(c, pluginapi.IdentityInfo{PeerID: pDavetli}, dataDir))
@@ -213,6 +214,26 @@ func TestGecmis_IlkCalistirmadaEskiMesajlarIslenmez(t *testing.T) {
 	}
 	if im := imleciOku(dataDir); im.ID != "k1" {
 		t.Fatalf("imleç geçmişin sonuna konmalı: %+v", im)
+	}
+}
+
+func TestGecmis_YeniKullanicidaOncedenGelenDavetAlinir(t *testing.T) {
+	dataDir := t.TempDir()
+	c := &sahteIstemci{}
+	kurucu := Uye{Ad: "kurucu", PeerID: pKurucu}
+	davetli := Uye{Ad: "davetli", PeerID: pDavetli}
+	ozet := projeOzetPayload{ID: "0123456789abcdef", Ad: "ilk-proje", AktifDal: "ana", OlusturmaTS: time.Now().UTC()}
+	c.gelsin("k1", pKurucu, zarfMetni(t, mDavet, "0123456789abcde0", davetPayload{
+		GrupAd: "Yeni Ekip", Sir: mustSir(t), Kurucu: kurucu,
+		Uyeler: []Uye{kurucu, davetli}, Gonderen: kurucu, Projeler: []projeOzetPayload{ozet},
+	}), time.Now().UTC().Add(-time.Minute))
+
+	m, _ := gecmisIsle(t, newModel(c, pluginapi.IdentityInfo{PeerID: pDavetli, Name: "davetli"}, dataDir))
+	if len(m.bekleyenDavetler) != 1 || len(m.bekleyenDavetler[0].Payload.Projeler) != 1 {
+		t.Fatalf("yeni kullanıcı geçmişteki daveti projeleriyle almalı: %+v", m.bekleyenDavetler)
+	}
+	if im := imleciOku(dataDir); im.ID != "k1" {
+		t.Fatalf("imleç geçmişin sonuna ilerlemeli: %+v", im)
 	}
 }
 

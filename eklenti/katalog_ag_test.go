@@ -259,3 +259,44 @@ func TestKatalogAg_IkiDeltaXArasinda(t *testing.T) {
 		t.Fatalf("zeynep %d kayıt aldı", n)
 	}
 }
+
+func TestKatalogIstekHedefleri_ANDFiltresiVeDortHedef(t *testing.T) {
+	ben := yeniTestKimligi(t)
+	m, _ := katalogModeli(t, ben)
+	katEs := yeniTestKimligi(t).peerID
+	grupEs := yeniTestKimligi(t).peerID
+	and1 := yeniTestKimligi(t).peerID
+	and2 := yeniTestKimligi(t).peerID
+	sade1 := yeniTestKimligi(t).peerID
+	sade2 := yeniTestKimligi(t).peerID
+
+	m.katAg.esler[katEs] = simdi()
+	m.gruplar = []Grup{{ID: "g1", Uyeler: []Uye{{PeerID: ben.peerID}, {PeerID: grupEs}}}}
+	m.esler = []pluginapi.PeerInfo{
+		{PeerID: sade1, AND: false},
+		{PeerID: sade2, AND: false},
+		{PeerID: and1, AND: true},
+		{PeerID: and2, AND: true},
+	}
+	for _, p := range []string{katEs, grupEs, and1, and2, sade1, sade2} {
+		m.cevrimici[p] = true
+	}
+
+	hedefler := m.katalogIstekHedefleri()
+	if len(hedefler) != 4 {
+		t.Fatalf("hedef sayısı = %d, beklenen 4 (%v)", len(hedefler), hedefler)
+	}
+	var katVar, grupVar, and1Var, and2Var bool
+	for _, h := range hedefler {
+		if h == sade1 || h == sade2 {
+			t.Fatalf("AND: false olan eş seçilmemeliydi: %s", h)
+		}
+		katVar = katVar || h == katEs
+		grupVar = grupVar || h == grupEs
+		and1Var = and1Var || h == and1
+		and2Var = and2Var || h == and2
+	}
+	if !katVar || !grupVar || !and1Var || !and2Var {
+		t.Fatalf("beklenen tüm AND hedefleri dolmalı: %v", hedefler)
+	}
+}

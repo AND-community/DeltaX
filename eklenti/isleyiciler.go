@@ -263,7 +263,7 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 		if !strings.HasPrefix(filepath.Base(fm.Filename), "projeag-") {
 			continue
 		}
-		_, projeID, manifest, sayisi, err := pushPaketiIsle(m.dataDir, fm.SavePath, fm.From)
+		grupID, projeID, manifest, sayisi, err := pushPaketiIsle(m.dataDir, fm.SavePath, fm.From)
 		_ = os.Remove(fm.SavePath)
 		if err != nil {
 			m = m.bildirGuncelle(dil.T("Paket işlenemedi: ")+describeErr(err), true)
@@ -273,14 +273,10 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			uzakUcuKaydet(m.dataDir, p, fm.From, manifest)
 			return nil
 		})
-		if m.aktifProje != nil && m.aktifProje.ID == projeID {
-			m = m.projeyiTazele()
-			if manifest.AlinanOlay > 0 || istekEkraniMi(m.ekran) {
-				m = m.konulariYukle()
-			}
-			if manifest.AlinanOlay > 0 {
-				m = m.surumleriYukle().acikOgeyiGorulduSay()
-			}
+		var yansitCmd tea.Cmd
+		m, yansitCmd = m.gelenVeriyiYansit(grupID, projeID)
+		if yansitCmd != nil {
+			bildirimler = append(bildirimler, yansitCmd)
 		}
 		if manifest.AlinanOlay < sayisi {
 			m = m.bildirGuncelle(dil.F("%d yeni nesne alındı (%s) — Uzak Dallar'dan birleştirebilirsin.", sayisi, safe(manifest.Dal)), false)
@@ -291,13 +287,6 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			if bcmd != nil {
 				bildirimler = append(bildirimler, bcmd)
 			}
-			if m.ekran == ekGrupPaneli {
-				m = m.projeYenileriHesapla()
-			}
-		}
-		if m.ekran == ekProjePaneli && m.aktifProje != nil && m.aktifProje.ID == projeID {
-			// Üst karttaki "yeni kayıt" sayıları güncellensin.
-			bildirimler = append(bildirimler, projeOzetiCmd(m.dataDir, *m.aktifProje, m.calismaDir()))
 		}
 	}
 	return m, tea.Batch(append(bildirimler, filePollCmd(m.client))...)
@@ -371,7 +360,7 @@ func (m model) grupOlusturuldu(msg grupOlusturSonucu) (tea.Model, tea.Cmd) {
 	m.notice, m.isErr = dil.F("\"%s\" grubu oluşturuldu.", msg.grup.Ad), false
 	m.gruplar = gruplariListele(m.dataDir)
 	m.ekran = ekGrupListesi
-	return m, nil
+	return m, m.cihazHemenEsitle(false)
 }
 
 func (m model) davetKabulEdildi(msg kabulSonucu) (tea.Model, tea.Cmd) {
@@ -382,10 +371,11 @@ func (m model) davetKabulEdildi(msg kabulSonucu) (tea.Model, tea.Cmd) {
 	}
 	if msg.grup.ID != "" {
 		m.notice, m.isErr = dil.F("\"%s\" grubuna katıldın.", msg.grup.Ad), false
-		m.gruplar = gruplariListele(m.dataDir)
-	} else {
-		m.notice, m.isErr = dil.T("Davet reddedildi."), false
+		var cmd tea.Cmd
+		m, cmd = m.gelenVeriyiYansit(msg.grup.ID, "")
+		return m, tea.Batch(cmd, m.cihazHemenEsitle(false))
 	}
+	m.notice, m.isErr = dil.T("Davet reddedildi."), false
 	return m, nil
 }
 
@@ -399,9 +389,43 @@ func (m model) projeOlusturuldu(msg projeOlusturSonucu) (tea.Model, tea.Cmd) {
 	if msg.proje.CalismaYolu != "" {
 		m.notice = dil.F("\"%s\" projesi %s klasöründe oluşturuldu.", msg.proje.Ad, msg.proje.CalismaYolu)
 	}
-	m.projeler = projeleriListele(m.dataDir, m.aktifGrup.ID)
 	m.ekran = ekGrupPaneli
-	return m, nil
+	if m.aktifGrup != nil {
+		var cmd tea.Cmd
+		m, cmd = m.gelenVeriyiYansit(m.aktifGrup.ID, "")
+		return m, tea.Batch(cmd, projeDuyuruCmd(m.client, *m.aktifGrup, msg.proje, m.kendiUye()), m.cihazHemenEsitle(false))
+	}
+	return m, m.cihazHemenEsitle(false)
+}
+
+// gelenVeriyiYansit, ağdan, aynadan veya diğer cihazdan gelen değişiklikleri
+// bellekteki grup/proje listelerine, etkin projeye ve Web UI damgasına yansıtır.
+func (m model) gelenVeriyiYansit(grupID, projeID string) (model, tea.Cmd) {
+	m.gruplar = gruplariListele(m.dataDir)
+	if grupID != "" && m.aktifGrup != nil && m.aktifGrup.ID == grupID {
+		if g, err := grupOku(m.dataDir, grupID); err == nil {
+			*m.aktifGrup = g
+		}
+		m.projeler = projeleriListele(m.dataDir, grupID)
+		m.projeSonKayit = sonKayitlari(m.dataDir, m.projeler)
+		if m.ekran == ekGrupPaneli {
+			m = m.projeYenileriHesapla()
+		}
+	}
+	var cmd tea.Cmd
+	if projeID != "" && m.aktifProje != nil && m.aktifProje.ID == projeID {
+		m = m.projeyiTazele()
+		m = m.konulariYukle()
+		m = m.surumleriYukle().acikOgeyiGorulduSay()
+		if m.ekran == ekUzakDallar {
+			m.uzakAnahtarlari = uzakAnahtarlariSirali(m.aktifProje.Uzaklar)
+		}
+		if m.ekran == ekProjePaneli || (m.ozet != nil && m.ozet.projeID == projeID) {
+			cmd = projeOzetiCmd(m.dataDir, *m.aktifProje, m.calismaDir())
+		}
+	}
+	m.webVeriRev++
+	return m, cmd
 }
 
 func (m model) klasorDegisti(msg klasorDegistirSonucu) (tea.Model, tea.Cmd) {
@@ -454,6 +478,7 @@ func (m model) durumGeldi(msg durumSonucu) (tea.Model, tea.Cmd) {
 		m.durumIdx = max0(n - 1)
 	}
 	m.ekran = ekDurum
+	m.webVeriRev++
 	return m, nil
 }
 
@@ -612,7 +637,7 @@ func (m model) commitBitti(msg commitSonucu) (tea.Model, tea.Cmd) {
 	m.commitMsgIn.SetValue("")
 	m.ekran = ekProjePaneli
 	y, cmd := m.istekleriIlerlet()
-	return y, cmd
+	return y, tea.Batch(cmd, y.cihazHemenEsitle(false))
 }
 
 func (m model) gunlukGeldi(msg gunlukSonucu) (tea.Model, tea.Cmd) {

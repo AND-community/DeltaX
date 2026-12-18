@@ -746,3 +746,60 @@ func TestCihaz_Gorunumler(t *testing.T) {
 		t.Fatal("çevrimiçi cihaz yokken Şimdi eşitle kapalı olmalı")
 	}
 }
+
+func TestCihazIletileriniIsle_CokSayfaliOzetIstekleriniPaylasir(t *testing.T) {
+	c := kendiCihazlarKur(t, "Masaüstü", "Telefon")
+	a, b := c[0], c[1]
+	iz := "iz1234567890abcd"
+	s1 := cihazMesaji{
+		V:       cihazSurumu,
+		Tur:     cihazOzet,
+		Iz:      iz,
+		Gruplar: []cihazGrupOzeti{{ID: testCihazGrubu, Ozet: "ozet1"}},
+	}
+	projeID := "0123456789abcdef"
+	s2 := cihazMesaji{
+		V:   cihazSurumu,
+		Tur: cihazOzet,
+		Iz:  iz,
+		Projeler: []cihazProjeKaydi{{
+			ID:       projeID,
+			GrupID:   testCihazGrubu,
+			Ad:       "Çok Sayfalı Proje",
+			AktifDal: "ana",
+			Dallar:   map[string]string{"ana": ""},
+		}},
+	}
+	d1, _ := json.Marshal(s1)
+	d2, _ := json.Marshal(s2)
+	msgs := []pluginapi.OwnDeviceMessage{
+		{Seq: 1, Channel: cihazKanali, Device: a.id, DeviceName: a.ad, At: time.Now().UTC(), PayloadB64: base64.StdEncoding.EncodeToString(d1)},
+		{Seq: 2, Channel: cihazKanali, Device: a.id, DeviceName: a.ad, At: time.Now().UTC(), PayloadB64: base64.StdEncoding.EncodeToString(d2)},
+	}
+	_ = cihazIletileriniIsle(b.c, b.dataDir, "Telefon", msgs, time.Now().UTC().Add(-time.Minute))
+
+	var istendiGrup, istendiProje bool
+	ag := a.c.kendi.ag
+	ag.mu.Lock()
+	kutu := ag.kutular[a.id]
+	ag.mu.Unlock()
+	for _, m := range kutu {
+		var cm cihazMesaji
+		if json.Unmarshal(m.Veri(), &cm) != nil || cm.Tur != cihazIste {
+			continue
+		}
+		for _, g := range cm.IsteGrup {
+			if g == testCihazGrubu {
+				istendiGrup = true
+			}
+		}
+		for _, p := range cm.IsteProje {
+			if p.ID == projeID {
+				istendiProje = true
+			}
+		}
+	}
+	if !istendiGrup || !istendiProje {
+		t.Fatalf("çok sayfalı özette grup (%v) ve ikinci sayfadaki proje (%v) birlikte istenmeli", istendiGrup, istendiProje)
+	}
+}

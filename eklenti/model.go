@@ -454,7 +454,8 @@ type model struct {
 	// arayuzSurum: AND'ın merhabada bildirdiği arayüz protokolü sürümü.
 	arayuzSurum int
 	// web: zengin proje sayfasının (Web UI) durumu (bkz. webui.go).
-	web webDurumu
+	web        webDurumu
+	webVeriRev uint64
 	// gomulu: DeltaX AND'ın kendi sürecinde (telefonda) çalışıyor; klasör
 	// işlemleri ve kontrol çalıştırma kapalıdır (bkz. gomulu.go).
 	gomulu bool
@@ -952,9 +953,23 @@ func grupOlusturCmd(dataDir, ad string, kendi Uye) tea.Cmd {
 	}
 }
 
-func davetGonderCmd(c istemci, hedefPeer string, g Grup, kendi Uye) tea.Cmd {
+func davetGonderCmd(c istemci, dataDir, hedefPeer string, g Grup, kendi Uye) tea.Cmd {
 	return func() tea.Msg {
-		return basitSonuc{islem: "davet", err: davetGonder(c, hedefPeer, g, kendi)}
+		return basitSonuc{islem: "davet", err: davetGonderProjeli(c, dataDir, hedefPeer, g, kendi)}
+	}
+}
+
+func projeDuyuruCmd(c istemci, g Grup, p Proje, kendi Uye) tea.Cmd {
+	return func() tea.Msg {
+		_ = projeDuyuruGonder(c, g, p, kendi)
+		return nil
+	}
+}
+
+func projeDuyuruGrupCmd(c istemci, dataDir string, g Grup, kendi Uye) tea.Cmd {
+	return func() tea.Msg {
+		_ = projeDuyuruGrupGonder(c, dataDir, g, kendi)
+		return nil
 	}
 }
 
@@ -982,6 +997,7 @@ func kabulCmd(c istemci, dataDir string, davet bekleyenDavet, kendi Uye, kabul b
 		if err := grupKaydet(dataDir, g); err != nil {
 			return kabulSonucu{err: err}
 		}
+		_ = projeOzetlerindenUygula(dataDir, g.ID, davet.Payload.Projeler)
 		err := davetYanitGonder(c, davet.GonderenPeer, davet.GrupID, true, kendi)
 		return kabulSonucu{grup: g, err: err}
 	}
@@ -1286,8 +1302,12 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 			if m.aktifGrup != nil && m.aktifGrup.ID == g.ID {
 				*m.aktifGrup = g
 			}
+			var cmd tea.Cmd
+			if projeOzetlerindenUygula(m.dataDir, g.ID, dp.Projeler) > 0 {
+				m, cmd = m.gelenVeriyiYansit(g.ID, "")
+			}
 			m = m.bildirGuncelle(dil.F("\"%s\" grubunun üye listesi güncellendi.", safe(dp.GrupAd)), false)
-			return m, nil
+			return m, cmd
 		}
 		if z.Tip == mUyeGuncelle {
 			return m, nil
@@ -1339,7 +1359,11 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 			*m.aktifGrup = g
 		}
 		m = m.bildirGuncelle(dil.F("%s \"%s\" grubuna katıldı.", safe(yp.Uye.Ad), safe(g.Ad)), false)
-		return m, rosterYayinCmd(m.client, g, m.kendiUye())
+		return m, tea.Batch(
+			rosterYayinCmd(m.client, g, m.kendiUye()),
+			projeDuyuruGrupCmd(m.client, m.dataDir, g, m.kendiUye()),
+			m.cihazHemenEsitle(false),
+		)
 
 	case mPushBildir:
 		var bp pushBildirPayload
@@ -1410,11 +1434,32 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 		_ = grupSil(m.dataDir, g.ID)
 		if m.aktifGrup != nil && m.aktifGrup.ID == g.ID {
 			m.aktifGrup = nil
+			m.aktifProje = nil
 			m.ekran = ekGrupListesi
 		}
 		m.gruplar = gruplariListele(m.dataDir)
 		m.notice = dil.F("\"%s\" grubu kurucusu tarafından kapatıldı.", safe(g.Ad))
 		m.isErr = true
+		return m, nil
+
+	case mProjeDuyuru:
+		var pd projeDuyuruPayload
+		if json.Unmarshal(z.Payload, &pd) != nil {
+			return m, nil
+		}
+		if pd.Gonderen.PeerID != verifiedSender {
+			return m, nil
+		}
+		g, err := grupOku(m.dataDir, z.GrupID)
+		if err != nil || !g.uyeMi(verifiedSender) {
+			return m, nil
+		}
+		if projeOzetlerindenUygula(m.dataDir, g.ID, pd.Projeler) > 0 {
+			var cmd tea.Cmd
+			m, cmd = m.gelenVeriyiYansit(g.ID, "")
+			m = m.bildirGuncelle(dil.F("\"%s\" grubunun proje listesi güncellendi.", safe(g.Ad)), false)
+			return m, cmd
+		}
 		return m, nil
 	}
 	return m, nil

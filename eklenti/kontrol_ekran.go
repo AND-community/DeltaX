@@ -250,9 +250,13 @@ func kontrolRozeti(k Konu) (arayuz.Rozet, bool) {
 
 // kontrolOnayMetni, onay ekranının (ve masaüstü onay kutusunun) metnidir.
 func (m model) kontrolOnayMetni(k Konu, d kontrolDosyasi) (baslik string, satirlar []string) {
+	return kontrolOnaySatirlari(m.identity.PeerID, k, d)
+}
+
+func kontrolOnaySatirlari(benimPeer string, k Konu, d kontrolDosyasi) (baslik string, satirlar []string) {
 	baslik = dil.T("Kontroller bu bilgisayarda çalıştırılsın mı?")
 	satirlar = []string{dil.T("Bu komutlar isteğin kodunu bilgisayarında çalıştırır; yalnızca güvendiğin kod için onayla. Onay bu checks.json içeriği için hatırlanır.")}
-	if k.YazarPeer != m.identity.PeerID {
+	if k.YazarPeer != benimPeer {
 		satirlar = append(satirlar, dil.F("İsteği %s açtı: çalışacak kodu sen yazmadın.", safe(k.Yazar)))
 	}
 	for _, t := range d.Kontroller {
