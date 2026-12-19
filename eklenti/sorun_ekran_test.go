@@ -26,6 +26,9 @@ func TestSorunEkrani_AcYorumlaKapat(t *testing.T) {
 	peerID := testImzalayicisi(t)
 	m, _, _ := ornekProje(t, 100, 30)
 	m.identity.PeerID = peerID
+	// ornekProje grup panelinden geçerken proje listesi eşitleme DM'i yollar;
+	// bu test yalnızca sorun olaylarının bildirim DM'i atmadığını ölçer.
+	m.client.(*sahteIstemci).dogrudan = nil
 	m = bas(t, m, "s")
 	if m.ekran != ekSorunlar || !strings.Contains(ekranMetni(t, m), "Henüz sorun yok") {
 		t.Fatalf("sorunlar ekranı: %v\n%s", m.ekran, ekranMetni(t, m))

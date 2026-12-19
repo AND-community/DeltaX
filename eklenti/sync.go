@@ -59,14 +59,15 @@ const protokolOnEki = protokol.DeltaXOnEki + "1|"
 type mesajTipi string
 
 const (
-	mDavet       mesajTipi = "davet"
-	mUyeGuncelle mesajTipi = "uye_guncelle"
-	mDavetYanit  mesajTipi = "davet_yanit"
-	mPushBildir  mesajTipi = "push_bildir"
-	mPullIstek   mesajTipi = "pull_istek"
-	mAyril       mesajTipi = "ayril"
-	mGrupKapat   mesajTipi = "grup_kapat"
-	mProjeDuyuru mesajTipi = "proje_duyuru"
+	mDavet          mesajTipi = "davet"
+	mUyeGuncelle    mesajTipi = "uye_guncelle"
+	mDavetYanit     mesajTipi = "davet_yanit"
+	mPushBildir     mesajTipi = "push_bildir"
+	mPullIstek      mesajTipi = "pull_istek"
+	mAyril          mesajTipi = "ayril"
+	mGrupKapat      mesajTipi = "grup_kapat"
+	mProjeDuyuru    mesajTipi = "proje_duyuru"
+	mProjeListeIste mesajTipi = "proje_liste_iste"
 )
 
 type projeOzetPayload struct {
@@ -74,11 +75,16 @@ type projeOzetPayload struct {
 	Ad          string    `json:"ad"`
 	AktifDal    string    `json:"aktif_dal,omitempty"`
 	OlusturmaTS time.Time `json:"olusturma_ts,omitzero"`
+	SonKayit    string    `json:"son_kayit,omitempty"`
 }
 
 type projeDuyuruPayload struct {
 	Projeler []projeOzetPayload `json:"projeler"`
 	Gonderen Uye                `json:"gonderen"`
+}
+
+type projeListeIstePayload struct {
+	Isteyen Uye `json:"isteyen"`
 }
 
 type kontrolZarfi struct {
@@ -206,6 +212,7 @@ func grupProjeOzetleri(dataDir, grupID string) []projeOzetPayload {
 			Ad:          p.Ad,
 			AktifDal:    p.AktifDal,
 			OlusturmaTS: p.OlusturmaTS,
+			SonKayit:    p.Dallar[p.AktifDal],
 		})
 	}
 	return out
@@ -218,6 +225,7 @@ func projeDuyuruGonder(c istemci, g Grup, p Proje, kendi Uye) []error {
 			Ad:          p.Ad,
 			AktifDal:    p.AktifDal,
 			OlusturmaTS: p.OlusturmaTS,
+			SonKayit:    p.Dallar[p.AktifDal],
 		}},
 		Gonderen: kendi,
 	})
@@ -253,6 +261,43 @@ func projeDuyuruGrupGonder(c istemci, dataDir string, g Grup, kendi Uye) []error
 		return []error{err}
 	}
 	return herkeseGonder(c, g.Uyeler, kendi.PeerID, metin)
+}
+
+// projeDuyuruTekUyeGonder, gruptaki projelerin özetlerini yalnızca çevrimiçi
+// tek bir üyeye canlı DM olarak gönderir (çevrimdışı kuyruğu şişirmez).
+func projeDuyuruTekUyeGonder(c istemci, dataDir string, g Grup, hedefPeer string, kendi Uye) error {
+	projeler := grupProjeOzetleri(dataDir, g.ID)
+	if len(projeler) == 0 {
+		return nil
+	}
+	payload, err := json.Marshal(projeDuyuruPayload{
+		Projeler: projeler,
+		Gonderen: kendi,
+	})
+	if err != nil {
+		return err
+	}
+	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, Payload: payload}
+	metin, err := zarfKodla(z)
+	if err != nil {
+		return err
+	}
+	return c.SendDM(hedefPeer, metin)
+}
+
+// projeListeIsteTekUyeGonder, çevrimiçi bir grup üyesinden grubun güncel proje
+// listesini canlı DM ile ister.
+func projeListeIsteTekUyeGonder(c istemci, g Grup, hedefPeer string, kendi Uye) error {
+	payload, err := json.Marshal(projeListeIstePayload{Isteyen: kendi})
+	if err != nil {
+		return err
+	}
+	z := kontrolZarfi{Tip: mProjeListeIste, GrupID: g.ID, Payload: payload}
+	metin, err := zarfKodla(z)
+	if err != nil {
+		return err
+	}
+	return c.SendDM(hedefPeer, metin)
 }
 
 // aynalarYukunu, grubun aynalarını üye listesi iletisine koyar: liste boş

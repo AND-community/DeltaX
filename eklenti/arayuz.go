@@ -209,8 +209,9 @@ func (m model) grupGorunumu() (sol, sag []arayuz.Oge) {
 		}
 		projeler = append(projeler, o)
 	}
+	esitle := arayuz.Dugme("grupProjeleriEsitle", dil.T("Eşitle"), arayuz.Hayalet, arayuz.IleIkon("yenile"))
 	yeni := arayuz.Dugme("yeniProje", dil.T("Yeni proje"), arayuz.Hayalet, arayuz.IleIkon("arti"))
-	sol = append(sol, bolum(dil.T("Projeler"), []arayuz.Oge{yeni},
+	sol = append(sol, bolum(dil.T("Projeler"), []arayuz.Oge{esitle, yeni},
 		arayuz.Liste("projeler", projeler, arayuz.Aranabilir, arayuz.IleBos(dil.T("Bu grupta henüz proje yok.")))))
 
 	sag = append(sag, arayuz.Kart(

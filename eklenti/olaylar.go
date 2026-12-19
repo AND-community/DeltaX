@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/lucian95511/and/Eklentiler/DeltaX/internal/dil"
 	"github.com/lucian95511/and/arayuz"
 )
 
@@ -137,6 +138,17 @@ func (m model) olayIsle(o arayuz.Olay) (tea.Model, tea.Cmd) {
 	case "imzaKurali":
 		m.ekran = ekGrupPaneli
 		return m.tus("s")
+	case "grupProjeleriEsitle":
+		if m.aktifGrup == nil {
+			return m, nil
+		}
+		cmd, n := m.grupProjeleriniEsitleCmd(*m.aktifGrup, true)
+		if n == 0 {
+			m.notice, m.isErr = dil.T("Çevrimiçi üye yok."), true
+			return m, nil
+		}
+		m.notice, m.isErr = dil.T("Çevrimiçi üyelerle projeler eşitleniyor…"), false
+		return m, cmd
 	case "cihazEsitle":
 		return m.cihazlariEsitle()
 	case "cihazlar":

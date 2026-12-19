@@ -147,3 +147,120 @@ func TestDavetProjeliVePushPaketProjeAdi(t *testing.T) {
 
 // zarfCoz yardımcısı yoksa raw json dönüşü engellemek için kontrol.
 var _ = json.Marshal
+
+func TestCevrimiciUyeGelinceProjeDuyurulurVeCekilir(t *testing.T) {
+	kurucuDir := t.TempDir()
+	uyeDir := t.TempDir()
+	kurucu := Uye{Ad: "Lucian", PeerID: "peerLucian"}
+	uye := Uye{Ad: "test", PeerID: "peerTest"}
+	sir := mustSir(t)
+	g := Grup{ID: "0123456789abcdef", Ad: "deneme", Sir: sir, KurucuAd: kurucu.Ad, KurucuPeer: kurucu.PeerID,
+		Uyeler: []Uye{kurucu, uye}}
+	if err := grupKaydet(kurucuDir, g); err != nil {
+		t.Fatal(err)
+	}
+	if err := grupKaydet(uyeDir, g); err != nil {
+		t.Fatal(err)
+	}
+	p, err := projeOlustur(kurucuDir, g.ID, "web proje", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dosyaYaz(t, p.calismaDizini(kurucuDir), "index.html", "<h1>merhaba</h1>\n")
+	head, err := kayitOlustur(kurucuDir, p.ID, kurucu.Ad, "nav")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = projeOku(kurucuDir, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Üye çevrimiçi olunca kurucu hem mProjeDuyuru (SonKayit'lı) hem mProjeListeIste yollar.
+	cKurucu := &sahteIstemci{}
+	mKurucu := newModel(cKurucu, pluginapi.IdentityInfo{Name: kurucu.Ad, PeerID: kurucu.PeerID}, kurucuDir)
+	mm, cmd := mKurucu.eslerGeldi(peersResultMsg{peers: []pluginapi.PeerInfo{{PeerID: uye.PeerID, AND: true}}})
+	mKurucu = mm.(model)
+	calistir(cmd)
+	var duyuruZarf, listeIstekZarf kontrolZarfi
+	var duyuruBulundu, istekBulundu bool
+	for _, s := range cKurucu.dogrudan {
+		_, metin, _ := strings.Cut(s, "|")
+		z, ok := zarfCoz(metin)
+		if !ok {
+			continue
+		}
+		switch z.Tip {
+		case mProjeDuyuru:
+			duyuruZarf, duyuruBulundu = z, true
+		case mProjeListeIste:
+			listeIstekZarf, istekBulundu = z, true
+		}
+	}
+	if !duyuruBulundu || !istekBulundu {
+		t.Fatalf("çevrimiçi olunca duyuru (%v) ve liste isteği (%v) gitmeliydi: %v", duyuruBulundu, istekBulundu, cKurucu.dogrudan)
+	}
+
+	// 2. mProjeListeIste alan kurucu mProjeDuyuru ile yanıt verir.
+	cYanit := &sahteIstemci{}
+	mKurucu.client = cYanit
+	reqPayload, _ := json.Marshal(projeListeIstePayload{Isteyen: uye})
+	reqZarf := kontrolZarfi{Tip: mProjeListeIste, GrupID: g.ID, Payload: reqPayload}
+	_, yCmd := mKurucu.zarfIsle(reqZarf, uye.PeerID, time.Now().UTC())
+	calistir(yCmd)
+	if len(cYanit.dogrudan) != 1 {
+		t.Fatalf("mProjeListeIste yanıtı gitmedi: %v", cYanit.dogrudan)
+	}
+	_, yanitMetin, _ := strings.Cut(cYanit.dogrudan[0], "|")
+	yanitZarf, ok := zarfCoz(yanitMetin)
+	if !ok || yanitZarf.Tip != mProjeDuyuru {
+		t.Fatalf("yanıt mProjeDuyuru olmalıydı: %+v ok=%v", yanitZarf, ok)
+	}
+	_ = listeIstekZarf
+
+	// 3. Projesi olmayan üye mProjeDuyuru alınca iskeleti kurar ve otomatik mPullIstek yollar.
+	cUye := &sahteIstemci{}
+	mUye := newModel(cUye, pluginapi.IdentityInfo{Name: uye.Ad, PeerID: uye.PeerID}, uyeDir)
+	mUye, pCmd := mUye.zarfIsle(duyuruZarf, kurucu.PeerID, time.Now().UTC())
+	calistir(pCmd)
+	uyeProje, err := projeOku(uyeDir, p.ID)
+	if err != nil || uyeProje.Ad != "web proje" || uyeProje.Dallar["ana"] != "" {
+		t.Fatalf("üye proje iskeleti beklenenden farklı: %+v err=%v", uyeProje, err)
+	}
+	var cekIstegiBulundu bool
+	for _, s := range cUye.dogrudan {
+		_, metin, _ := strings.Cut(s, "|")
+		if z, ok := zarfCoz(metin); ok && z.Tip == mPullIstek && z.ProjeID == p.ID {
+			cekIstegiBulundu = true
+		}
+	}
+	if !cekIstegiBulundu {
+		t.Fatalf("mProjeDuyuru sonrası otomatik mPullIstek gitmeliydi: %v", cUye.dogrudan)
+	}
+
+	// 4. Boş proje için ilk .pack gelince dosyalarGeldi ana dalı otomatik ileri sarar ve dosyayı çıkarır.
+	paket, _, err := paketOlustur(kurucuDir, p.ID, paketManifest{ProjeAd: p.Ad, Dal: "ana", HeadHash: head.hash}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sifreli, err := sirliSifrele(g.Sir, paket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paketYol := filepath.Join(t.TempDir(), paketDosyaAdi(g.ID, p.ID))
+	if err := os.WriteFile(paketYol, sifreli, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mm2, _ := mUye.dosyalarGeldi(filePollResultMsg{msgs: []pluginapi.FileMsg{{
+		From: kurucu.PeerID, Filename: filepath.Base(paketYol), SavePath: paketYol,
+	}}})
+	mUye = mm2.(model)
+	sonProje, err := projeOku(uyeDir, p.ID)
+	if err != nil || sonProje.Dallar["ana"] != head.hash {
+		t.Fatalf("ilk paket sonrası ana dal ileri sarılmalıydı: %+v err=%v (beklenen %s)", sonProje.Dallar, err, head.hash)
+	}
+	icerik, err := os.ReadFile(filepath.Join(sonProje.calismaDizini(uyeDir), "index.html"))
+	if err != nil || string(icerik) != "<h1>merhaba</h1>\n" {
+		t.Fatalf("çalışma klasörüne dosya çıkarılmalıydı: %q err=%v", icerik, err)
+	}
+}

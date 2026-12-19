@@ -484,8 +484,11 @@ type model struct {
 	arama aramaDurumu
 	// gunlukDal: Günlükte gösterilen dal (boş: etkin dal); grafik: dal
 	// grafiğinin metni (bkz. gecmis_ekran.go).
-	gunlukDal string
-	grafik    string
+	gunlukDal          string
+	grafik             string
+	sonProjeListeYanit map[string]time.Time
+	sonOtomatikCek     map[string]time.Time
+	sonGrupEsitle      map[string]time.Time
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
@@ -586,6 +589,9 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		kontrol:            &kontrolEkrani{},
 		kesfet:             yeniKesfetDurumu(),
 		acik:               yeniAcikFormu(),
+		sonProjeListeYanit: map[string]time.Time{},
+		sonOtomatikCek:     map[string]time.Time{},
+		sonGrupEsitle:      map[string]time.Time{},
 	}
 }
 
@@ -973,6 +979,85 @@ func projeDuyuruGrupCmd(c istemci, dataDir string, g Grup, kendi Uye) tea.Cmd {
 	}
 }
 
+func projeDuyuruTekUyeCmd(c istemci, dataDir string, g Grup, hedefPeer string, kendi Uye) tea.Cmd {
+	return func() tea.Msg {
+		_ = projeDuyuruTekUyeGonder(c, dataDir, g, hedefPeer, kendi)
+		return nil
+	}
+}
+
+func projeListeIsteTekUyeCmd(c istemci, g Grup, hedefPeer string, kendi Uye) tea.Cmd {
+	return func() tea.Msg {
+		_ = projeListeIsteTekUyeGonder(c, g, hedefPeer, kendi)
+		return nil
+	}
+}
+
+func otomatikPullCmd(c istemci, hedefUye Uye, g Grup, p Proje, kendi Uye) tea.Cmd {
+	return func() tea.Msg {
+		_ = pullIste(c, hedefUye, g, p, kendi)
+		return nil
+	}
+}
+
+func (m model) grupProjeleriniEsitleCmd(g Grup, zorla bool) (tea.Cmd, int) {
+	if !zorla && m.sonGrupEsitle != nil {
+		if son, ok := m.sonGrupEsitle[g.ID]; ok && time.Since(son) < 20*time.Second {
+			return nil, 0
+		}
+	}
+	var cmds []tea.Cmd
+	sayisi := 0
+	kendi := m.kendiUye()
+	for _, u := range g.Uyeler {
+		if u.PeerID == "" || u.PeerID == m.identity.PeerID || !m.cevrimici[u.PeerID] {
+			continue
+		}
+		sayisi++
+		cmds = append(cmds,
+			projeListeIsteTekUyeCmd(m.client, g, u.PeerID, kendi),
+			projeDuyuruTekUyeCmd(m.client, m.dataDir, g, u.PeerID, kendi),
+		)
+	}
+	if sayisi > 0 && m.sonGrupEsitle != nil {
+		m.sonGrupEsitle[g.ID] = time.Now()
+	}
+	if len(cmds) == 0 {
+		return nil, sayisi
+	}
+	return tea.Batch(cmds...), sayisi
+}
+
+func (m model) eksikProjeleriOtomatikCekCmd(g Grup, gonderenPeer string, ozetler []projeOzetPayload) tea.Cmd {
+	if gonderenPeer == "" || gonderenPeer == m.identity.PeerID {
+		return nil
+	}
+	var cmds []tea.Cmd
+	kendi := m.kendiUye()
+	hedef := Uye{PeerID: gonderenPeer}
+	for _, oz := range ozetler {
+		if !reHex64.MatchString(oz.SonKayit) {
+			continue
+		}
+		p, err := projeOku(m.dataDir, oz.ID)
+		if err != nil || p.GrupID != g.ID || p.Dallar[p.AktifDal] != "" || nesneVarMi(m.dataDir, p.ID, oz.SonKayit) {
+			continue
+		}
+		anahtar := p.ID + "\x00" + gonderenPeer
+		if m.sonOtomatikCek != nil {
+			if son, ok := m.sonOtomatikCek[anahtar]; ok && time.Since(son) < 30*time.Second {
+				continue
+			}
+			m.sonOtomatikCek[anahtar] = time.Now()
+		}
+		cmds = append(cmds, otomatikPullCmd(m.client, hedef, g, p, kendi))
+	}
+	if len(cmds) == 0 {
+		return nil
+	}
+	return tea.Batch(cmds...)
+}
+
 func kabulCmd(c istemci, dataDir string, davet bekleyenDavet, kendi Uye, kabul bool) tea.Cmd {
 	return func() tea.Msg {
 		if !kabul {
@@ -1306,6 +1391,9 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 			if projeOzetlerindenUygula(m.dataDir, g.ID, dp.Projeler) > 0 {
 				m, cmd = m.gelenVeriyiYansit(g.ID, "")
 			}
+			if pullCmd := m.eksikProjeleriOtomatikCekCmd(g, verifiedSender, dp.Projeler); pullCmd != nil {
+				cmd = tea.Batch(cmd, pullCmd)
+			}
 			m = m.bildirGuncelle(dil.F("\"%s\" grubunun üye listesi güncellendi.", safe(dp.GrupAd)), false)
 			return m, cmd
 		}
@@ -1454,13 +1542,39 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 		if err != nil || !g.uyeMi(verifiedSender) {
 			return m, nil
 		}
-		if projeOzetlerindenUygula(m.dataDir, g.ID, pd.Projeler) > 0 {
+		degisen := projeOzetlerindenUygula(m.dataDir, g.ID, pd.Projeler)
+		pullCmd := m.eksikProjeleriOtomatikCekCmd(g, verifiedSender, pd.Projeler)
+		if degisen > 0 {
 			var cmd tea.Cmd
 			m, cmd = m.gelenVeriyiYansit(g.ID, "")
 			m = m.bildirGuncelle(dil.F("\"%s\" grubunun proje listesi güncellendi.", safe(g.Ad)), false)
-			return m, cmd
+			return m, tea.Batch(cmd, pullCmd)
+		}
+		if pullCmd != nil {
+			return m, pullCmd
 		}
 		return m, nil
+
+	case mProjeListeIste:
+		var pl projeListeIstePayload
+		if json.Unmarshal(z.Payload, &pl) != nil {
+			return m, nil
+		}
+		if pl.Isteyen.PeerID != verifiedSender || time.Since(alindi) > pullGecerlilik {
+			return m, nil
+		}
+		g, err := grupOku(m.dataDir, z.GrupID)
+		if err != nil || !g.uyeMi(verifiedSender) {
+			return m, nil
+		}
+		anahtar := g.ID + "\x00" + verifiedSender
+		if m.sonProjeListeYanit != nil {
+			if son, ok := m.sonProjeListeYanit[anahtar]; ok && time.Since(son) < 15*time.Second {
+				return m, nil
+			}
+			m.sonProjeListeYanit[anahtar] = time.Now()
+		}
+		return m, projeDuyuruTekUyeCmd(m.client, m.dataDir, g, verifiedSender, m.kendiUye())
 	}
 	return m, nil
 }

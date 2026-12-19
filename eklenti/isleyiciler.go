@@ -55,6 +55,11 @@ func (m model) ekranGuncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case ekGrupPaneli:
 		yeni.projeSonKayit = sonKayitlari(yeni.dataDir, yeni.projeler)
 		yeni = yeni.projeYenileriHesapla()
+		if yeni.aktifGrup != nil {
+			if esitleCmd, _ := yeni.grupProjeleriniEsitleCmd(*yeni.aktifGrup, false); esitleCmd != nil {
+				return yeni, tea.Batch(cmd, esitleCmd)
+			}
+		}
 	case ekAnaMenu:
 		yeni.gruplar = gruplariListele(yeni.dataDir)
 		return yeni, tea.Batch(cmd, sonKayitlarCmd(yeni.dataDir))
@@ -273,12 +278,22 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			uzakUcuKaydet(m.dataDir, p, fm.From, manifest)
 			return nil
 		})
+		ilkAlindi := false
+		ilkProjeAd := ""
+		if p, perr := projeOku(m.dataDir, projeID); perr == nil && manifest.Dal == p.AktifDal && p.Dallar[p.AktifDal] == "" && reHex64.MatchString(manifest.HeadHash) {
+			if b, berr := birlestirIslemiSec(m.dataDir, projeID, manifest.HeadHash, m.identity.Name, m.uyeAdi(fm.From), kipIleriSar); berr == nil && b.ileriSarma {
+				ilkAlindi = true
+				ilkProjeAd = p.Ad
+			}
+		}
 		var yansitCmd tea.Cmd
 		m, yansitCmd = m.gelenVeriyiYansit(grupID, projeID)
 		if yansitCmd != nil {
 			bildirimler = append(bildirimler, yansitCmd)
 		}
-		if manifest.AlinanOlay < sayisi {
+		if ilkAlindi {
+			m = m.bildirGuncelle(dil.F("\"%s\" projesinin kayıtları alındı (%s).", safe(ilkProjeAd), safe(manifest.Dal)), false)
+		} else if manifest.AlinanOlay < sayisi {
 			m = m.bildirGuncelle(dil.F("%d yeni nesne alındı (%s) — Uzak Dallar'dan birleştirebilirsin.", sayisi, safe(manifest.Dal)), false)
 		}
 		if manifest.AlinanOlay > 0 {
@@ -318,12 +333,35 @@ func (m model) dosyaOnayiIstendi(msg consentPollResultMsg) (tea.Model, tea.Cmd) 
 
 func (m model) eslerGeldi(msg peersResultMsg) (tea.Model, tea.Cmd) {
 	if msg.err == nil {
+		eski := m.cevrimici
 		nc := make(map[string]bool, len(msg.peers))
+		var yeniCevrimici []string
 		for _, p := range msg.peers {
 			nc[p.PeerID] = true
+			if !eski[p.PeerID] && p.PeerID != m.identity.PeerID {
+				yeniCevrimici = append(yeniCevrimici, p.PeerID)
+			}
 		}
 		m.cevrimici = nc
 		m.esler = msg.peers
+		if len(yeniCevrimici) > 0 && len(m.gruplar) > 0 {
+			kendi := m.kendiUye()
+			var cmds []tea.Cmd
+			for _, pid := range yeniCevrimici {
+				for _, g := range m.gruplar {
+					if g.uyeMi(pid) {
+						cmds = append(cmds,
+							projeDuyuruTekUyeCmd(m.client, m.dataDir, g, pid, kendi),
+							projeListeIsteTekUyeCmd(m.client, g, pid, kendi),
+						)
+					}
+				}
+			}
+			if len(cmds) > 0 {
+				cmds = append(cmds, peersPollCmdAfter(m.client))
+				return m, tea.Batch(cmds...)
+			}
+		}
 	}
 	return m, peersPollCmdAfter(m.client)
 }
