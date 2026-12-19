@@ -14,6 +14,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -29,7 +30,68 @@ const pluginDirName = "DeltaX"
 func kokDizin(dataDir string) string        { return filepath.Join(dataDir, pluginDirName) }
 func gruplarDizini(dataDir string) string   { return filepath.Join(kokDizin(dataDir), "gruplar") }
 func projelerDizini(dataDir string) string  { return filepath.Join(kokDizin(dataDir), "projeler") }
-func gecicilerDizini(dataDir string) string { return filepath.Join(kokDizin(dataDir), "gecici") }
+// gecicilerDizini, AND'ın /api/v1/file/send güvenlik kısıtlamasına uyan
+// (kullanıcı ana dizini içinde, fakat AND_DATA_DIR dışında) geçici paket
+// dizinini döner. Öncelikle platformun kullanıcı önbellek dizinini
+// (Windows: %LocalAppData%\DeltaX\gecici, Linux: ~/.cache/DeltaX/gecici,
+// macOS: ~/Library/Caches/DeltaX/gecici) dener; o ana dizin dışındaysa ya da
+// AND_DATA_DIR içindeyse os.TempDir() ve ~/.cache/DeltaX/gecici seçeneklerine
+// düşer.
+func gecicilerDizini(dataDir string) string {
+	home, err := os.UserHomeDir()
+	if err == nil && home != "" {
+		var adaylar []string
+		if cache, cerr := os.UserCacheDir(); cerr == nil && cache != "" {
+			adaylar = append(adaylar, filepath.Join(cache, pluginDirName, "gecici"))
+		}
+		if tmp := os.TempDir(); tmp != "" {
+			adaylar = append(adaylar, filepath.Join(tmp, "deltax-gecici"))
+		}
+		adaylar = append(adaylar, filepath.Join(home, ".cache", pluginDirName, "gecici"))
+		for _, aday := range adaylar {
+			if yolIcinde(aday, home) && (dataDir == "" || !yolIcinde(aday, dataDir)) {
+				return aday
+			}
+		}
+	}
+	return filepath.Join(os.TempDir(), "deltax-gecici")
+}
+
+func yolIcinde(hedef, dizin string) bool {
+	if hedef == "" || dizin == "" {
+		return false
+	}
+	absHedef, err := filepath.Abs(hedef)
+	if err != nil {
+		absHedef = filepath.Clean(hedef)
+	}
+	absDizin, err := filepath.Abs(dizin)
+	if err != nil {
+		absDizin = filepath.Clean(dizin)
+	}
+	absHedef = cozulmusYol(absHedef)
+	absDizin = cozulmusYol(absDizin)
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		absHedef = strings.ToLower(absHedef)
+		absDizin = strings.ToLower(absDizin)
+	}
+	return absHedef == absDizin || strings.HasPrefix(absHedef, absDizin+string(os.PathSeparator))
+}
+
+func cozulmusYol(yol string) string {
+	kalan := ""
+	for p := yol; ; {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(r, kalan)
+		}
+		ust := filepath.Dir(p)
+		if ust == p {
+			return yol
+		}
+		kalan = filepath.Join(filepath.Base(p), kalan)
+		p = ust
+	}
+}
 
 func rastgeleID() string {
 	b := make([]byte, 8)

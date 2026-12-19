@@ -1,6 +1,7 @@
 package eklenti
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -262,5 +263,102 @@ func TestCevrimiciUyeGelinceProjeDuyurulurVeCekilir(t *testing.T) {
 	icerik, err := os.ReadFile(filepath.Join(sonProje.calismaDizini(uyeDir), "index.html"))
 	if err != nil || string(icerik) != "<h1>merhaba</h1>\n" {
 		t.Fatalf("çalışma klasörüne dosya çıkarılmalıydı: %q err=%v", icerik, err)
+	}
+}
+
+type testGeciciKimlik struct{}
+
+func (testGeciciKimlik) Name() string                      { return "test" }
+func (testGeciciKimlik) PubKeyHex() string                 { return "00" }
+func (testGeciciKimlik) PeerIDStr() string                 { return "12D3KooWSelf" }
+func (testGeciciKimlik) IsFounder() bool                   { return false }
+func (testGeciciKimlik) IsModerator() bool                 { return false }
+func (testGeciciKimlik) ConnectedPeers() []pluginapi.PeerInfo { return nil }
+
+type testGeciciDosya struct {
+	gonderilen []string
+}
+
+func (d *testGeciciDosya) SendFile(_ context.Context, _, _, localPath string) error {
+	d.gonderilen = append(d.gonderilen, localPath)
+	return nil
+}
+func (d *testGeciciDosya) Subscribe() chan pluginapi.FileMsg                        { return make(chan pluginapi.FileMsg) }
+func (d *testGeciciDosya) Unsubscribe(chan pluginapi.FileMsg)                       {}
+func (d *testGeciciDosya) SubscribeConsent() chan pluginapi.FileConsentReq          { return make(chan pluginapi.FileConsentReq) }
+func (d *testGeciciDosya) UnsubscribeConsent(chan pluginapi.FileConsentReq)         {}
+func (d *testGeciciDosya) RespondConsent(string, bool)                              {}
+
+func TestGecicilerDizini_PluginAPISendFileIzinVerir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+	t.Setenv("XDG_CACHE_HOME", "")
+
+	dataDir := filepath.Join(home, "AppData", "Roaming", "AND")
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	dosyaArkaUc := &testGeciciDosya{}
+	srv := pluginapi.NewServer(&testGeciciKimlik{}, nil, nil, nil, dosyaArkaUc, nil, nil, dataDir, nil)
+	srv.HariciKapat()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	addr, token, err := srv.Start(ctx)
+	if err != nil {
+		t.Fatalf("sunucu başlatılamadı: %v", err)
+	}
+	client := pluginapi.NewClient(addr, token)
+
+	// Eski konum (AND_DATA_DIR içi) gerçek sunucu tarafından reddedilmeli.
+	eskiYol := filepath.Join(dataDir, "DeltaX", "gecici", "eski.pack")
+	if err := os.MkdirAll(filepath.Dir(eskiYol), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(eskiYol, []byte("eski"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.SendFile("12D3KooWTest", eskiYol); err == nil {
+		t.Fatal("AND_DATA_DIR içindeki dosya SendFile tarafından reddedilmeliydi")
+	}
+
+	// Yeni gecicilerDizini kullanıcı ana dizini içinde ve dataDir dışında olmalı,
+	// gerçek SendFile isteği başarılı dönmeli.
+	gecici := gecicilerDizini(dataDir)
+	if !yolIcinde(gecici, home) || yolIcinde(gecici, dataDir) {
+		t.Fatalf("gecicilerDizini geçersiz konum döndürdü: %q (home=%q dataDir=%q)", gecici, home, dataDir)
+	}
+	if err := os.MkdirAll(gecici, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	yol := filepath.Join(gecici, "test.pack")
+	if err := os.WriteFile(yol, []byte("paket"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.SendFile("12D3KooWTest", yol); err != nil {
+		t.Fatalf("gecicilerDizini içindeki dosya gönderilemedi: %v", err)
+	}
+	if len(dosyaArkaUc.gonderilen) != 1 || dosyaArkaUc.gonderilen[0] != yol {
+		t.Fatalf("beklenen gönderim %q, alınan %v", yol, dosyaArkaUc.gonderilen)
+	}
+
+	// Önbellek dizini home dışında olsa bile home içine düşmeli ve SendFile geçmeli.
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	gecici2 := gecicilerDizini(dataDir)
+	if !yolIcinde(gecici2, home) || yolIcinde(gecici2, dataDir) {
+		t.Fatalf("home dışı önbellek sonrası gecicilerDizini geçersiz: %q (home=%q dataDir=%q)", gecici2, home, dataDir)
+	}
+	if err := os.MkdirAll(gecici2, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	yol2 := filepath.Join(gecici2, "test2.pack")
+	if err := os.WriteFile(yol2, []byte("paket2"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.SendFile("12D3KooWTest", yol2); err != nil {
+		t.Fatalf("yedek gecicilerDizini içindeki dosya gönderilemedi: %v", err)
 	}
 }
