@@ -441,3 +441,160 @@ func TestDMUyarici_AnlikGecmisTetikler(t *testing.T) {
 		t.Fatalf("anlik dmGecmisMsg yeni bir zamanlayıcı başlatmamalıydı, dönen: %T", nextCmd())
 	}
 }
+
+func TestOtomatikGuncelleme_YeniKayitCekilirVeIleriSarilir(t *testing.T) {
+	kurucuDir := t.TempDir()
+	uyeDir := t.TempDir()
+	kurucu := Uye{Ad: "kurucu", PeerID: "peerKurucu"}
+	uye := Uye{Ad: "uye", PeerID: "peerUye"}
+	g := Grup{ID: rastgeleID(), Ad: "deneme", Sir: mustSir(t), KurucuAd: kurucu.Ad, KurucuPeer: kurucu.PeerID, Uyeler: []Uye{kurucu, uye}}
+	if err := grupKaydet(kurucuDir, g); err != nil {
+		t.Fatal(err)
+	}
+	if err := grupKaydet(uyeDir, g); err != nil {
+		t.Fatal(err)
+	}
+	p, err := projeOlustur(kurucuDir, g.ID, "web proje", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dosyaYaz(t, p.calismaDizini(kurucuDir), "index.html", "v1\n")
+	c1, err := kayitOlustur(kurucuDir, p.ID, kurucu.Ad, "ilk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = projeOku(kurucuDir, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cKurucu := &sahteIstemci{}
+	cUye := &sahteIstemci{}
+	mKurucu := newModel(cKurucu, pluginapi.IdentityInfo{Name: kurucu.Ad, PeerID: kurucu.PeerID}, kurucuDir)
+	mUye := newModel(cUye, pluginapi.IdentityInfo{Name: uye.Ad, PeerID: uye.PeerID}, uyeDir)
+	mKurucu.aktifGrup = &g
+	mKurucu.aktifProje = &p
+	mKurucu.cevrimici = map[string]bool{uye.PeerID: true}
+
+	// 1. İlk senkron: üye c1 kaydını alır.
+	paket1, _, err := paketOlustur(kurucuDir, p.ID, paketManifest{ProjeAd: p.Ad, Dal: "ana", HeadHash: c1.hash}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sifreli1, err := sirliSifrele(g.Sir, paket1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	yol1 := filepath.Join(t.TempDir(), paketDosyaAdi(g.ID, p.ID))
+	if err := os.WriteFile(yol1, sifreli1, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mmUye, _ := mUye.dosyalarGeldi(filePollResultMsg{msgs: []pluginapi.FileMsg{{From: kurucu.PeerID, Filename: filepath.Base(yol1), SavePath: yol1}}})
+	mUye = mmUye.(model)
+
+	// 2. Kurucu c2 kaydını oluşturur -> commitBitti çevrimiçi üyeye mProjeDuyuru yollar.
+	dosyaYaz(t, p.calismaDizini(kurucuDir), "index.html", "v2\n")
+	c2, err := kayitOlustur(kurucuDir, p.ID, kurucu.Ad, "ikinci")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mmKurucu, cmdK := mKurucu.commitBitti(commitSonucu{projeID: p.ID, hash: c2.hash})
+	mKurucu = mmKurucu.(model)
+	calistir(cmdK)
+	var duyuruZarf kontrolZarfi
+	var duyuruBulundu bool
+	for _, s := range cKurucu.dogrudan {
+		hedef, metin, _ := strings.Cut(s, "|")
+		if hedef == uye.PeerID {
+			if z, ok := zarfCoz(metin); ok && z.Tip == mProjeDuyuru && z.ProjeID == p.ID {
+				duyuruZarf = z
+				duyuruBulundu = true
+			}
+		}
+	}
+	if !duyuruBulundu {
+		t.Fatalf("commitBitti çevrimiçi üyeye mProjeDuyuru göndermeliydi: %v", cKurucu.dogrudan)
+	}
+
+	// 3. Üye mProjeDuyuru alınca mevcut c1 üzerine otomatik mPullIstek yollar.
+	var pCmd tea.Cmd
+	mUye, pCmd = mUye.zarfIsle(duyuruZarf, kurucu.PeerID, time.Now())
+	calistir(pCmd)
+	var cekBulundu bool
+	for _, s := range cUye.dogrudan {
+		_, metin, _ := strings.Cut(s, "|")
+		if z, ok := zarfCoz(metin); ok && z.Tip == mPullIstek && z.ProjeID == p.ID {
+			var pp pullIstekPayload
+			if json.Unmarshal(z.Payload, &pp) == nil && pp.BilinenHash == c1.hash {
+				cekBulundu = true
+			}
+		}
+	}
+	if !cekBulundu {
+		t.Fatalf("üye c1 tabanıyla otomatik mPullIstek göndermeliydi: %v", cUye.dogrudan)
+	}
+
+	// 4. Temiz çalışma klasöründe c2 paketi gelince otomatik ileri sarılır ve Web UI damgası artar.
+	revOnce := mUye.webVeriRev
+	paket2, _, err := paketOlustur(kurucuDir, p.ID, paketManifest{ProjeAd: p.Ad, Dal: "ana", HeadHash: c2.hash}, map[string]bool{c1.hash: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sifreli2, err := sirliSifrele(g.Sir, paket2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	yol2 := filepath.Join(t.TempDir(), paketDosyaAdi(g.ID, p.ID))
+	if err := os.WriteFile(yol2, sifreli2, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mmUye, _ = mUye.dosyalarGeldi(filePollResultMsg{msgs: []pluginapi.FileMsg{{From: kurucu.PeerID, Filename: filepath.Base(yol2), SavePath: yol2}}})
+	mUye = mmUye.(model)
+	uyeProje, err := projeOku(uyeDir, p.ID)
+	if err != nil || uyeProje.Dallar["ana"] != c2.hash {
+		t.Fatalf("temiz projede c2 otomatik ileri sarılmalıydı: %+v err=%v", uyeProje.Dallar, err)
+	}
+	icerik, err := os.ReadFile(filepath.Join(uyeProje.calismaDizini(uyeDir), "index.html"))
+	if err != nil || string(icerik) != "v2\n" {
+		t.Fatalf("çalışma klasörü v2 olmalıydı: %q err=%v", icerik, err)
+	}
+	if mUye.webVeriRev <= revOnce {
+		t.Fatalf("webVeriRev artmalıydı: once=%d sonra=%d", revOnce, mUye.webVeriRev)
+	}
+
+	// 5. Yerel kaydedilmemiş değişiklik varken c3 paketi gelirse dosya ezilmez; Uzak Dallar'da kalır.
+	dosyaYaz(t, uyeProje.calismaDizini(uyeDir), "index.html", "yerel-degisiklik\n")
+	dosyaYaz(t, p.calismaDizini(kurucuDir), "index.html", "v3\n")
+	c3, err := kayitOlustur(kurucuDir, p.ID, kurucu.Ad, "ucuncu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	paket3, _, err := paketOlustur(kurucuDir, p.ID, paketManifest{ProjeAd: p.Ad, Dal: "ana", HeadHash: c3.hash}, map[string]bool{c2.hash: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sifreli3, err := sirliSifrele(g.Sir, paket3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	yol3 := filepath.Join(t.TempDir(), paketDosyaAdi(g.ID, p.ID))
+	if err := os.WriteFile(yol3, sifreli3, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mmUye, _ = mUye.dosyalarGeldi(filePollResultMsg{msgs: []pluginapi.FileMsg{{From: kurucu.PeerID, Filename: filepath.Base(yol3), SavePath: yol3}}})
+	mUye = mmUye.(model)
+	uyeProje, err = projeOku(uyeDir, p.ID)
+	if err != nil || uyeProje.Dallar["ana"] != c2.hash {
+		t.Fatalf("kirli çalışma klasöründe ana dal c2'de kalmalıydı: %+v err=%v", uyeProje.Dallar, err)
+	}
+	if uyeProje.Uzaklar[kurucu.PeerID+"/ana"] != c3.hash {
+		t.Fatalf("c3 Uzaklar'a kaydedilmeliydi: %+v", uyeProje.Uzaklar)
+	}
+	icerik, err = os.ReadFile(filepath.Join(uyeProje.calismaDizini(uyeDir), "index.html"))
+	if err != nil || string(icerik) != "yerel-degisiklik\n" {
+		t.Fatalf("yerel düzenleme ezilmemeliydi: %q err=%v", icerik, err)
+	}
+	if !strings.Contains(mUye.notice, "Uzak Dallar") {
+		t.Fatalf("kirli klasörde Uzak Dallar bildirimi bekleniyordu: %q", mUye.notice)
+	}
+}

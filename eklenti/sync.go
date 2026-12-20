@@ -240,6 +240,40 @@ func projeDuyuruGonder(c istemci, g Grup, p Proje, kendi Uye) []error {
 	return herkeseGonder(c, g.Uyeler, kendi.PeerID, metin)
 }
 
+// projeDuyuruCevrimiciGonder, yeni bir kayıt oluşturulduğunda bunu yalnızca
+// çevrimiçi grup üyelerine bildirir; çevrimiçi üyeler değişikliği otomatik
+// olarak çekip çalışma klasörü temizse ileri sarabilir.
+func projeDuyuruCevrimiciGonder(c istemci, g Grup, p Proje, kendi Uye, hedefPeerler []string) []error {
+	if len(hedefPeerler) == 0 {
+		return nil
+	}
+	payload, err := json.Marshal(projeDuyuruPayload{
+		Projeler: []projeOzetPayload{{
+			ID:          p.ID,
+			Ad:          p.Ad,
+			AktifDal:    p.AktifDal,
+			OlusturmaTS: p.OlusturmaTS,
+			SonKayit:    p.Dallar[p.AktifDal],
+		}},
+		Gonderen: kendi,
+	})
+	if err != nil {
+		return []error{err}
+	}
+	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, ProjeID: p.ID, Payload: payload}
+	metin, err := zarfKodla(z)
+	if err != nil {
+		return []error{err}
+	}
+	var hatalar []error
+	for _, pid := range hedefPeerler {
+		if err := c.SendDM(pid, metin); err != nil {
+			hatalar = append(hatalar, err)
+		}
+	}
+	return hatalar
+}
+
 // projeDuyuruGrupGonder, gruptaki tüm projelerin özetlerini grubun diğer
 // üyelerine gönderir; böylece yeni katılan veya önceden proje listesini
 // almamış üyeler boş projeleri bile anında görür.

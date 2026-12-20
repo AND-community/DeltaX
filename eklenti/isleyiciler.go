@@ -280,12 +280,12 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			uzakUcuKaydet(m.dataDir, p, fm.From, manifest)
 			return nil
 		})
-		ilkAlindi := false
-		ilkProjeAd := ""
-		if p, perr := projeOku(m.dataDir, projeID); perr == nil && manifest.Dal == p.AktifDal && p.Dallar[p.AktifDal] == "" && reHex64.MatchString(manifest.HeadHash) {
+		otomatikGuncellendi := false
+		otomatikProjeAd := ""
+		if p, perr := projeOku(m.dataDir, projeID); perr == nil && manifest.Dal == p.AktifDal && reHex64.MatchString(manifest.HeadHash) && p.Dallar[p.AktifDal] != manifest.HeadHash {
 			if b, berr := birlestirIslemiSec(m.dataDir, projeID, manifest.HeadHash, m.identity.Name, m.uyeAdi(fm.From), kipIleriSar); berr == nil && b.ileriSarma {
-				ilkAlindi = true
-				ilkProjeAd = p.Ad
+				otomatikGuncellendi = true
+				otomatikProjeAd = p.Ad
 			}
 		}
 		var yansitCmd tea.Cmd
@@ -293,8 +293,8 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 		if yansitCmd != nil {
 			bildirimler = append(bildirimler, yansitCmd)
 		}
-		if ilkAlindi {
-			m = m.bildirGuncelle(dil.F("\"%s\" projesinin kayıtları alındı (%s).", safe(ilkProjeAd), safe(manifest.Dal)), false)
+		if otomatikGuncellendi {
+			m = m.bildirGuncelle(dil.F("\"%s\" projesinin kayıtları alındı (%s).", safe(otomatikProjeAd), safe(manifest.Dal)), false)
 		} else if manifest.AlinanOlay < sayisi {
 			m = m.bildirGuncelle(dil.F("%d yeni nesne alındı (%s) — Uzak Dallar'dan birleştirebilirsin.", sayisi, safe(manifest.Dal)), false)
 		}
@@ -677,7 +677,11 @@ func (m model) commitBitti(msg commitSonucu) (tea.Model, tea.Cmd) {
 	m.commitMsgIn.SetValue("")
 	m.ekran = ekProjePaneli
 	y, cmd := m.istekleriIlerlet()
-	return y, tea.Batch(cmd, y.cihazHemenEsitle(false))
+	var duyuruCmd tea.Cmd
+	if y.aktifGrup != nil && y.aktifProje != nil {
+		duyuruCmd = projeDuyuruCevrimiciCmd(y.client, *y.aktifGrup, *y.aktifProje, y.kendiUye(), y.cevrimici)
+	}
+	return y, tea.Batch(cmd, duyuruCmd, y.cihazHemenEsitle(false))
 }
 
 func (m model) gunlukGeldi(msg gunlukSonucu) (tea.Model, tea.Cmd) {

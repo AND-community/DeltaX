@@ -974,6 +974,22 @@ func projeDuyuruCmd(c istemci, g Grup, p Proje, kendi Uye) tea.Cmd {
 	}
 }
 
+func projeDuyuruCevrimiciCmd(c istemci, g Grup, p Proje, kendi Uye, cevrimici map[string]bool) tea.Cmd {
+	var hedefler []string
+	for _, u := range g.Uyeler {
+		if u.PeerID != "" && u.PeerID != kendi.PeerID && cevrimici[u.PeerID] {
+			hedefler = append(hedefler, u.PeerID)
+		}
+	}
+	if len(hedefler) == 0 {
+		return nil
+	}
+	return func() tea.Msg {
+		_ = projeDuyuruCevrimiciGonder(c, g, p, kendi, hedefler)
+		return nil
+	}
+}
+
 func projeDuyuruGrupCmd(c istemci, dataDir string, g Grup, kendi Uye) tea.Cmd {
 	return func() tea.Msg {
 		_ = projeDuyuruGrupGonder(c, dataDir, g, kendi)
@@ -1042,10 +1058,10 @@ func (m model) eksikProjeleriOtomatikCekCmd(g Grup, gonderenPeer string, ozetler
 			continue
 		}
 		p, err := projeOku(m.dataDir, oz.ID)
-		if err != nil || p.GrupID != g.ID || p.Dallar[p.AktifDal] != "" || nesneVarMi(m.dataDir, p.ID, oz.SonKayit) {
+		if err != nil || p.GrupID != g.ID || (oz.AktifDal != "" && oz.AktifDal != p.AktifDal) || p.Dallar[p.AktifDal] == oz.SonKayit || nesneVarMi(m.dataDir, p.ID, oz.SonKayit) {
 			continue
 		}
-		anahtar := p.ID + "\x00" + gonderenPeer
+		anahtar := p.ID + "\x00" + gonderenPeer + "\x00" + oz.SonKayit
 		if m.sonOtomatikCek != nil {
 			if son, ok := m.sonOtomatikCek[anahtar]; ok && time.Since(son) < 30*time.Second {
 				continue

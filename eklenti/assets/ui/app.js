@@ -141,7 +141,7 @@
   darEkran.addEventListener("change", () => { if (D.hazir) ciz(); });
   // Verisi DeltaX'te değişebilen sekmeler: proje özetinin veri damgası
   // değişince sessizce yeniden çizilir.
-  const VERI_SEKMELERI = new Set(["degisiklikler", "sorunlar", "istekler", "surumler", "etkinlik", "ayarlar"]);
+  const VERI_SEKMELERI = new Set(["kod", "gecmis", "degisiklikler", "sorunlar", "istekler", "surumler", "etkinlik", "ayarlar"]);
   let istekNo = 0;
   let gorunumNo = 0; // her yeni çizimde artar: eski yanıtlar atılır
   const bekleyen = new Map();
@@ -226,6 +226,9 @@
         return;
       }
       taslakSonucu();
+      if (eski && eski.son && D.proje && D.proje.son && eski.son.hash !== D.proje.son.hash && D.gecmis.secili === eski.son.hash) {
+        D.gecmis.secili = "";
+      }
       ustCiz();
       const veriSekmesi = VERI_SEKMELERI.has(D.sekme);
       if (damga(eski) !== damga(D.proje)) govdeCiz(veriSekmesi);
