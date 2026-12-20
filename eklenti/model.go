@@ -346,7 +346,8 @@ type model struct {
 	gonderilenDavetler davetDefteri
 
 	// imlec: DM geçmişinde nereye kadar işlendiği (bkz. gecmis.go).
-	imlec dmImleci
+	imlec      dmImleci
+	canliDMKip bool
 
 	projeler   []Proje
 	projeIdx   int
@@ -760,6 +761,7 @@ func (m model) Init() tea.Cmd {
 	return tea.Batch(
 		textinput.Blink,
 		gecmisCekCmd(m.client, m.imlec.ID),
+		dmUyariciCmd(m.client),
 		filePollCmd(m.client),
 		consentPollCmd(m.client),
 		peersPollCmd(m.client),
@@ -1457,7 +1459,9 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 		var bp pushBildirPayload
 		if json.Unmarshal(z.Payload, &bp) == nil {
 			uyeYetenekleriniAl(m.dataDir, z.GrupID, verifiedSender, bp.Yetenekler)
-			m = m.bildirGuncelle(dil.F("Bir üye değişiklik gönderiyor (%s, %d nesne) — kabul edilince Uzak Dallar'da görünecek.", safe(bp.Dal), bp.NesneSayisi), false)
+			if !(reHex64.MatchString(bp.HeadHash) && nesneVarMi(m.dataDir, z.ProjeID, bp.HeadHash)) {
+				m = m.bildirGuncelle(dil.F("Bir üye değişiklik gönderiyor (%s, %d nesne) — kabul edilince Uzak Dallar'da görünecek.", safe(bp.Dal), bp.NesneSayisi), false)
+			}
 		}
 		return m, nil
 

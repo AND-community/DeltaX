@@ -75,7 +75,7 @@ func describeErr(err error) string {
 var Manifest = pluginapi.Manifest{
 	Name:        "DeltaX",
 	Label:       "DeltaX",
-	Version:     "2.17.1",
+	Version:     "2.18.0",
 	Description: "Özel gruplar kurup kendi sürüm kontrol sistemiyle birlikte proje geliştirme — merkezi ağ dışında, yalnızca grup üyeleri arasında uçtan uca şifreli senkronizasyon",
 	Author:      "AND",
 	Category:    pluginapi.KategoriGelistirme,

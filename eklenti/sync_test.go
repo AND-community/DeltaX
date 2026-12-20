@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/lucian95511/and/pluginapi"
 )
 
@@ -360,5 +362,82 @@ func TestGecicilerDizini_PluginAPISendFileIzinVerir(t *testing.T) {
 	}
 	if err := client.SendFile("12D3KooWTest", yol2); err != nil {
 		t.Fatalf("yedek gecicilerDizini içindeki dosya gönderilemedi: %v", err)
+	}
+}
+
+func TestPushBildir_ZatenAlinanKayittaEskiMesajYazmaz(t *testing.T) {
+	dataDir := t.TempDir()
+	ben := Uye{Ad: "ben", PeerID: "peerBen"}
+	uye := Uye{Ad: "uye", PeerID: "peerUye"}
+	g := Grup{ID: rastgeleID(), Ad: "Grup", Sir: mustSir(t), KurucuAd: ben.Ad, KurucuPeer: ben.PeerID, Uyeler: []Uye{ben, uye}}
+	if err := grupKaydet(dataDir, g); err != nil {
+		t.Fatal(err)
+	}
+	p, err := projeOlustur(dataDir, g.ID, "proje", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.calismaDizini(dataDir), "a.txt"), []byte("merhaba"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := kayitOlustur(dataDir, p.ID, ben.Ad, "ilk")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m := newModel(&sahteIstemci{}, pluginapi.IdentityInfo{Name: ben.Ad, PeerID: ben.PeerID}, dataDir)
+	m.notice = "onceki"
+	bp, err := json.Marshal(pushBildirPayload{Dal: "ana", HeadHash: c.hash, NesneSayisi: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ = m.zarfIsle(kontrolZarfi{Tip: mPushBildir, GrupID: g.ID, ProjeID: p.ID, Payload: bp}, uye.PeerID, time.Now())
+	if strings.Contains(m.notice, "Bir üye değişiklik gönderiyor") {
+		t.Fatalf("zaten alınan kayıt için eski gönderim bildirimi yazılmamalıydı: %q", m.notice)
+	}
+	if m.notice != "onceki" {
+		t.Fatalf("beklenen notice='onceki', alınan=%q", m.notice)
+	}
+
+	// Bilinmeyen bir kayıt hash'i gelince bildirim normal şekilde gösterilmeli.
+	bilinmeyenHash := strings.Repeat("a", 64)
+	bp2, _ := json.Marshal(pushBildirPayload{Dal: "ana", HeadHash: bilinmeyenHash, NesneSayisi: 3})
+	m, _ = m.zarfIsle(kontrolZarfi{Tip: mPushBildir, GrupID: g.ID, ProjeID: p.ID, Payload: bp2}, uye.PeerID, time.Now())
+	if !strings.Contains(m.notice, "Bir üye değişiklik gönderiyor") {
+		t.Fatalf("eksik kayıt için gönderim bildirimi gösterilmeliydi: %q", m.notice)
+	}
+}
+
+func TestDMUyarici_AnlikGecmisTetikler(t *testing.T) {
+	c := &sahteIstemci{}
+	m := newModel(c, pluginapi.IdentityInfo{Name: "ben", PeerID: "peerBen"}, t.TempDir())
+	m.imlec = dmImleci{ID: "m1", Zaman: time.Now().UTC()}
+
+	mm, cmd := m.dmUyariciGeldi(dmUyariciMsg{msgs: []pluginapi.DMMsg{{Text: "x"}}})
+	if cmd == nil {
+		t.Fatal("dmUyariciGeldi bir komut döndürmeliydi")
+	}
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok || len(batch) == 0 {
+		t.Fatalf("BatchMsg bekleniyordu, alınan: %T", cmd())
+	}
+	var anlikMsg *dmGecmisMsg
+	for _, sub := range batch {
+		if sub == nil {
+			continue
+		}
+		if gm, ok := sub().(dmGecmisMsg); ok {
+			gmCopy := gm
+			anlikMsg = &gmCopy
+			break
+		}
+	}
+	if anlikMsg == nil || !anlikMsg.anlik {
+		t.Fatalf("anlik=true olan dmGecmisMsg üretilmeliydi: %+v", anlikMsg)
+	}
+	// anlik geçmiş yanıtı yeni bir zamanlayıcı başlatmamalı.
+	_, nextCmd := mm.(model).dmGecmisiGeldi(*anlikMsg)
+	if nextCmd != nil {
+		t.Fatalf("anlik dmGecmisMsg yeni bir zamanlayıcı başlatmamalıydı, dönen: %T", nextCmd())
 	}
 }

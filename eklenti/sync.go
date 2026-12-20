@@ -535,7 +535,10 @@ func paketYazHam(dataDir, projeID string, manifestVeri []byte, kokler []string, 
 	}
 
 	var buf bytes.Buffer
-	gz := gzip.NewWriter(&buf)
+	gz, err := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+	if err != nil {
+		return nil, 0, err
+	}
 	tw := tar.NewWriter(gz)
 
 	if err := tw.WriteHeader(&tar.Header{Name: manifestGirdiAdi, Size: int64(len(manifestVeri)), Mode: 0o600, ModTime: time.Now()}); err != nil {

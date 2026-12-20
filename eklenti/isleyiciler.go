@@ -84,6 +84,8 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.spinnerTik(msg)
 	case dmGecmisMsg:
 		return m.dmGecmisiGeldi(msg)
+	case dmUyariciMsg:
+		return m.dmUyariciGeldi(msg)
 	case dmPollResultMsg:
 		return m.dmlerGeldi(msg)
 	case filePollResultMsg:

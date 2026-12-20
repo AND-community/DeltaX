@@ -39,6 +39,15 @@ type dmGecmisMsg struct {
 	err      error
 	// istendi, geçmişin istendiği an: bundan önce gelen her mesaj yanıttadır.
 	istendi time.Time
+	// anlik, DM uyarıcısı tarafından tetiklenen tek seferlik kontrol mü?
+	// true ise yeni bir zamanlayıcı başlatılmaz.
+	anlik bool
+}
+
+type dmUyariciMsg struct {
+	msgs []pluginapi.DMMsg
+	err  error
+	sure time.Duration
 }
 
 // gecmisCek, geçmişi imlecin kaydından (sonId) itibaren ister: AND her turda
@@ -54,11 +63,54 @@ func gecmisCekCmd(c istemci, sonID string) tea.Cmd {
 	return func() tea.Msg { return gecmisCek(c, sonID) }
 }
 
+func gecmisCekAnlikCmd(c istemci, sonID string) tea.Cmd {
+	return func() tea.Msg {
+		msg := gecmisCek(c, sonID)
+		msg.anlik = true
+		return msg
+	}
+}
+
 func gecmisCekCmdAfter(c istemci, sonID string) tea.Cmd {
 	return func() tea.Msg {
 		time.Sleep(gecmisAraligi)
 		return gecmisCek(c, sonID)
 	}
+}
+
+func dmUyariciCmd(c istemci) tea.Cmd {
+	return func() tea.Msg {
+		bas := time.Now()
+		msgs, err := c.PollDM()
+		return dmUyariciMsg{msgs: msgs, err: err, sure: time.Since(bas)}
+	}
+}
+
+func dmUyariciCmdAfter(c istemci, bekle time.Duration) tea.Cmd {
+	return func() tea.Msg {
+		time.Sleep(bekle)
+		bas := time.Now()
+		msgs, err := c.PollDM()
+		return dmUyariciMsg{msgs: msgs, err: err, sure: time.Since(bas)}
+	}
+}
+
+// dmUyariciGeldi, canlı DM uzun yoklamasından yeni mesaj geldiğinde geçmişi
+// 2 saniye beklemeden anında çektirir.
+func (m model) dmUyariciGeldi(msg dmUyariciMsg) (tea.Model, tea.Cmd) {
+	if m.canliDMKip {
+		return m, nil
+	}
+	if msg.err != nil {
+		return m, dmUyariciCmdAfter(m.client, 2*time.Second)
+	}
+	if len(msg.msgs) > 0 {
+		return m, tea.Batch(gecmisCekAnlikCmd(m.client, m.imlec.ID), dmUyariciCmd(m.client))
+	}
+	if msg.sure < 100*time.Millisecond {
+		return m, dmUyariciCmdAfter(m.client, 500*time.Millisecond)
+	}
+	return m, dmUyariciCmd(m.client)
 }
 
 // dmGecmisiGeldi, AND'ın DM geçmişinde imleçten sonra gelen grup
@@ -69,7 +121,11 @@ func gecmisCekCmdAfter(c istemci, sonID string) tea.Cmd {
 func (m model) dmGecmisiGeldi(msg dmGecmisMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		if pluginapi.IsNotFound(msg.err) {
+			m.canliDMKip = true
 			return m, dmPollCmd(m.client) // geçmişi olmayan eski AND: yalnızca canlı DM'ler
+		}
+		if msg.anlik {
+			return m, nil
 		}
 		return m, gecmisCekCmdAfter(m.client, m.imlec.ID)
 	}
@@ -103,7 +159,10 @@ func (m model) dmGecmisiGeldi(msg dmGecmisMsg) (tea.Model, tea.Cmd) {
 		}
 		m.imlec = dmImleci{Zaman: msg.istendi}.ilerle(msg.kayitlar)
 		m.imlec.kaydet(m.dataDir)
-		return m, tea.Batch(append(cmds, gecmisCekCmdAfter(m.client, m.imlec.ID))...)
+		if !msg.anlik {
+			cmds = append(cmds, gecmisCekCmdAfter(m.client, m.imlec.ID))
+		}
+		return m, tea.Batch(cmds...)
 	}
 	yeniler := m.imlec.yeniler(msg.kayitlar)
 	var cmds []tea.Cmd
@@ -125,7 +184,10 @@ func (m model) dmGecmisiGeldi(msg dmGecmisMsg) (tea.Model, tea.Cmd) {
 		m.imlec = m.imlec.ilerle(yeniler)
 		m.imlec.kaydet(m.dataDir)
 	}
-	return m, tea.Batch(append(cmds, gecmisCekCmdAfter(m.client, m.imlec.ID))...)
+	if !msg.anlik {
+		cmds = append(cmds, gecmisCekCmdAfter(m.client, m.imlec.ID))
+	}
+	return m, tea.Batch(cmds...)
 }
 
 // ─── İmleç ────────────────────────────────────────────────────────────────────
