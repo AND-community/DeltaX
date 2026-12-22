@@ -153,10 +153,24 @@ type grupKapatPayload struct {
 	Gonderen Uye `json:"gonderen"`
 }
 
+// maxZarfMetni, bir kontrol mesajının en çok uzunluğudur. AND'ın alıcısı bir
+// özel mesaj paketinden en çok 16 KiB okur ve aşanı sessizce atar; gönderen
+// taraf bunu göremez ("gönderildi" der). Pakette metnin yanında gönderenin
+// adı, kimlik ve zaman da vardır: onlara 1 KiB kalır.
+const maxZarfMetni = 15 * 1024
+
+// maxZarfJSON, maxZarfMetni'ne sığan en uzun zarf JSON'udur (metin base64'tür).
+const maxZarfJSON = (maxZarfMetni - len(protokolOnEki)) / 4 * 3
+
+var errZarfBuyuk = errors.New(dil.K("mesaj çok büyük: grubun üye, kural ya da ayna listesi tek bir özel mesaja sığmıyor"))
+
 func zarfKodla(z kontrolZarfi) (string, error) {
 	data, err := json.Marshal(z)
 	if err != nil {
 		return "", err
+	}
+	if len(data) > maxZarfJSON {
+		return "", hataCevir(errZarfBuyuk)
 	}
 	return protokolOnEki + base64.StdEncoding.EncodeToString(data), nil
 }
@@ -200,123 +214,131 @@ func davetPayloadProjeli(dataDir string, g Grup, gonderen Uye) davetPayload {
 	return dp
 }
 
-func grupProjeOzetleri(dataDir, grupID string) []projeOzetPayload {
-	liste := projeleriListele(dataDir, grupID)
-	if len(liste) == 0 {
-		return nil
+func duyuruOzeti(p Proje) projeOzetPayload {
+	return projeOzetPayload{
+		ID:          p.ID,
+		Ad:          projeAdiTemizle(p.Ad),
+		AktifDal:    p.AktifDal,
+		OlusturmaTS: p.OlusturmaTS,
+		SonKayit:    p.Dallar[p.AktifDal],
 	}
-	out := make([]projeOzetPayload, 0, len(liste))
-	for _, p := range liste {
-		out = append(out, projeOzetPayload{
-			ID:          p.ID,
-			Ad:          p.Ad,
-			AktifDal:    p.AktifDal,
-			OlusturmaTS: p.OlusturmaTS,
-			SonKayit:    p.Dallar[p.AktifDal],
-		})
+}
+
+func grupProjeOzetleri(dataDir, grupID string) []projeOzetPayload {
+	var out []projeOzetPayload
+	for _, p := range projeleriListele(dataDir, grupID) {
+		out = append(out, duyuruOzeti(p))
 	}
 	return out
 }
 
-func projeDuyuruGonder(c istemci, g Grup, p Proje, kendi Uye) []error {
-	payload, err := json.Marshal(projeDuyuruPayload{
-		Projeler: []projeOzetPayload{{
-			ID:          p.ID,
-			Ad:          p.Ad,
-			AktifDal:    p.AktifDal,
-			OlusturmaTS: p.OlusturmaTS,
-			SonKayit:    p.Dallar[p.AktifDal],
-		}},
-		Gonderen: kendi,
-	})
+// tumProjeOzetleri, bütün grupların proje özetleridir (grup kimliği →
+// özetler); projeler klasörü bir kez okunur.
+func tumProjeOzetleri(dataDir string) map[string][]projeOzetPayload {
+	girdiler, err := os.ReadDir(projelerDizini(dataDir))
 	if err != nil {
-		return []error{err}
-	}
-	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, ProjeID: p.ID, Payload: payload}
-	metin, err := zarfKodla(z)
-	if err != nil {
-		return []error{err}
-	}
-	return herkeseGonder(c, g.Uyeler, kendi.PeerID, metin)
-}
-
-// projeDuyuruCevrimiciGonder, yeni bir kayıt oluşturulduğunda bunu yalnızca
-// çevrimiçi grup üyelerine bildirir; çevrimiçi üyeler değişikliği otomatik
-// olarak çekip çalışma klasörü temizse ileri sarabilir.
-func projeDuyuruCevrimiciGonder(c istemci, g Grup, p Proje, kendi Uye, hedefPeerler []string) []error {
-	if len(hedefPeerler) == 0 {
 		return nil
 	}
-	payload, err := json.Marshal(projeDuyuruPayload{
-		Projeler: []projeOzetPayload{{
-			ID:          p.ID,
-			Ad:          p.Ad,
-			AktifDal:    p.AktifDal,
-			OlusturmaTS: p.OlusturmaTS,
-			SonKayit:    p.Dallar[p.AktifDal],
-		}},
-		Gonderen: kendi,
-	})
-	if err != nil {
-		return []error{err}
+	out := map[string][]projeOzetPayload{}
+	for _, e := range girdiler {
+		if p, err := projeOku(dataDir, e.Name()); err == nil {
+			out[p.GrupID] = append(out[p.GrupID], duyuruOzeti(p))
+		}
 	}
-	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, ProjeID: p.ID, Payload: payload}
-	metin, err := zarfKodla(z)
+	return out
+}
+
+// sigdir, zarfın JSON'unda ozetler'e kalan bayt sayısına (yer) sığan ilk
+// özetleri ve kalanı döndürür. İlk özet tek başına sığmıyorsa atlanır.
+func sigdir(ozetler []projeOzetPayload, yer int) (sigan, kalan []projeOzetPayload) {
+	for i, oz := range ozetler {
+		veri, err := json.Marshal(oz)
+		if err != nil || len(veri)+1 > yer {
+			if i == 0 {
+				return nil, ozetler[1:]
+			}
+			return ozetler[:i], ozetler[i:]
+		}
+		yer -= len(veri) + 1
+	}
+	return ozetler, nil
+}
+
+// duyuruZarfiOlustur, ozetler'i taşıyan tek bir duyuru mesajıdır.
+func duyuruZarfiOlustur(g Grup, ozetler []projeOzetPayload, kendi Uye) (kontrolZarfi, error) {
+	if ozetler == nil {
+		ozetler = []projeOzetPayload{}
+	}
+	payload, err := json.Marshal(projeDuyuruPayload{Projeler: ozetler, Gonderen: kendi})
+	if err != nil {
+		return kontrolZarfi{}, err
+	}
+	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, Payload: payload}
+	if len(ozetler) == 1 {
+		z.ProjeID = ozetler[0].ID
+	}
+	return z, nil
+}
+
+// duyuruMetinleri, proje özetlerini her biri AND'ın mesaj sınırına sığan
+// duyurulara böler; alıcı her birini ayrı ayrı işler.
+func duyuruMetinleri(g Grup, ozetler []projeOzetPayload, kendi Uye) ([]string, error) {
+	bos, err := duyuruZarfiOlustur(g, nil, kendi)
+	if err != nil {
+		return nil, err
+	}
+	bosVeri, err := json.Marshal(bos)
+	if err != nil {
+		return nil, err
+	}
+	const projeAlani = 48 // tek projelik duyuruda "proje_id" alanı
+	yer := maxZarfJSON - len(bosVeri) - projeAlani
+	var metinler []string
+	for len(ozetler) > 0 {
+		var sayfa []projeOzetPayload
+		if sayfa, ozetler = sigdir(ozetler, yer); len(sayfa) == 0 {
+			continue
+		}
+		z, err := duyuruZarfiOlustur(g, sayfa, kendi)
+		if err != nil {
+			return nil, err
+		}
+		metin, err := zarfKodla(z)
+		if err != nil {
+			return nil, err
+		}
+		metinler = append(metinler, metin)
+	}
+	return metinler, nil
+}
+
+// projeDuyuruGonder, yeni açılan bir projeyi bütün üyelere duyurur;
+// çevrimdışı olan, bağlandığında alır.
+func projeDuyuruGonder(c istemci, g Grup, p Proje, kendi Uye) []error {
+	metinler, err := duyuruMetinleri(g, []projeOzetPayload{duyuruOzeti(p)}, kendi)
 	if err != nil {
 		return []error{err}
 	}
 	var hatalar []error
-	for _, pid := range hedefPeerler {
-		if err := c.SendDM(pid, metin); err != nil {
-			hatalar = append(hatalar, err)
-		}
+	for _, metin := range metinler {
+		hatalar = append(hatalar, herkeseGonder(c, g.Uyeler, kendi.PeerID, metin)...)
 	}
 	return hatalar
 }
 
-// projeDuyuruGrupGonder, gruptaki tüm projelerin özetlerini grubun diğer
-// üyelerine gönderir; böylece yeni katılan veya önceden proje listesini
-// almamış üyeler boş projeleri bile anında görür.
-func projeDuyuruGrupGonder(c istemci, dataDir string, g Grup, kendi Uye) []error {
-	projeler := grupProjeOzetleri(dataDir, g.ID)
-	if len(projeler) == 0 {
-		return nil
-	}
-	payload, err := json.Marshal(projeDuyuruPayload{
-		Projeler: projeler,
-		Gonderen: kendi,
-	})
-	if err != nil {
-		return []error{err}
-	}
-	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, Payload: payload}
-	metin, err := zarfKodla(z)
-	if err != nil {
-		return []error{err}
-	}
-	return herkeseGonder(c, g.Uyeler, kendi.PeerID, metin)
-}
-
-// projeDuyuruTekUyeGonder, gruptaki projelerin özetlerini yalnızca çevrimiçi
-// tek bir üyeye canlı DM olarak gönderir (çevrimdışı kuyruğu şişirmez).
-func projeDuyuruTekUyeGonder(c istemci, dataDir string, g Grup, hedefPeer string, kendi Uye) error {
-	projeler := grupProjeOzetleri(dataDir, g.ID)
-	if len(projeler) == 0 {
-		return nil
-	}
-	payload, err := json.Marshal(projeDuyuruPayload{
-		Projeler: projeler,
-		Gonderen: kendi,
-	})
+// ozetleriGonder, özetleri hedefe verilen gönderimle (canlı ya da kuyruklu)
+// gereken sayıda mesajla iletir.
+func ozetleriGonder(gonder func(peerID, metin string) error, g Grup, hedefPeer string, ozetler []projeOzetPayload, kendi Uye) error {
+	metinler, err := duyuruMetinleri(g, ozetler, kendi)
 	if err != nil {
 		return err
 	}
-	z := kontrolZarfi{Tip: mProjeDuyuru, GrupID: g.ID, Payload: payload}
-	metin, err := zarfKodla(z)
-	if err != nil {
-		return err
+	for _, metin := range metinler {
+		if err := gonder(hedefPeer, metin); err != nil {
+			return err
+		}
 	}
-	return c.SendDM(hedefPeer, metin)
+	return nil
 }
 
 // projeListeIsteTekUyeGonder, çevrimiçi bir grup üyesinden grubun güncel proje
@@ -356,16 +378,56 @@ func davetGonderProjeli(c istemci, dataDir, hedefPeer string, g Grup, kendi Uye)
 }
 
 func davetGonderYuku(c istemci, hedefPeer, grupID string, dp davetPayload) error {
-	payload, err := json.Marshal(dp)
-	if err != nil {
-		return err
-	}
-	z := kontrolZarfi{Tip: mDavet, GrupID: grupID, Payload: payload}
-	metin, err := zarfKodla(z)
+	metin, err := davetMetni(mDavet, grupID, dp)
 	if err != nil {
 		return err
 	}
 	return c.SendDMQueued(hedefPeer, metin)
+}
+
+// davetMetni, daveti ya da üye listesi güncellemesini mesaja çevirir. Proje
+// özetlerinden sığanlar eklenir: kalanlar üye katılınca ayrıca duyurulur
+// (bkz. yeniUyeyeDuyurCmd).
+func davetMetni(tip mesajTipi, grupID string, dp davetPayload) (string, error) {
+	kur := func() (kontrolZarfi, int, error) {
+		payload, err := json.Marshal(dp)
+		if err != nil {
+			return kontrolZarfi{}, 0, err
+		}
+		z := kontrolZarfi{Tip: tip, GrupID: grupID, Payload: payload}
+		veri, err := json.Marshal(z)
+		return z, len(veri), err
+	}
+	projeler := dp.Projeler
+	dp.Projeler = nil
+	z, boy, err := kur()
+	if err != nil {
+		return "", err
+	}
+	if boy > maxZarfJSON {
+		// Kalabalık grup: üyelerin genel anahtarları alıcıda kullanılmaz
+		// (peer ID'den türer); onlarsız yaklaşık iki kat üye sığar.
+		dp.Uyeler, dp.Yoneticiler = anahtarsiz(dp.Uyeler), anahtarsiz(dp.Yoneticiler)
+		if z, boy, err = kur(); err != nil {
+			return "", err
+		}
+	}
+	const projelerAlani = 16 // ,"projeler":[]
+	if dp.Projeler, _ = sigdir(projeler, maxZarfJSON-boy-projelerAlani); len(dp.Projeler) > 0 {
+		if z, _, err = kur(); err != nil {
+			return "", err
+		}
+	}
+	return zarfKodla(z)
+}
+
+// anahtarsiz, üyelerin genel anahtarı çıkarılmış kopyasıdır.
+func anahtarsiz(uyeler []Uye) []Uye {
+	out := slices.Clone(uyeler)
+	for i := range out {
+		out[i].PubKey = ""
+	}
+	return out
 }
 
 func davetYanitGonder(c istemci, hedefPeer, grupID string, kabul bool, kendi Uye) error {
@@ -385,21 +447,7 @@ func davetYanitGonder(c istemci, hedefPeer, grupID string, kabul bool, kendi Uye
 // (kendisi hariç) yeniden gönderir — böylece üyelik değişiklikleri tüm
 // üyelerde yakınsar. Kurucu ya da bir yönetici çağırabilir.
 func uyeGuncellemesiYayinla(c istemci, g Grup, kendi Uye) []error {
-	return uyeGuncellemesiYukuYayinla(c, g, kendi, davetPayloadOlustur(g, kendi))
-}
-
-// uyeGuncellemesiYayinlaProjeli, üye güncellemesine grubun proje listesini de ekler.
-func uyeGuncellemesiYayinlaProjeli(c istemci, dataDir string, g Grup, kendi Uye) []error {
-	return uyeGuncellemesiYukuYayinla(c, g, kendi, davetPayloadProjeli(dataDir, g, kendi))
-}
-
-func uyeGuncellemesiYukuYayinla(c istemci, g Grup, kendi Uye, dp davetPayload) []error {
-	payload, err := json.Marshal(dp)
-	if err != nil {
-		return []error{err}
-	}
-	z := kontrolZarfi{Tip: mUyeGuncelle, GrupID: g.ID, Payload: payload}
-	metin, err := zarfKodla(z)
+	metin, err := davetMetni(mUyeGuncelle, g.ID, davetPayloadOlustur(g, kendi))
 	if err != nil {
 		return []error{err}
 	}
@@ -619,7 +667,8 @@ func paketYazHam(dataDir, projeID string, manifestVeri []byte, kokler []string, 
 // paketUygula, şifresi çözülmüş bir paketin içindeki nesneleri doğrulayıp
 // yerel nesne deposuna yazar. Her nesnenin hash'i yeniden hesaplanarak
 // tar girdisinin adıyla eşleştiği doğrulanır — bütünlük ihlali olan
-// girdiler sessizce atlanır.
+// girdiler sessizce atlanır. Paketin ucu (son kayıt) en son yazılır: işlem
+// yarıda kalırsa uç burada görünmez ve paket yeniden istenir.
 func paketUygula(dataDir, projeID string, veriler []byte) (paketManifest, int, error) {
 	var manifest paketManifest
 	gz, err := gzip.NewReader(bytes.NewReader(veriler))
@@ -635,6 +684,7 @@ func paketUygula(dataDir, projeID string, veriler []byte) (paketManifest, int, e
 
 	sayac := 0
 	var olaylar []string
+	var uc []byte
 	defer func() {
 		if len(olaylar) > 0 {
 			olaylariDizineAlKilitli(dataDir, projeID, olaylar)
@@ -684,11 +734,21 @@ func paketUygula(dataDir, projeID string, veriler []byte) (paketManifest, int, e
 		if hex.EncodeToString(sum[:]) != ad {
 			continue // bütünlük hatası — atla
 		}
+		if ad == manifest.HeadHash {
+			uc = data
+			continue
+		}
 		if _, err := nesneYaz(dataDir, projeID, data[0], data[1:]); err != nil {
 			return manifest, sayac, err
 		}
 		if data[0] == olayNesnesi {
 			olaylar = append(olaylar, ad)
+		}
+		sayac++
+	}
+	if uc != nil {
+		if _, err := nesneYaz(dataDir, projeID, uc[0], uc[1:]); err != nil {
+			return manifest, sayac, err
 		}
 		sayac++
 	}
@@ -719,6 +779,13 @@ func paketAyristir(dosyaAdi string) (grupID, projeID string, ok bool) {
 	return parcalar[1], parcalar[2], true
 }
 
+// guncelHatasi, üyeye gönderilecek yeni bir şey olmadığıdır.
+type guncelHatasi struct{ ad string }
+
+func (h guncelHatasi) Error() string { return dil.F("%s zaten güncel", h.ad) }
+
+var errKayitYok = errors.New(dil.K("önce en az bir kayıt (commit) oluşturmalısın"))
+
 // pushYap, aktif daldaki yeni nesneleri ve o üyeye henüz gönderilmemiş
 // sorun/istek olaylarını hedef üyeye şifreli paket olarak gönderir ve
 // ardından bir bildirim DM'i yollar. bilinenBaslangic boşsa (hiç senkron
@@ -746,9 +813,9 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 	}
 	if head == "" && olayBasi == len(olaylar) {
 		if len(olaylar) > 0 || !kayitlarla {
-			return 0, fmt.Errorf(dil.T("%s zaten güncel"), hedefUye.Ad)
+			return 0, guncelHatasi{hedefUye.Ad}
 		}
-		return 0, errors.New(dil.T("önce en az bir kayıt (commit) oluşturmalısın"))
+		return 0, hataCevir(errKayitYok)
 	}
 	bilinen := map[string]bool{}
 	if bilinenBaslangic != "" {
@@ -782,7 +849,7 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 		return 0, err
 	}
 	if nesneSayisi == 0 {
-		return 0, fmt.Errorf(dil.T("%s zaten güncel"), hedefUye.Ad)
+		return 0, guncelHatasi{hedefUye.Ad}
 	}
 	sifreli, err := sirliSifrele(g.Sir, paket)
 	if err != nil {
@@ -804,22 +871,6 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 		return 0, err
 	}
 
-	// Yalnızca olay taşıyan paket için bildirim DM'i yok: alan taraf paketi
-	// işleyince kendisi bildirir.
-	if head != "" {
-		bp, err := json.Marshal(pushBildirPayload{Dal: p.AktifDal, HeadHash: head, NesneSayisi: nesneSayisi, DosyaAdi: dosyaAdi, Yetenekler: deltaxYetenekleri})
-		if err != nil {
-			return nesneSayisi, err
-		}
-		z := kontrolZarfi{Tip: mPushBildir, GrupID: g.ID, ProjeID: p.ID, Payload: bp}
-		metin, err := zarfKodla(z)
-		if err != nil {
-			return nesneSayisi, err
-		}
-		if err := c.SendDM(hedefUye.PeerID, metin); err != nil {
-			return nesneSayisi, err
-		}
-	}
 	// Üyeye ulaşan uç kaydedilir: son kaydı düzeltme, paylaşılmış bir kaydı
 	// sessizce yeniden yazmasın (bkz. paylasildiMi).
 	_, _ = projeyiDegistir(dataDir, p.ID, func(q *Proje) error {
@@ -840,6 +891,17 @@ func paketGonder(c istemci, dataDir string, g Grup, p Proje, hedefUye Uye, bilin
 		q.GonderilenOlay[hedefUye.PeerID] = len(olaylar)
 		return nil
 	})
+
+	// Yalnızca olay taşıyan paket için bildirim DM'i yok: alan taraf paketi
+	// işleyince kendisi bildirir. Paket üyeye ulaştı; bildirimin gitmemesi
+	// gönderimi başarısız kılmaz.
+	if head != "" {
+		if bp, err := json.Marshal(pushBildirPayload{Dal: p.AktifDal, HeadHash: head, NesneSayisi: nesneSayisi, DosyaAdi: dosyaAdi, Yetenekler: deltaxYetenekleri}); err == nil {
+			if metin, err := zarfKodla(kontrolZarfi{Tip: mPushBildir, GrupID: g.ID, ProjeID: p.ID, Payload: bp}); err == nil {
+				_ = c.SendDM(hedefUye.PeerID, metin)
+			}
+		}
+	}
 	return nesneSayisi, nil
 }
 
@@ -911,7 +973,7 @@ func pushPaketiIsle(dataDir, dosyaYolu, gonderenPeerID string) (grupID, projeID 
 	if err == nil && strings.TrimSpace(manifest.ProjeAd) != "" {
 		if temizAd := projeAdiTemizle(manifest.ProjeAd); temizAd != "" {
 			_, _ = projeyiDegistir(dataDir, projeID, func(p *Proje) error {
-				if p.Ad == "" || p.Ad == "(alınan proje)" {
+				if yerTutucuAdMi(p.Ad) {
 					p.Ad = temizAd
 				}
 				return nil

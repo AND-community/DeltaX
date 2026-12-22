@@ -30,6 +30,10 @@ const (
 	// içinde gelmeli. Giden kutusu bir daveti 7 güne kadar bekletebilir;
 	// davet edilenin karar vermesi de zaman alabilir.
 	davetGecerlilik = 30 * 24 * time.Hour
+	// maxBekleyenDavet, yanıt bekleyen davetlerin; maxKisiDaveti, bir
+	// kişiden gelenlerin en çok sayısıdır (davet herkesten gelebilir).
+	maxBekleyenDavet = 50
+	maxKisiDaveti    = 10
 	// gecmisAraligi: açıkken geçmişin yeniden okunma aralığı.
 	gecmisAraligi = 2 * time.Second
 )

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -27,9 +28,10 @@ import (
 
 const pluginDirName = "DeltaX"
 
-func kokDizin(dataDir string) string        { return filepath.Join(dataDir, pluginDirName) }
-func gruplarDizini(dataDir string) string   { return filepath.Join(kokDizin(dataDir), "gruplar") }
-func projelerDizini(dataDir string) string  { return filepath.Join(kokDizin(dataDir), "projeler") }
+func kokDizin(dataDir string) string       { return filepath.Join(dataDir, pluginDirName) }
+func gruplarDizini(dataDir string) string  { return filepath.Join(kokDizin(dataDir), "gruplar") }
+func projelerDizini(dataDir string) string { return filepath.Join(kokDizin(dataDir), "projeler") }
+
 // gecicilerDizini, AND'ın /api/v1/file/send güvenlik kısıtlamasına uyan
 // (kullanıcı ana dizini içinde, fakat AND_DATA_DIR dışında) geçici paket
 // dizinini döner. Öncelikle platformun kullanıcı önbellek dizinini
@@ -55,6 +57,33 @@ func gecicilerDizini(dataDir string) string {
 		}
 	}
 	return filepath.Join(os.TempDir(), "deltax-gecici")
+}
+
+// geciciOmru, geçici klasörde bundan eski bir paketin yarıda kalmış bir
+// gönderimden (çökme, bilgisayarın kapanması) kaldığı kabul edilir.
+const geciciOmru = 24 * time.Hour
+
+// gecicileriTemizle, yarıda kalmış gönderimlerin geçici klasörde kalan
+// paketlerini siler (gönderim bitince paket zaten silinir). Yalnızca
+// DeltaX'in kendi adlandırdığı dosyalara dokunur.
+func gecicileriTemizle(dataDir string, an time.Time) {
+	// kokDizin/gecici: 2.17.1'den önceki yer.
+	for _, dizin := range []string{gecicilerDizini(dataDir), filepath.Join(kokDizin(dataDir), "gecici")} {
+		girdiler, err := os.ReadDir(dizin)
+		if err != nil {
+			continue
+		}
+		for _, g := range girdiler {
+			bizim := slices.ContainsFunc([]string{"projeag-", acikPaketOneki, saYuklemeOneki, saDemetOneki, "cihaz-"},
+				func(onek string) bool { return strings.HasPrefix(g.Name(), onek) })
+			if !bizim {
+				continue
+			}
+			if bilgi, err := g.Info(); err == nil && an.Sub(bilgi.ModTime()) > geciciOmru {
+				_ = os.RemoveAll(filepath.Join(dizin, g.Name()))
+			}
+		}
+	}
 }
 
 func yolIcinde(hedef, dizin string) bool {
@@ -252,6 +281,20 @@ func (g *Grup) yoneticiDurumunuDegistir(u Uye, varMi bool) {
 
 func grupYolu(dataDir, id string) string { return filepath.Join(gruplarDizini(dataDir), id+".json") }
 
+// reKimlik, ağdan gelen grup ve proje kimliklerinin dosya yoluna girebilecek
+// biçimidir. Kimlikler rastgeleID ile üretilir (16 hex); bir davetteki
+// "../../ayarlar" gibi bir kimlik ise gruplar klasörünün dışındaki bir
+// dosyanın üzerine yazdırırdı.
+var reKimlik = regexp.MustCompile(`^[0-9A-Za-z_-]{1,64}$`)
+
+// kimlikDenetle, kimliğin dosya yoluna girebileceğini denetler.
+func kimlikDenetle(id string) error {
+	if !reKimlik.MatchString(id) {
+		return errors.New(dil.T("geçersiz grup veya proje kimliği"))
+	}
+	return nil
+}
+
 // grupSil, grubun yerel kaydını siler. Grubun projeleri (nesneler, çalışma
 // klasörü) kasıtlı olarak diskte bırakılır — kaydedilmemiş yerel çalışma bu
 // yüzden kaybolmaz; kullanıcı gruba tekrar katılırsa proje verileri yerinde
@@ -264,6 +307,9 @@ func grupSil(dataDir, id string) error {
 // grupSilZamanla, grupSil'dir; silmenin zamanı verilir (eşitlemede öbür
 // cihazın sildiği an).
 func grupSilZamanla(dataDir, id string, an time.Time) error {
+	if err := kimlikDenetle(id); err != nil {
+		return err
+	}
 	err := os.Remove(grupYolu(dataDir, id))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -283,6 +329,9 @@ func grupKaydet(dataDir string, g Grup) error {
 func grupYaz(dataDir string, g Grup) error {
 	if dataDir == "" {
 		return errors.New(dil.T("AND_DATA_DIR tanımlı değil"))
+	}
+	if err := kimlikDenetle(g.ID); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(gruplarDizini(dataDir), 0o700); err != nil {
 		return err
@@ -374,6 +423,9 @@ func silinenGrupKaldir(dataDir, id string) {
 
 func grupOku(dataDir, id string) (Grup, error) {
 	var g Grup
+	if err := kimlikDenetle(id); err != nil {
+		return g, err
+	}
 	data, err := os.ReadFile(grupYolu(dataDir, id))
 	if err != nil {
 		return g, err
@@ -515,74 +567,100 @@ func projeOlustur(dataDir, grupID, ad, klasor string) (Proje, error) {
 	return p, projeKaydet(dataDir, p)
 }
 
+// maxGrupProjesi, bir grupta ağdan gelen duyuru ya da paketle açılabilecek
+// proje sayısıdır: bir üye sınırsız sayıda klasör açtıramaz. Kullanıcının
+// kendi açtığı projeleri sınırlamaz.
+const maxGrupProjesi = 500
+
 // projeIskeletiSagla, uzak üyeden proje özeti veya push paketi alındığında
 // yerelde henüz meta.json yoksa boş bir Proje iskeleti oluşturur. Var olan
-// projeye dokunmaz; yalnızca önceki yer tutucu ada anlamlı ad gelirse günceller.
+// projeye dokunmaz; yalnızca yer tutucu ada gerçek ad gelirse günceller.
 func projeIskeletiSagla(dataDir, grupID, projeID, ad, aktifDal string, ts time.Time) error {
-	if !reRastgeleID.MatchString(grupID) || !reRastgeleID.MatchString(projeID) {
-		return errors.New("geçersiz grup veya proje kimliği")
+	_, err := iskeletSagla(dataDir, grupID, projeOzetPayload{ID: projeID, Ad: ad, AktifDal: aktifDal, OlusturmaTS: ts},
+		func() bool { return len(projeleriListele(dataDir, grupID)) < maxGrupProjesi })
+	return err
+}
+
+// yerTutucuAdMi, adın gerçek adı bilinmeden alınmış bir projenin yer
+// tutucusu olup olmadığıdır (kullanıcının verdiği bir ad hiçbir zaman değil).
+func yerTutucuAdMi(ad string) bool {
+	return ad == "" || ad == alinanProjeAdi || ad == dil.T(alinanProjeAdi)
+}
+
+// iskeletSagla, projeIskeletiSagla'dır; yeni proje yalnızca acilabilir true
+// dönerse açılır. degisti, projenin açıldığını ya da adının değiştiğini
+// bildirir. Yazma projenin kilidi altındadır: aynı anda alınan bir kaydın dal
+// ucu eski bir kopyayla ezilmez.
+func iskeletSagla(dataDir, grupID string, oz projeOzetPayload, acilabilir func() bool) (degisti bool, err error) {
+	if !reRastgeleID.MatchString(grupID) || !reRastgeleID.MatchString(oz.ID) {
+		return false, errors.New(dil.T("geçersiz grup veya proje kimliği"))
 	}
-	if ts.IsZero() {
-		ts = time.Now().UTC()
-	}
-	if dalAdiDenetle(aktifDal) != nil {
-		aktifDal = "ana"
-	}
-	temizAd := projeAdiTemizle(ad)
-	if mevcut, err := projeOku(dataDir, projeID); err == nil {
+	temizAd := projeAdiTemizle(oz.Ad)
+	adVer := func(p Proje) bool { return temizAd != "" && temizAd != p.Ad && yerTutucuAdMi(p.Ad) }
+
+	mevcut, err := projeOku(dataDir, oz.ID)
+	switch {
+	case err == nil:
 		if mevcut.GrupID != grupID {
-			return errors.New("proje farklı bir gruba ait")
+			return false, errors.New(dil.T("proje farklı bir gruba ait"))
 		}
-		if temizAd != "" && (mevcut.Ad == "" || mevcut.Ad == "(alınan proje)" || strings.HasPrefix(mevcut.Ad, "proje-")) {
-			mevcut.Ad = temizAd
-			return projeKaydet(dataDir, mevcut)
+		if !adVer(mevcut) {
+			return false, nil
 		}
-		return nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
+		_, err = projeyiDegistir(dataDir, oz.ID, func(p *Proje) error {
+			if degisti = adVer(*p); degisti {
+				p.Ad = temizAd
+			}
+			return nil
+		})
+		return degisti && err == nil, err
+	case !errors.Is(err, os.ErrNotExist):
+		return false, err
+	case !acilabilir():
+		return false, errors.New(dil.F("grupta çok fazla proje var (en çok %d)", maxGrupProjesi))
 	}
-	if temizAd == "" {
-		temizAd = "(alınan proje)"
-	}
-	for _, d := range []string{
-		projeNesneDizini(dataDir, projeID),
-		projeCalismaDizini(dataDir, projeID),
-	} {
+
+	for _, d := range []string{projeNesneDizini(dataDir, oz.ID), projeCalismaDizini(dataDir, oz.ID)} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
-			return err
+			return false, err
 		}
 	}
-	p := Proje{
-		ID:          projeID,
-		GrupID:      grupID,
-		Ad:          temizAd,
-		OlusturmaTS: ts,
-		Dallar:      map[string]string{aktifDal: ""},
-		AktifDal:    aktifDal,
-		Uzaklar:     map[string]string{},
+	birak, err := projeKilitle(dataDir, oz.ID)
+	if err != nil {
+		return false, err
 	}
-	return projeKaydet(dataDir, p)
+	defer birak()
+	if _, err := projeOku(dataDir, oz.ID); err == nil {
+		return false, nil // bu arada açıldı
+	}
+	p := Proje{ID: oz.ID, GrupID: grupID, Ad: temizAd, OlusturmaTS: oz.OlusturmaTS, AktifDal: oz.AktifDal, Uzaklar: map[string]string{}}
+	if p.Ad == "" {
+		p.Ad = alinanProjeAdi
+	}
+	if p.OlusturmaTS.IsZero() {
+		p.OlusturmaTS = time.Now().UTC()
+	}
+	if dalAdiDenetle(p.AktifDal) != nil {
+		p.AktifDal = "ana"
+	}
+	p.Dallar = map[string]string{p.AktifDal: ""}
+	return true, projeKaydet(dataDir, p)
 }
 
 // projeOzetlerindenUygula, davet veya proje_duyuru içindeki proje özetlerini
 // yerel depoya yazar ve yeni eklenen veya adı güncellenen proje sayısını döner.
 func projeOzetlerindenUygula(dataDir, grupID string, ozetler []projeOzetPayload) int {
-	degisen := 0
+	degisen, kalan := 0, -1
+	acilabilir := func() bool {
+		if kalan < 0 { // yalnızca yeni bir proje varsa sayılır
+			kalan = max(0, maxGrupProjesi-len(projeleriListele(dataDir, grupID)))
+		}
+		kalan--
+		return kalan >= 0
+	}
 	for _, oz := range ozetler {
-		if !reRastgeleID.MatchString(oz.ID) {
-			continue
-		}
-		onceki, onceVarErr := projeOku(dataDir, oz.ID)
-		ts := oz.OlusturmaTS
-		if ts.IsZero() {
-			ts = time.Now().UTC()
-		}
-		if err := projeIskeletiSagla(dataDir, grupID, oz.ID, oz.Ad, oz.AktifDal, ts); err == nil {
-			if onceVarErr != nil {
-				degisen++
-			} else if son, err2 := projeOku(dataDir, oz.ID); err2 == nil && son.Ad != onceki.Ad {
-				degisen++
-			}
+		if degisti, err := iskeletSagla(dataDir, grupID, oz, acilabilir); err == nil && degisti {
+			degisen++
 		}
 	}
 	return degisen
@@ -604,6 +682,9 @@ func projeKaydet(dataDir string, p Proje) error {
 
 func projeOku(dataDir, id string) (Proje, error) {
 	var p Proje
+	if err := kimlikDenetle(id); err != nil {
+		return p, err
+	}
 	data, err := os.ReadFile(projeMetaYolu(dataDir, id))
 	if err != nil {
 		return p, err

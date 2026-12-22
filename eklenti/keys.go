@@ -1300,19 +1300,14 @@ func (m model) keyDosyaOnay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.ekran = m.onayOnceki
 		return m, nil
 	}
+	tid := m.pendingConsent.TransferID
 	switch msg.String() {
 	case "y", "Y":
-		tid := m.pendingConsent.TransferID
-		m.pendingConsent = nil
-		m.ekran = m.onayOnceki
 		m.notice, m.isErr = dil.T("Dosya transferi kabul edildi."), false
-		return m, tea.Batch(onayCmd(m.client, tid, true), consentPollCmd(m.client))
+		return m.sonrakiOnay(), onayCmd(m.client, tid, true)
 	case "n", "N", "esc", "ctrl+c":
-		tid := m.pendingConsent.TransferID
-		m.pendingConsent = nil
-		m.ekran = m.onayOnceki
 		m.notice, m.isErr = dil.T("Dosya transferi reddedildi."), false
-		return m, tea.Batch(onayCmd(m.client, tid, false), consentPollCmd(m.client))
+		return m.sonrakiOnay(), onayCmd(m.client, tid, false)
 	}
 	return m, nil
 }

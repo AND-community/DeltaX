@@ -425,7 +425,10 @@ type model struct {
 	uzakAnahtarlari []string
 	uzakIdx         int
 
+	// pendingConsent, kullanıcıya şu an sorulan dosya; onayKuyrugu ondan sonra
+	// sorulacaklardır (bkz. dosyaOnayiIstendi).
 	pendingConsent *pluginapi.FileConsentReq
+	onayKuyrugu    []bekleyenOnay
 	onayOnceki     ekran
 
 	sonCatismalar []string
@@ -488,8 +491,11 @@ type model struct {
 	gunlukDal          string
 	grafik             string
 	sonProjeListeYanit map[string]time.Time
-	sonOtomatikCek     map[string]time.Time
-	sonGrupEsitle      map[string]time.Time
+	// duyuru, cekme, cekYanitlari: üyeler arasında kendiliğinden eşitleme
+	// (bkz. otomatik.go).
+	duyuru       *duyuruDurumu
+	cekme        *cekmeTakibi
+	cekYanitlari map[uyeProje]*cekYaniti
 }
 
 func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
@@ -591,8 +597,9 @@ func newModel(c istemci, id pluginapi.IdentityInfo, dataDir string) model {
 		kesfet:             yeniKesfetDurumu(),
 		acik:               yeniAcikFormu(),
 		sonProjeListeYanit: map[string]time.Time{},
-		sonOtomatikCek:     map[string]time.Time{},
-		sonGrupEsitle:      map[string]time.Time{},
+		duyuru:             yeniDuyuruDurumu(),
+		cekme:              &cekmeTakibi{},
+		cekYanitlari:       map[uyeProje]*cekYaniti{},
 	}
 }
 
@@ -768,7 +775,15 @@ func (m model) Init() tea.Cmd {
 		sonKayitlarCmd(m.dataDir),
 		m.katalogBaslat(),
 		m.cihazBaslat(),
+		gecicileriTemizleCmd(m.dataDir),
 	)
+}
+
+func gecicileriTemizleCmd(dataDir string) tea.Cmd {
+	return func() tea.Msg {
+		gecicileriTemizle(dataDir, time.Now())
+		return nil
+	}
 }
 
 // projeIslemi, proje panelindeki bir işlemdir; tus, listede seçmeden doğrudan
@@ -929,6 +944,14 @@ func peersPollCmd(c istemci) tea.Cmd {
 	}
 }
 
+func consentPollCmdAfter(c istemci) tea.Cmd {
+	return func() tea.Msg {
+		time.Sleep(2 * time.Second)
+		reqs, err := c.PollConsent()
+		return consentPollResultMsg{reqs: reqs, err: err}
+	}
+}
+
 func peersPollCmdAfter(c istemci) tea.Cmd {
 	return func() tea.Msg {
 		time.Sleep(5 * time.Second)
@@ -967,113 +990,41 @@ func davetGonderCmd(c istemci, dataDir, hedefPeer string, g Grup, kendi Uye) tea
 	}
 }
 
-func projeDuyuruCmd(c istemci, g Grup, p Proje, kendi Uye) tea.Cmd {
+// projeDuyuruCmd, yeni açılan projeyi bütün üyelere duyurur.
+func (m model) projeDuyuruCmd(g Grup, p Proje) tea.Cmd {
+	d, c, kendi := m.duyuru, m.client, m.kendiUye()
 	return func() tea.Msg {
-		_ = projeDuyuruGonder(c, g, p, kendi)
-		return nil
-	}
-}
-
-func projeDuyuruCevrimiciCmd(c istemci, g Grup, p Proje, kendi Uye, cevrimici map[string]bool) tea.Cmd {
-	var hedefler []string
-	for _, u := range g.Uyeler {
-		if u.PeerID != "" && u.PeerID != kendi.PeerID && cevrimici[u.PeerID] {
-			hedefler = append(hedefler, u.PeerID)
-		}
-	}
-	if len(hedefler) == 0 {
-		return nil
-	}
-	return func() tea.Msg {
-		_ = projeDuyuruCevrimiciGonder(c, g, p, kendi, hedefler)
-		return nil
-	}
-}
-
-func projeDuyuruGrupCmd(c istemci, dataDir string, g Grup, kendi Uye) tea.Cmd {
-	return func() tea.Msg {
-		_ = projeDuyuruGrupGonder(c, dataDir, g, kendi)
-		return nil
-	}
-}
-
-func projeDuyuruTekUyeCmd(c istemci, dataDir string, g Grup, hedefPeer string, kendi Uye) tea.Cmd {
-	return func() tea.Msg {
-		_ = projeDuyuruTekUyeGonder(c, dataDir, g, hedefPeer, kendi)
-		return nil
-	}
-}
-
-func projeListeIsteTekUyeCmd(c istemci, g Grup, hedefPeer string, kendi Uye) tea.Cmd {
-	return func() tea.Msg {
-		_ = projeListeIsteTekUyeGonder(c, g, hedefPeer, kendi)
-		return nil
-	}
-}
-
-func otomatikPullCmd(c istemci, hedefUye Uye, g Grup, p Proje, kendi Uye) tea.Cmd {
-	return func() tea.Msg {
-		_ = pullIste(c, hedefUye, g, p, kendi)
-		return nil
-	}
-}
-
-func (m model) grupProjeleriniEsitleCmd(g Grup, zorla bool) (tea.Cmd, int) {
-	if !zorla && m.sonGrupEsitle != nil {
-		if son, ok := m.sonGrupEsitle[g.ID]; ok && time.Since(son) < 20*time.Second {
-			return nil, 0
-		}
-	}
-	var cmds []tea.Cmd
-	sayisi := 0
-	kendi := m.kendiUye()
-	for _, u := range g.Uyeler {
-		if u.PeerID == "" || u.PeerID == m.identity.PeerID || !m.cevrimici[u.PeerID] {
-			continue
-		}
-		sayisi++
-		cmds = append(cmds,
-			projeListeIsteTekUyeCmd(m.client, g, u.PeerID, kendi),
-			projeDuyuruTekUyeCmd(m.client, m.dataDir, g, u.PeerID, kendi),
-		)
-	}
-	if sayisi > 0 && m.sonGrupEsitle != nil {
-		m.sonGrupEsitle[g.ID] = time.Now()
-	}
-	if len(cmds) == 0 {
-		return nil, sayisi
-	}
-	return tea.Batch(cmds...), sayisi
-}
-
-func (m model) eksikProjeleriOtomatikCekCmd(g Grup, gonderenPeer string, ozetler []projeOzetPayload) tea.Cmd {
-	if gonderenPeer == "" || gonderenPeer == m.identity.PeerID {
-		return nil
-	}
-	var cmds []tea.Cmd
-	kendi := m.kendiUye()
-	hedef := Uye{PeerID: gonderenPeer}
-	for _, oz := range ozetler {
-		if !reHex64.MatchString(oz.SonKayit) {
-			continue
-		}
-		p, err := projeOku(m.dataDir, oz.ID)
-		if err != nil || p.GrupID != g.ID || (oz.AktifDal != "" && oz.AktifDal != p.AktifDal) || p.Dallar[p.AktifDal] == oz.SonKayit || nesneVarMi(m.dataDir, p.ID, oz.SonKayit) {
-			continue
-		}
-		anahtar := p.ID + "\x00" + gonderenPeer + "\x00" + oz.SonKayit
-		if m.sonOtomatikCek != nil {
-			if son, ok := m.sonOtomatikCek[anahtar]; ok && time.Since(son) < 30*time.Second {
-				continue
+		if len(projeDuyuruGonder(c, g, p, kendi)) == 0 {
+			for _, u := range g.Uyeler {
+				d.duyuruldu(g.ID, u.PeerID, duyuruOzeti(p))
 			}
-			m.sonOtomatikCek[anahtar] = time.Now()
 		}
-		cmds = append(cmds, otomatikPullCmd(m.client, hedef, g, p, kendi))
-	}
-	if len(cmds) == 0 {
 		return nil
 	}
-	return tea.Batch(cmds...)
+}
+
+// yeniUyeyeDuyurCmd, gruba yeni katılan üyeye bütün projelerin özetlerini
+// giden kutusuyla gönderir: davete sığmayanları da görür, bu arada
+// çevrimdışı olduysa bağlandığında alır.
+func (m model) yeniUyeyeDuyurCmd(g Grup, peer string) tea.Cmd {
+	return m.listeyiGonderCmd(g, peer, true)
+}
+
+// listeyiGonderCmd, gruptaki bütün projelerin özetlerini üyeye canlı mesajla
+// ya da (kuyruklu) giden kutusuyla iletir.
+func (m model) listeyiGonderCmd(g Grup, peer string, kuyruklu bool) tea.Cmd {
+	d, c, dizin, kendi := m.duyuru, m.client, m.dataDir, m.kendiUye()
+	return func() tea.Msg {
+		gonder := c.SendDM
+		if kuyruklu {
+			gonder = c.SendDMQueued
+		}
+		ozetler := grupProjeOzetleri(dizin, g.ID)
+		if ozetleriGonder(gonder, g, peer, ozetler, kendi) == nil {
+			d.duyuruldu(g.ID, peer, ozetler...)
+		}
+		return nil
+	}
 }
 
 func kabulCmd(c istemci, dataDir string, davet bekleyenDavet, kendi Uye, kabul bool) tea.Cmd {
@@ -1372,6 +1323,10 @@ func yolListesi(yollar []string) string {
 // bunu belirleyemez). DeltaX kapalıyken gelen mesajlar geçmişten sonradan
 // işlendiği için bazı türler yaşına göre atlanır.
 func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time) (model, tea.Cmd) {
+	// Kimlikler gönderenin beyanıdır ve dosya yoluna girer.
+	if kimlikDenetle(z.GrupID) != nil || (z.ProjeID != "" && kimlikDenetle(z.ProjeID) != nil) {
+		return m, nil
+	}
 	switch z.Tip {
 	case mDavet, mUyeGuncelle:
 		var dp davetPayload
@@ -1409,8 +1364,9 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 			if projeOzetlerindenUygula(m.dataDir, g.ID, dp.Projeler) > 0 {
 				m, cmd = m.gelenVeriyiYansit(g.ID, "")
 			}
-			if pullCmd := m.eksikProjeleriOtomatikCekCmd(g, verifiedSender, dp.Projeler); pullCmd != nil {
-				cmd = tea.Batch(cmd, pullCmd)
+			var cekCmd tea.Cmd
+			if m, cekCmd = m.duyurulanlariAl(g, verifiedSender, dp.Projeler, alindi); cekCmd != nil {
+				cmd = tea.Batch(cmd, cekCmd)
 			}
 			m = m.bildirGuncelle(dil.F("\"%s\" grubunun üye listesi güncellendi.", safe(dp.GrupAd)), false)
 			return m, cmd
@@ -1422,10 +1378,18 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 		if time.Since(alindi) > davetGecerlilik {
 			return m, nil
 		}
+		buKisiden := 0
 		for _, d := range m.bekleyenDavetler {
 			if d.GrupID == z.GrupID {
 				return m, nil
 			}
+			if d.GonderenPeer == verifiedSender {
+				buKisiden++
+			}
+		}
+		// Davet herkesten gelebilir: biri listeyi dolduramasın.
+		if buKisiden >= maxKisiDaveti || len(m.bekleyenDavetler) >= maxBekleyenDavet {
+			return m, nil
 		}
 		m.bekleyenDavetler = append(m.bekleyenDavetler, bekleyenDavet{GrupID: z.GrupID, GonderenPeer: dp.Gonderen.PeerID, Payload: dp})
 		_ = davetleriKaydet(m.dataDir, m.bekleyenDavetler)
@@ -1467,7 +1431,7 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 		m = m.bildirGuncelle(dil.F("%s \"%s\" grubuna katıldı.", safe(yp.Uye.Ad), safe(g.Ad)), false)
 		return m, tea.Batch(
 			rosterYayinCmd(m.client, g, m.kendiUye()),
-			projeDuyuruGrupCmd(m.client, m.dataDir, g, m.kendiUye()),
+			m.yeniUyeyeDuyurCmd(g, verifiedSender),
 			m.cihazHemenEsitle(false),
 		)
 
@@ -1497,10 +1461,13 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 		}
 		g, gerr := grupOku(m.dataDir, z.GrupID)
 		p, perr := projeOku(m.dataDir, z.ProjeID)
-		if gerr != nil || perr != nil || !g.uyeMi(pp.Isteyen.PeerID) {
+		// Proje, isteyenin üyesi olduğu grubun olmalıdır: başka bir grubun
+		// projesi, kimliği bilinse de (ör. o gruptan çıkarılmış bir üyece)
+		// bu grup adına alınamaz.
+		if gerr != nil || perr != nil || p.GrupID != g.ID || !g.uyeMi(pp.Isteyen.PeerID) {
 			return m, nil
 		}
-		return m, pushCmd(m.client, m.dataDir, g, p, pp.Isteyen, pp.BilinenHash)
+		return m.cekIsteginiYanitla(g, p, pp)
 
 	case mAyril:
 		var ap ayrilPayload
@@ -1562,18 +1529,15 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 		if err != nil || !g.uyeMi(verifiedSender) {
 			return m, nil
 		}
-		degisen := projeOzetlerindenUygula(m.dataDir, g.ID, pd.Projeler)
-		pullCmd := m.eksikProjeleriOtomatikCekCmd(g, verifiedSender, pd.Projeler)
-		if degisen > 0 {
+		var cmds []tea.Cmd
+		if projeOzetlerindenUygula(m.dataDir, g.ID, pd.Projeler) > 0 {
 			var cmd tea.Cmd
 			m, cmd = m.gelenVeriyiYansit(g.ID, "")
+			cmds = append(cmds, cmd)
 			m = m.bildirGuncelle(dil.F("\"%s\" grubunun proje listesi güncellendi.", safe(g.Ad)), false)
-			return m, tea.Batch(cmd, pullCmd)
 		}
-		if pullCmd != nil {
-			return m, pullCmd
-		}
-		return m, nil
+		m, cekCmd := m.duyurulanlariAl(g, verifiedSender, pd.Projeler, alindi)
+		return m, tea.Batch(append(cmds, cekCmd)...)
 
 	case mProjeListeIste:
 		var pl projeListeIstePayload
@@ -1594,7 +1558,7 @@ func (m model) zarfIsle(z kontrolZarfi, verifiedSender string, alindi time.Time)
 			}
 			m.sonProjeListeYanit[anahtar] = time.Now()
 		}
-		return m, projeDuyuruTekUyeCmd(m.client, m.dataDir, g, verifiedSender, m.kendiUye())
+		return m, m.listeyiGonderCmd(g, verifiedSender, false)
 	}
 	return m, nil
 }

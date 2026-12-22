@@ -270,11 +270,11 @@ func TestCevrimiciUyeGelinceProjeDuyurulurVeCekilir(t *testing.T) {
 
 type testGeciciKimlik struct{}
 
-func (testGeciciKimlik) Name() string                      { return "test" }
-func (testGeciciKimlik) PubKeyHex() string                 { return "00" }
-func (testGeciciKimlik) PeerIDStr() string                 { return "12D3KooWSelf" }
-func (testGeciciKimlik) IsFounder() bool                   { return false }
-func (testGeciciKimlik) IsModerator() bool                 { return false }
+func (testGeciciKimlik) Name() string                         { return "test" }
+func (testGeciciKimlik) PubKeyHex() string                    { return "00" }
+func (testGeciciKimlik) PeerIDStr() string                    { return "12D3KooWSelf" }
+func (testGeciciKimlik) IsFounder() bool                      { return false }
+func (testGeciciKimlik) IsModerator() bool                    { return false }
 func (testGeciciKimlik) ConnectedPeers() []pluginapi.PeerInfo { return nil }
 
 type testGeciciDosya struct {
@@ -285,11 +285,13 @@ func (d *testGeciciDosya) SendFile(_ context.Context, _, _, localPath string) er
 	d.gonderilen = append(d.gonderilen, localPath)
 	return nil
 }
-func (d *testGeciciDosya) Subscribe() chan pluginapi.FileMsg                        { return make(chan pluginapi.FileMsg) }
-func (d *testGeciciDosya) Unsubscribe(chan pluginapi.FileMsg)                       {}
-func (d *testGeciciDosya) SubscribeConsent() chan pluginapi.FileConsentReq          { return make(chan pluginapi.FileConsentReq) }
-func (d *testGeciciDosya) UnsubscribeConsent(chan pluginapi.FileConsentReq)         {}
-func (d *testGeciciDosya) RespondConsent(string, bool)                              {}
+func (d *testGeciciDosya) Subscribe() chan pluginapi.FileMsg  { return make(chan pluginapi.FileMsg) }
+func (d *testGeciciDosya) Unsubscribe(chan pluginapi.FileMsg) {}
+func (d *testGeciciDosya) SubscribeConsent() chan pluginapi.FileConsentReq {
+	return make(chan pluginapi.FileConsentReq)
+}
+func (d *testGeciciDosya) UnsubscribeConsent(chan pluginapi.FileConsentReq) {}
+func (d *testGeciciDosya) RespondConsent(string, bool)                      {}
 
 func TestGecicilerDizini_PluginAPISendFileIzinVerir(t *testing.T) {
 	home := t.TempDir()

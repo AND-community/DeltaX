@@ -7,6 +7,7 @@ package eklenti
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	"github.com/lucian95511/and/Eklentiler/DeltaX/internal/dil"
 	"github.com/lucian95511/and/arayuz"
+	"github.com/lucian95511/and/pluginapi"
 	"github.com/lucian95511/and/ui"
 )
 
@@ -34,9 +36,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // ekranGuncelle, mesajı işler ve yeni girilen ekranın özetini tazeler (bkz.
 // Update).
 func (m model) ekranGuncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
-	onceki := m.ekran
+	onceki, oncekiProje, oncekiUc := m.ekran, "", ""
+	if m.aktifProje != nil { // işaretçi: guncelle onu yerinde değiştirir
+		oncekiProje, oncekiUc = m.aktifProje.ID, m.aktifProje.Dallar[m.aktifProje.AktifDal]
+	}
 	sonuc, cmd := m.guncelle(msg)
 	yeni, ok := sonuc.(model)
+	if ok && yeni.aktifProje != nil && yeni.aktifProje.ID == oncekiProje && yeni.aktifProje.Dallar[yeni.aktifProje.AktifDal] != oncekiUc {
+		yeni.duyuru.hemen() // birleştirme, geri alma, düzeltme…
+	}
 	if !ok || yeni.ekran == onceki {
 		return sonuc, cmd
 	}
@@ -178,6 +186,12 @@ func (m model) guncelle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.aramaGeldi(msg)
 	case birlestirSonucu:
 		return m.birlestirmeBitti(msg)
+	case otomatikCekSonucu:
+		return m.otomatikCekSonucuGeldi(msg)
+	case otomatikPushSonucu:
+		return m.otomatikPushBitti(msg)
+	case onaySuresiDolduMsg:
+		return m.onaySuresiDoldu(msg), nil
 	case grupCikKapatSonucu:
 		return m.gruptanCikildi(msg)
 	case dosyaListesiSonucu:
@@ -272,6 +286,7 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 		}
 		grupID, projeID, manifest, sayisi, err := pushPaketiIsle(m.dataDir, fm.SavePath, fm.From)
 		_ = os.Remove(fm.SavePath)
+		m.cekme.bitti(projeID, fm.From)
 		if err != nil {
 			m = m.bildirGuncelle(dil.T("Paket işlenemedi: ")+describeErr(err), true)
 			continue
@@ -286,6 +301,7 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			if b, berr := birlestirIslemiSec(m.dataDir, projeID, manifest.HeadHash, m.identity.Name, m.uyeAdi(fm.From), kipIleriSar); berr == nil && b.ileriSarma {
 				otomatikGuncellendi = true
 				otomatikProjeAd = p.Ad
+				m.agdanGeleniDuyurma(grupID, projeID)
 			}
 		}
 		var yansitCmd tea.Cmd
@@ -306,70 +322,160 @@ func (m model) dosyalarGeldi(msg filePollResultMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 	}
+	m, cekCmd := m.cekmeyiIlerlet()
+	if cekCmd != nil {
+		bildirimler = append(bildirimler, cekCmd)
+	}
 	return m, tea.Batch(append(bildirimler, filePollCmd(m.client))...)
 }
 
-func (m model) dosyaOnayiIstendi(msg consentPollResultMsg) (tea.Model, tea.Cmd) {
-	if msg.err != nil || len(msg.reqs) == 0 {
-		return m, consentPollCmd(m.client)
+// agdanGeleniDuyurma, bir üyeden alınıp dala geçirilen kaydı çevrimiçi
+// üyelere duyurulmuş sayar: kaydı oluşturan onlara zaten duyurdu; alan herkes
+// yeniden duyursaydı her kayıt grupta üye sayısının karesi kadar mesaj olurdu.
+func (m model) agdanGeleniDuyurma(grupID, projeID string) {
+	g, gerr := grupOku(m.dataDir, grupID)
+	p, perr := projeOku(m.dataDir, projeID)
+	if gerr != nil || perr != nil {
+		return
 	}
-	req := msg.reqs[0]
+	for _, peer := range m.cevrimiciUyeler(g) {
+		m.duyuru.duyuruldu(grupID, peer, duyuruOzeti(p))
+	}
+}
+
+const (
+	// onayGecerliligi: AND, yanıtlanmayan bir dosya isteğini bu süre sonunda
+	// kendisi reddeder; soru da o zaman kapanır.
+	onayGecerliligi = 30 * time.Second
+	// maxOnayKuyrugu, sırada bekleyen soru sayısıdır.
+	maxOnayKuyrugu = 16
+)
+
+// bekleyenOnay, kullanıcıya sorulmayı bekleyen dosyadır.
+type bekleyenOnay struct {
+	istek pluginapi.FileConsentReq
+	son   time.Time
+}
+
+type onaySuresiDolduMsg struct{ transferID string }
+
+// dosyaOnayiIstendi, gelen dosya isteklerini yanıtlar ya da kullanıcıya sorar.
+// Soru açıkken de yoklama sürer: aksi halde kullanıcı başında değilken gelen
+// tek bir yabancı dosya, grup üyelerinin bütün paketlerini bekletirdi.
+func (m model) dosyaOnayiIstendi(msg consentPollResultMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		return m, consentPollCmdAfter(m.client)
+	}
+	cmds := []tea.Cmd{consentPollCmd(m.client)}
+	for _, req := range msg.reqs {
+		var cmd tea.Cmd
+		m, cmd = m.dosyaOnayi(req)
+		cmds = append(cmds, cmd)
+	}
+	return m, tea.Batch(cmds...)
+}
+
+func (m model) dosyaOnayi(req pluginapi.FileConsentReq) (model, tea.Cmd) {
 	if cmd, ok := m.saDosyaOnayi(req); ok {
 		// Şifreli ayna dosyaları sorulmaz: yalnızca beklenen gönderenden.
-		return m, tea.Batch(cmd, consentPollCmd(m.client))
+		return m, cmd
 	}
 	if strings.HasPrefix(filepath.Base(req.Filename), acikPaketOneki) {
 		// Açık depo paketi yalnızca bekleyen bir klona gelir: sorulmaz,
 		// beklenmiyorsa reddedilir.
-		m, cmd := m.acikPaketOnayi(req)
-		return m, tea.Batch(cmd, consentPollCmd(m.client))
+		return m.acikPaketOnayi(req)
 	}
 	if strings.HasPrefix(req.Filename, "projeag-") && paketGonderenGuvenilirMi(m.dataDir, req.Filename, req.SenderID) {
-		return m, tea.Batch(onayCmd(m.client, req.TransferID, true), consentPollCmd(m.client))
+		if _, projeID, ok := paketAyristir(req.Filename); ok {
+			m.cekme.basladi(projeID, req.SenderID, simdi())
+		}
+		return m, onayCmd(m.client, req.TransferID, true)
 	}
-	m.pendingConsent = &req
-	m.onayOnceki = m.ekran
-	m.ekran = ekDosyaOnay
-	return m, nil
+	if len(m.onayKuyrugu) >= maxOnayKuyrugu {
+		return m, nil // yanıtlanmayan isteği AND reddeder
+	}
+	m.onayKuyrugu = append(slices.Clone(m.onayKuyrugu), bekleyenOnay{req, time.Now().Add(onayGecerliligi)})
+	if m.pendingConsent == nil {
+		m = m.sonrakiOnay()
+	}
+	return m, tea.Tick(onayGecerliligi, func(time.Time) tea.Msg { return onaySuresiDolduMsg{req.TransferID} })
 }
 
-func (m model) eslerGeldi(msg peersResultMsg) (tea.Model, tea.Cmd) {
-	if msg.err == nil {
-		eski := m.cevrimici
-		nc := make(map[string]bool, len(msg.peers))
-		var yeniCevrimici []string
-		for _, p := range msg.peers {
-			nc[p.PeerID] = true
-			if !eski[p.PeerID] && p.PeerID != m.identity.PeerID {
-				yeniCevrimici = append(yeniCevrimici, p.PeerID)
-			}
+// sonrakiOnay, açık soruyu kapatıp sıradakini sorar; yoksa önceki ekrana döner.
+func (m model) sonrakiOnay() model {
+	m.pendingConsent = nil
+	for len(m.onayKuyrugu) > 0 {
+		s := m.onayKuyrugu[0]
+		m.onayKuyrugu = m.onayKuyrugu[1:]
+		if time.Now().After(s.son) {
+			continue
 		}
-		m.cevrimici = nc
-		m.esler = msg.peers
-		if len(yeniCevrimici) > 0 && len(m.gruplar) > 0 {
-			kendi := m.kendiUye()
-			var cmds []tea.Cmd
-			for _, pid := range yeniCevrimici {
-				for _, g := range m.gruplar {
-					if g.uyeMi(pid) {
-						cmds = append(cmds,
-							projeDuyuruTekUyeCmd(m.client, m.dataDir, g, pid, kendi),
-							projeListeIsteTekUyeCmd(m.client, g, pid, kendi),
-						)
-					}
-				}
-			}
-			if len(cmds) > 0 {
-				cmds = append(cmds, peersPollCmdAfter(m.client))
-				return m, tea.Batch(cmds...)
-			}
+		m.pendingConsent = &s.istek
+		if m.ekran != ekDosyaOnay {
+			m.onayOnceki, m.ekran = m.ekran, ekDosyaOnay
+		}
+		return m
+	}
+	if m.ekran == ekDosyaOnay {
+		m.ekran = m.onayOnceki
+	}
+	return m
+}
+
+// onaySuresiDoldu, süresi içinde yanıtlanmayan soruyu kapatır.
+func (m model) onaySuresiDoldu(msg onaySuresiDolduMsg) model {
+	if m.pendingConsent == nil || m.pendingConsent.TransferID != msg.transferID {
+		return m // yanıtlandı; sıradaysa sırası gelince elenir
+	}
+	m = m.bildirGuncelle(dil.F("Yanıtlanmadığı için reddedildi: %s", safe(m.pendingConsent.Filename)), false)
+	return m.sonrakiOnay()
+}
+
+// eslerGeldi, çevrimiçi eşleri yeniler ve sonraki yoklamayı başlatır.
+func (m model) eslerGeldi(msg peersResultMsg) (tea.Model, tea.Cmd) {
+	yokla := peersPollCmdAfter(m.client)
+	if msg.err != nil {
+		return m, yokla
+	}
+	m, cmd := m.esleriIsle(msg.peers)
+	if cmd == nil {
+		return m, yokla
+	}
+	return m, tea.Batch(cmd, yokla)
+}
+
+// esleriIsle, çevrimiçi eşleri kaydeder; yeni bağlanan üyelere projeleri
+// duyurur, bekleyen çekmeleri ilerletir (bkz. otomatik.go).
+func (m model) esleriIsle(esler []pluginapi.PeerInfo) (model, tea.Cmd) {
+	cevrimici, yeniler := make(map[string]bool, len(esler)), map[string]bool{}
+	for _, p := range esler {
+		cevrimici[p.PeerID] = true
+		if !m.cevrimici[p.PeerID] && p.PeerID != m.identity.PeerID {
+			yeniler[p.PeerID] = true
 		}
 	}
-	return m, peersPollCmdAfter(m.client)
+	m.cevrimici, m.esler = cevrimici, esler
+	var cmds []tea.Cmd
+	if duzenli := m.duyuru.turZamani(); duzenli || len(yeniler) > 0 {
+		cmds = append(cmds, m.duyuruTuruCmd(yeniler, duzenli))
+	}
+	m, cekCmd := m.cekmeyiIlerlet()
+	if cekCmd != nil {
+		cmds = append(cmds, cekCmd)
+	}
+	if len(cmds) == 0 {
+		return m, nil
+	}
+	return m, tea.Batch(cmds...)
 }
 
 func (m model) basitSonucGeldi(msg basitSonuc) (tea.Model, tea.Cmd) {
-	m.pending = false
+	switch msg.islem {
+	case "davet", "pull_iste":
+		// Ötekiler (dosya onayı, üye listesi) arka plandadır: kullanıcının
+		// süren işlemini bitmiş göstermesin.
+		m.pending = false
+	}
 	switch msg.islem {
 	case "davet":
 		if msg.err != nil {
@@ -433,7 +539,7 @@ func (m model) projeOlusturuldu(msg projeOlusturSonucu) (tea.Model, tea.Cmd) {
 	if m.aktifGrup != nil {
 		var cmd tea.Cmd
 		m, cmd = m.gelenVeriyiYansit(m.aktifGrup.ID, "")
-		return m, tea.Batch(cmd, projeDuyuruCmd(m.client, *m.aktifGrup, msg.proje, m.kendiUye()), m.cihazHemenEsitle(false))
+		return m, tea.Batch(cmd, m.projeDuyuruCmd(*m.aktifGrup, msg.proje), m.cihazHemenEsitle(false))
 	}
 	return m, m.cihazHemenEsitle(false)
 }
@@ -679,7 +785,7 @@ func (m model) commitBitti(msg commitSonucu) (tea.Model, tea.Cmd) {
 	y, cmd := m.istekleriIlerlet()
 	var duyuruCmd tea.Cmd
 	if y.aktifGrup != nil && y.aktifProje != nil {
-		duyuruCmd = projeDuyuruCevrimiciCmd(y.client, *y.aktifGrup, *y.aktifProje, y.kendiUye(), y.cevrimici)
+		duyuruCmd = y.projeyiDuyurCmd(*y.aktifGrup, *y.aktifProje)
 	}
 	return y, tea.Batch(cmd, duyuruCmd, y.cihazHemenEsitle(false))
 }
